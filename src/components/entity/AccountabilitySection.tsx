@@ -20,6 +20,11 @@ function pctTextColor(value: number, thresholds: { green: number; yellow: number
   return "text-red-600";
 }
 
+function formatPct(value: number): string {
+  if (value > 200) return ">200%";
+  return `${value.toFixed(1)}%`;
+}
+
 export function AccountabilitySection({ entity, financials }: AccountabilitySectionProps) {
   const execRevPct = entity.exec_comp_to_revenue_pct;
   const execGrantPct = entity.exec_comp_to_grants_pct;
@@ -98,7 +103,7 @@ export function AccountabilitySection({ entity, financials }: AccountabilitySect
                 <div className="flex justify-between text-xs mb-1">
                   <span className="text-foreground-muted">Grau dependència (mitjana)</span>
                   <span className={`tabular-nums font-medium ${pctTextColor(avgDep, depThresholds)}`}>
-                    {avgDep.toFixed(1)}%
+                    {formatPct(avgDep)}
                   </span>
                 </div>
                 <div className="h-2 bg-black/5 rounded-full overflow-hidden gauge-bar">
@@ -120,7 +125,7 @@ export function AccountabilitySection({ entity, financials }: AccountabilitySect
                 <div className="flex justify-between text-xs mb-1">
                   <span className="text-foreground-muted">Cost personal (mitjana)</span>
                   <span className={`tabular-nums font-medium ${pctTextColor(avgPer, perThresholds)}`}>
-                    {avgPer.toFixed(1)}%
+                    {formatPct(avgPer)}
                   </span>
                 </div>
                 <div className="h-2 bg-black/5 rounded-full overflow-hidden gauge-bar">
@@ -136,7 +141,7 @@ export function AccountabilitySection({ entity, financials }: AccountabilitySect
                 <div className="flex justify-between text-xs mb-1">
                   <span className="text-foreground-muted">Retrib. directius / ingressos</span>
                   <span className={`tabular-nums font-medium ${pctTextColor(execRevPct, execRevThresholds)}`}>
-                    {execRevPct.toFixed(1)}%
+                    {formatPct(execRevPct)}
                   </span>
                 </div>
                 <div className="h-2 bg-black/5 rounded-full overflow-hidden gauge-bar">
@@ -152,7 +157,7 @@ export function AccountabilitySection({ entity, financials }: AccountabilitySect
                 <div className="flex justify-between text-xs mb-1">
                   <span className="text-foreground-muted">Retrib. directius / subvencions</span>
                   <span className={`tabular-nums font-medium ${pctTextColor(execGrantPct, execGrantThresholds)}`}>
-                    {execGrantPct.toFixed(1)}%
+                    {formatPct(execGrantPct)}
                   </span>
                 </div>
                 <div className="h-2 bg-black/5 rounded-full overflow-hidden gauge-bar">
@@ -207,14 +212,14 @@ export function AccountabilitySection({ entity, financials }: AccountabilitySect
                   <td className="py-1 pr-3 text-right tabular-nums">
                     {f.grant_dependency_pct != null ? (
                       <span className={pctTextColor(f.grant_dependency_pct, depThresholds)}>
-                        {f.grant_dependency_pct.toFixed(1)}%
+                        {formatPct(f.grant_dependency_pct)}
                       </span>
                     ) : "—"}
                   </td>
                   <td className="py-1 pr-3 text-right tabular-nums">
                     {f.personnel_cost_pct != null ? (
                       <span className={pctTextColor(f.personnel_cost_pct, perThresholds)}>
-                        {f.personnel_cost_pct.toFixed(1)}%
+                        {formatPct(f.personnel_cost_pct)}
                       </span>
                     ) : "—"}
                   </td>

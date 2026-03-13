@@ -33,7 +33,7 @@ function escSql(val: string | null): string {
 
 function clampPct(val: number | null): number | null {
   if (val === null) return null;
-  return Math.min(999.99, Math.max(-999.99, Math.round(val * 100) / 100));
+  return Math.min(200, Math.max(0, Math.round(val * 100) / 100));
 }
 
 // ============================================================
@@ -421,12 +421,15 @@ async function main() {
         const totalIncome = (revenue ?? 0) + (grantIncome ?? 0);
         if (totalIncome > 0) {
           if (grantIncome !== null && grantIncome !== undefined) {
-            yearDepPct = Math.round((grantIncome / totalIncome) * 100 * 100) / 100;
-            depPcts.push(yearDepPct);
+            yearDepPct = clampPct(Math.round((grantIncome / totalIncome) * 100 * 100) / 100);
+            depPcts.push(yearDepPct!);
           }
-          if (personnel !== null && personnel !== undefined) {
-            yearPerPct = Math.round((personnel / totalIncome) * 100 * 100) / 100;
-            perPcts.push(yearPerPct);
+          // Only calculate personnel ratio when grant_income is known,
+          // otherwise the denominator is incomplete (just own revenue)
+          // and produces misleading >1000% values
+          if (personnel !== null && personnel !== undefined && grantIncome !== null) {
+            yearPerPct = clampPct(Math.round((personnel / totalIncome) * 100 * 100) / 100);
+            perPcts.push(yearPerPct!);
           }
         }
 
@@ -461,10 +464,10 @@ async function main() {
         const totalInc = (revenue ?? 0) + (grantIncome ?? 0);
         if (totalInc > 0) {
           if (grantIncome !== undefined) {
-            grantDependencyPct = Math.round((grantIncome / totalInc) * 100 * 100) / 100;
+            grantDependencyPct = clampPct(Math.round((grantIncome / totalInc) * 100 * 100) / 100);
           }
-          if (personnel !== undefined) {
-            personnelCostPct = Math.round((personnel / totalInc) * 100 * 100) / 100;
+          if (personnel !== undefined && grantIncome !== undefined) {
+            personnelCostPct = clampPct(Math.round((personnel / totalInc) * 100 * 100) / 100);
             personnelCostYear = yr;
           }
           break;
