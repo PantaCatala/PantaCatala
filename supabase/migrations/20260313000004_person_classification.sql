@@ -1,8 +1,9 @@
 -- Person classification: separate physical persons from juridical entities
 -- Also rebuild homepage matview to exclude persons, add person stats matview
 
--- 1a. Add is_person column
+-- 1a. Add is_person and is_anonymized columns
 ALTER TABLE entities ADD COLUMN IF NOT EXISTS is_person BOOLEAN DEFAULT FALSE;
+ALTER TABLE entities ADD COLUMN IF NOT EXISTS is_anonymized BOOLEAN DEFAULT FALSE;
 
 -- 1b. Mark PFA as persons
 UPDATE entities SET is_person = true WHERE beneficiary_type = 'PFA';
@@ -43,7 +44,8 @@ FROM entities
 WHERE total_grants > 0 AND is_anonymized = false AND is_person = true;
 CREATE UNIQUE INDEX ON person_stats_mv (total_amount);
 
--- 1h. Update RPC to include person stats
+-- 1h. Update RPC to include person stats (drop first to change return type)
+DROP FUNCTION IF EXISTS get_homepage_stats();
 CREATE OR REPLACE FUNCTION get_homepage_stats()
 RETURNS TABLE(total_amount NUMERIC, entity_count BIGINT, grant_count BIGINT, person_count BIGINT, person_amount NUMERIC) AS $$
   SELECT
@@ -52,7 +54,8 @@ RETURNS TABLE(total_amount NUMERIC, entity_count BIGINT, grant_count BIGINT, per
   FROM homepage_stats_mv h, person_stats_mv p;
 $$ LANGUAGE sql SECURITY DEFINER STABLE;
 
--- 1i. Update yearly category RPC (add persones column)
+-- 1i. Update yearly category RPC (drop first to change return type)
+DROP FUNCTION IF EXISTS get_yearly_by_category();
 CREATE OR REPLACE FUNCTION get_yearly_by_category()
 RETURNS TABLE(year INT, total NUMERIC, fundacions NUMERIC, tercer_sector NUMERIC, observatoris NUMERIC, empreses NUMERIC, premsa NUMERIC, persones NUMERIC) AS $$
   SELECT

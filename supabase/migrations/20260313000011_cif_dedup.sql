@@ -139,7 +139,7 @@ WHERE slug NOT IN (
   SELECT DISTINCT entity_slug FROM grants WHERE superseded IS NOT TRUE AND entity_slug IS NOT NULL
 ) AND total_grants > 0;
 
--- Step 12: Update homepage matview to exclude anonymized
+-- Step 12: Update homepage + person matviews to exclude anonymized
 DROP MATERIALIZED VIEW IF EXISTS homepage_stats_mv;
 CREATE MATERIALIZED VIEW homepage_stats_mv AS
 SELECT
@@ -147,16 +147,32 @@ SELECT
   COUNT(*)::BIGINT AS entity_count,
   COALESCE(SUM(total_grants), 0)::BIGINT AS grant_count
 FROM entities
-WHERE total_grants > 0 AND is_anonymized = FALSE;
+WHERE total_grants > 0 AND is_anonymized = FALSE AND is_person = FALSE;
 
 CREATE UNIQUE INDEX ON homepage_stats_mv (total_amount);
 
+DROP MATERIALIZED VIEW IF EXISTS person_stats_mv;
+CREATE MATERIALIZED VIEW person_stats_mv AS
+SELECT
+  COALESCE(SUM(total_amount), 0)::NUMERIC AS total_amount,
+  COUNT(*)::BIGINT AS person_count,
+  COALESCE(SUM(total_grants), 0)::BIGINT AS grant_count
+FROM entities
+WHERE total_grants > 0 AND is_anonymized = FALSE AND is_person = TRUE;
+
+CREATE UNIQUE INDEX ON person_stats_mv (total_amount);
+
+DROP FUNCTION IF EXISTS get_homepage_stats();
 CREATE OR REPLACE FUNCTION get_homepage_stats()
-RETURNS TABLE(total_amount NUMERIC, entity_count BIGINT, grant_count BIGINT) AS $$
-  SELECT total_amount, entity_count, grant_count FROM homepage_stats_mv;
+RETURNS TABLE(total_amount NUMERIC, entity_count BIGINT, grant_count BIGINT, person_count BIGINT, person_amount NUMERIC) AS $$
+  SELECT
+    h.total_amount, h.entity_count, h.grant_count,
+    p.person_count, p.total_amount as person_amount
+  FROM homepage_stats_mv h, person_stats_mv p;
 $$ LANGUAGE sql SECURITY DEFINER STABLE;
 
 REFRESH MATERIALIZED VIEW homepage_stats_mv;
+REFRESH MATERIALIZED VIEW person_stats_mv;
 
 -- Step 13: Clean up MRR-only entities with no grants
 DELETE FROM entities WHERE total_grants = 0 AND total_amount = 0 AND cif IS NULL AND is_anonymized = FALSE;
