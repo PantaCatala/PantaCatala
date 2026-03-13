@@ -17,7 +17,6 @@ const TYPE_LABELS: Record<string, string> = {
   observatoris: "Observatoris",
   premsa: "Premsa",
   persones: "Persones Fisiques",
-  "costos-personal": "Costos de Personal",
 };
 
 interface Props {
@@ -38,7 +37,7 @@ interface Props {
 async function getRankingData(params: Awaited<Props["searchParams"]>) {
   const supabase = createServerClient();
   const page = parseInt(params.page ?? "1", 10);
-  const sort = params.sort ?? (params.type === "costos-personal" ? "avg_personnel_cost_pct" : "total_amount");
+  const sort = params.sort ?? "total_amount";
   const order = params.order ?? "desc";
   const query = params.q ?? "";
   const period = params.period ?? "all";
@@ -50,10 +49,7 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
     return getRecentYearRanking(supabase, { page, sort, order, query, accountability });
   }
 
-  const isCompensation = type === "costos-personal";
-  const RANKING_COLUMNS = isCompensation
-    ? "id, slug, name, cif, beneficiary_type, total_amount, total_grants, menjometre_score, municipality, accountability_ratio, in_official_registry, files_accounts, grant_dependency_pct, first_grant_year, last_grant_year, is_tercer_sector, is_observatory, is_person, avg_personnel_cost_pct, exec_compensation_total, exec_comp_to_grants_pct"
-    : "id, slug, name, cif, beneficiary_type, total_amount, total_grants, menjometre_score, municipality, accountability_ratio, in_official_registry, files_accounts, grant_dependency_pct, first_grant_year, last_grant_year, is_tercer_sector, is_observatory, is_person";
+  const RANKING_COLUMNS = "id, slug, name, cif, beneficiary_type, total_amount, total_grants, menjometre_score, municipality, accountability_ratio, in_official_registry, files_accounts, grant_dependency_pct, first_grant_year, last_grant_year, is_tercer_sector, is_observatory, is_person";
 
   let dbQuery = supabase
     .from("entities")
@@ -83,8 +79,6 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
     dbQuery = dbQuery.eq("is_observatory", true);
   } else if (type === "premsa") {
     dbQuery = dbQuery.eq("is_premsa", true);
-  } else if (type === "costos-personal") {
-    dbQuery = dbQuery.not("avg_personnel_cost_pct", "is", null).gt("avg_personnel_cost_pct", 0);
   }
 
   // Search filter
@@ -245,7 +239,6 @@ const TYPE_TABS = [
   { key: "observatoris", label: "Observatoris" },
   { key: "premsa", label: "Premsa" },
   { key: "persones", label: "Persones" },
-  { key: "costos-personal", label: "Costos Personal" },
 ];
 
 export default async function RankingPage({ searchParams }: Props) {
@@ -419,7 +412,7 @@ export default async function RankingPage({ searchParams }: Props) {
           departments={filters.departments}
           years={filters.years}
           showAccountability={showAccountability}
-          showCompensation={activeType === "costos-personal"}
+          showCompensation={false}
         />
       </main>
 
