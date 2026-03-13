@@ -1,0 +1,214 @@
+"use client";
+
+import { useState, useRef, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { formatEuros } from "@/lib/utils";
+
+interface SearchResult {
+  identifier: string;
+  name: string;
+  cif: string | null;
+  total_amount: number;
+  municipality: string | null;
+}
+
+interface SearchAutocompleteProps {
+  variant?: "default" | "header";
+  onNavigate?: () => void;
+}
+
+export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAutocompleteProps) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const router = useRouter();
+
+  const search = useCallback(async (q: string) => {
+    abortRef.current?.abort();
+    if (q.length < 2) {
+      setResults([]);
+      setOpen(false);
+      return;
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, {
+        signal: controller.signal,
+      });
+      if (!res.ok) return;
+      const data: SearchResult[] = await res.json();
+      setResults(data);
+      setOpen(data.length > 0);
+      setActiveIndex(-1);
+    } catch {
+      // aborted or network error
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => search(query), 200);
+    return () => clearTimeout(timer);
+  }, [query, search]);
+
+  // Close on click outside
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
+
+  function navigate(identifier: string) {
+    setOpen(false);
+    setQuery("");
+    onNavigate?.();
+    router.push(`/entity/${encodeURIComponent(identifier)}`);
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent) {
+    if (!open) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (query.trim()) router.push(`/ranking?q=${encodeURIComponent(query.trim())}`);
+      }
+      return;
+    }
+    switch (e.key) {
+      case "ArrowDown":
+        e.preventDefault();
+        setActiveIndex((i) => Math.min(i + 1, results.length - 1));
+        break;
+      case "ArrowUp":
+        e.preventDefault();
+        setActiveIndex((i) => Math.max(i - 1, -1));
+        break;
+      case "Enter":
+        e.preventDefault();
+        if (activeIndex >= 0 && results[activeIndex]) {
+          navigate(results[activeIndex].identifier);
+        } else if (query.trim()) {
+          router.push(`/ranking?q=${encodeURIComponent(query.trim())}`);
+          setOpen(false);
+        }
+        break;
+      case "Escape":
+        setOpen(false);
+        break;
+    }
+  }
+
+  const isHeader = variant === "header";
+
+  return (
+    <div ref={containerRef} className={`relative ${isHeader ? "w-full max-w-sm lg:max-w-md" : "max-w-lg"}`}>
+      <div className="flex">
+        <div className="relative flex-1">
+          <svg
+            className={`absolute left-3 top-1/2 -translate-y-1/2 text-foreground-subtle pointer-events-none ${isHeader ? "w-3.5 h-3.5" : "hidden"}`}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => results.length > 0 && setOpen(true)}
+            onKeyDown={handleKeyDown}
+            placeholder={isHeader ? "Cerca entitat..." : "Nom d'empresa, fundacio, associacio..."}
+            className={`flex-1 w-full glass-input text-foreground placeholder:text-foreground-subtle ${
+              isHeader
+                ? "pl-9 pr-3 py-1.5 text-xs rounded-lg"
+                : "px-4 py-3 text-sm rounded-r-none"
+            }`}
+            autoComplete="off"
+            role="combobox"
+            aria-expanded={open}
+            aria-autocomplete="list"
+            aria-controls="search-results"
+          />
+        </div>
+        {!isHeader && (
+          <button
+            type="button"
+            onClick={() => {
+              if (query.trim()) {
+                router.push(`/ranking?q=${encodeURIComponent(query.trim())}`);
+                setOpen(false);
+              }
+            }}
+            className="bg-primary hover:bg-primary-light text-white text-xs uppercase tracking-[0.15em] font-semibold px-6 py-3 rounded-r-xl transition-colors"
+          >
+            Cercar
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <ul
+          id="search-results"
+          role="listbox"
+          className="absolute z-50 top-full left-0 right-0 mt-1 glass rounded-xl overflow-hidden shadow-lg max-h-[400px] overflow-y-auto"
+        >
+          {results.map((result, i) => (
+            <li
+              key={result.identifier}
+              role="option"
+              aria-selected={i === activeIndex}
+              className={`px-4 py-3 cursor-pointer transition-colors border-b border-white/10 last:border-0 ${
+                i === activeIndex ? "bg-primary/10" : "hover:bg-white/30"
+              }`}
+              onMouseEnter={() => setActiveIndex(i)}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                navigate(result.identifier);
+              }}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm truncate">
+                    {result.name}
+                  </p>
+                  <p className="text-xs text-foreground-subtle mt-0.5">
+                    {result.cif && <span className="tabular-nums">{result.cif}</span>}
+                    {result.cif && result.municipality && " · "}
+                    {result.municipality}
+                  </p>
+                </div>
+                <span className="text-xs tabular-nums text-primary font-semibold whitespace-nowrap">
+                  {formatEuros(result.total_amount)}
+                </span>
+              </div>
+            </li>
+          ))}
+          <li className="px-4 py-2 text-center">
+            <button
+              type="button"
+              className="text-xs uppercase tracking-[0.15em] text-foreground-subtle hover:text-primary transition-colors"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                router.push(`/ranking?q=${encodeURIComponent(query.trim())}`);
+                setOpen(false);
+              }}
+            >
+              Veure tots els resultats al ranking →
+            </button>
+          </li>
+        </ul>
+      )}
+    </div>
+  );
+}

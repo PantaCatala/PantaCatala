@@ -1,0 +1,264 @@
+"use client";
+
+import type { Entity, EntityFinancialYearly } from "@/types";
+import { formatEuros } from "@/lib/utils";
+
+interface AccountabilitySectionProps {
+  entity: Entity;
+  financials: EntityFinancialYearly[];
+}
+
+function pctColor(value: number, thresholds: { green: number; yellow: number }): string {
+  if (value < thresholds.green) return "bg-green-500";
+  if (value < thresholds.yellow) return "bg-yellow-500";
+  return "bg-red-500";
+}
+
+function pctTextColor(value: number, thresholds: { green: number; yellow: number }): string {
+  if (value < thresholds.green) return "text-green-600";
+  if (value < thresholds.yellow) return "text-yellow-600";
+  return "text-red-600";
+}
+
+export function AccountabilitySection({ entity, financials }: AccountabilitySectionProps) {
+  const execRevPct = entity.exec_comp_to_revenue_pct;
+  const execGrantPct = entity.exec_comp_to_grants_pct;
+  const execRevThresholds = { green: 5, yellow: 15 };
+  const execGrantThresholds = { green: 10, yellow: 25 };
+
+  const hasAnyData =
+    entity.files_accounts != null ||
+    entity.in_official_registry != null ||
+    entity.avg_grant_dependency_pct != null ||
+    entity.avg_personnel_cost_pct != null ||
+    execRevPct != null ||
+    execGrantPct != null ||
+    financials.length > 0;
+
+  if (!hasAnyData) return null;
+
+  const avgDep = entity.avg_grant_dependency_pct;
+  const avgPer = entity.avg_personnel_cost_pct;
+  const depThresholds = { green: 30, yellow: 70 };
+  const perThresholds = { green: 40, yellow: 70 };
+
+  return (
+    <div className="glass p-6 space-y-5 glass-in">
+      <h3 className="text-lg font-heading">
+        Transparència i rendició de comptes
+      </h3>
+
+      {/* Badges: Comptes anuals + Registre */}
+      <div className="flex flex-wrap gap-3">
+        {entity.files_accounts != null && (
+          <div className="group/tooltip relative flex items-center gap-1.5 text-xs cursor-help">
+            {entity.files_accounts ? (
+              <span className="text-green-600">{"\u2713"}</span>
+            ) : (
+              <span className="text-foreground-subtle">&mdash;</span>
+            )}
+            <span className="text-foreground-muted">
+              {entity.files_accounts
+                ? <>Comptes al REJC{entity.account_years && entity.account_years.length > 0
+                    ? `: ${entity.account_years[0]}-${entity.account_years[entity.account_years.length - 1]}`
+                    : ""}</>
+                : "No consten comptes al REJC"}
+            </span>
+            <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute bottom-full left-0 mb-2 w-72 glass-subtle p-3 text-xs text-foreground-muted z-50 shadow-lg tooltip-arrow">
+              <span className="font-medium text-foreground block mb-1">Comptes anuals al REJC</span>
+              El Registre d&apos;Entitats Jurídiques (REJC) recull comptes anuals de fundacions i associacions declarades d&apos;utilitat pública (Llei 4/2008, art. 322-15, 333-12). La majoria d&apos;associacions <strong>no estan obligades</strong> a dipositar-hi comptes — poden complir la seva obligació de transparència publicant-los a la seva web (Llei 19/2014). Que no constin comptes al REJC no implica incompliment.
+            </span>
+          </div>
+        )}
+        {entity.in_official_registry != null && (
+          <div className="group/tooltip relative flex items-center gap-1.5 text-xs cursor-help">
+            <span className={entity.in_official_registry ? "text-green-600" : "text-red-500"}>
+              {entity.in_official_registry ? "\u2713" : "\u2717"}
+            </span>
+            <span className="text-foreground-muted">
+              Registrada al registre oficial
+            </span>
+            <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute bottom-full left-0 mb-2 w-72 glass-subtle p-3 text-xs text-foreground-muted z-50 shadow-lg tooltip-arrow">
+              <span className="font-medium text-foreground block mb-1">Registre d&apos;Entitats Jurídiques (REJC)</span>
+              Totes les associacions i fundacions catalanes han d&apos;inscriure&apos;s al REJC (Dept. de Justícia i Qualitat Democràtica). La inscripció és obligatòria per adquirir personalitat jurídica (Llei 4/2008, art. 321-1 i 331-1).
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Average Metrics */}
+      {(avgDep != null || avgPer != null || execRevPct != null || execGrantPct != null) && (
+        <div className="space-y-4">
+          <h4 className="text-xs uppercase tracking-[0.15em] text-foreground-subtle">
+            Indicadors financers
+          </h4>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {avgDep != null && (
+              <div>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="text-foreground-muted">Grau dependència (mitjana)</span>
+                  <span className={`tabular-nums font-medium ${pctTextColor(avgDep, depThresholds)}`}>
+                    {avgDep.toFixed(1)}%
+                  </span>
+                </div>
+                <div className="h-2 bg-black/5 rounded-full overflow-hidden gauge-bar">
+                  <div
+                    className={`h-full rounded-full gauge-animate ${pctColor(avgDep, depThresholds)}`}
+                    style={{ width: `${Math.min(avgDep, 100)}%` }}
+                  />
+                </div>
+                <p className="text-xs text-foreground-subtle mt-0.5">
+                  {avgDep >= 90 ? "Dependència crítica"
+                    : avgDep >= 70 ? "Alta dependència"
+                    : avgDep >= 30 ? "Dependència moderada"
+                    : "Baixa dependència"}
+                </p>
+              </div>
+            )}
+            {avgPer != null && (
+              <div>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="text-foreground-muted">Cost personal (mitjana)</span>
+                  <span className={`tabular-nums font-medium ${pctTextColor(avgPer, perThresholds)}`}>
+                    {avgPer.toFixed(1)}%
+                  </span>
+                </div>
+                <div className="h-2 bg-black/5 rounded-full overflow-hidden gauge-bar">
+                  <div
+                    className={`h-full rounded-full gauge-animate ${pctColor(avgPer, perThresholds)}`}
+                    style={{ width: `${Math.min(avgPer, 100)}%` }}
+                  />
+                </div>
+              </div>
+            )}
+            {execRevPct != null && (
+              <div>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="text-foreground-muted">Retrib. directius / ingressos</span>
+                  <span className={`tabular-nums font-medium ${pctTextColor(execRevPct, execRevThresholds)}`}>
+                    {execRevPct.toFixed(1)}%
+                  </span>
+                </div>
+                <div className="h-2 bg-black/5 rounded-full overflow-hidden gauge-bar">
+                  <div
+                    className={`h-full rounded-full gauge-animate ${pctColor(execRevPct, execRevThresholds)}`}
+                    style={{ width: `${Math.min(execRevPct, 100)}%` }}
+                  />
+                </div>
+              </div>
+            )}
+            {execGrantPct != null && (
+              <div>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="text-foreground-muted">Retrib. directius / subvencions</span>
+                  <span className={`tabular-nums font-medium ${pctTextColor(execGrantPct, execGrantThresholds)}`}>
+                    {execGrantPct.toFixed(1)}%
+                  </span>
+                </div>
+                <div className="h-2 bg-black/5 rounded-full overflow-hidden gauge-bar">
+                  <div
+                    className={`h-full rounded-full gauge-animate ${pctColor(execGrantPct, execGrantThresholds)}`}
+                    style={{ width: `${Math.min(execGrantPct, 100)}%` }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Yearly Financial Table */}
+      {financials.length > 0 && (
+        <div className="max-h-48 overflow-y-auto">
+          <table className="w-full text-xs">
+            <thead className="sticky top-0 bg-white/80 backdrop-blur-sm">
+              <tr className="text-foreground-subtle text-left">
+                <th className="py-1 pr-3 font-medium">Any</th>
+                <th className="py-1 pr-3 font-medium text-right">
+                  <span className="group/tooltip relative cursor-help">
+                    Grau dep.
+                    <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute bottom-full right-0 mb-2 w-56 glass-subtle p-3 text-xs text-foreground-muted z-50 shadow-lg tooltip-arrow text-left font-normal">
+                      % dels ingressos totals que provenen de subvencions públiques (posició 21700 / ingressos totals)
+                    </span>
+                  </span>
+                </th>
+                <th className="py-1 pr-3 font-medium text-right">
+                  <span className="group/tooltip relative cursor-help">
+                    Cost pers.
+                    <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute bottom-full right-0 mb-2 w-56 glass-subtle p-3 text-xs text-foreground-muted z-50 shadow-lg tooltip-arrow text-left font-normal">
+                      Cost de personal: % dels ingressos totals destinat a despeses de personal (posició 26200 / ingressos totals)
+                    </span>
+                  </span>
+                </th>
+                <th className="py-1 font-medium text-right">
+                  <span className="group/tooltip relative cursor-help">
+                    Ingressos
+                    <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute bottom-full right-0 mb-2 w-56 glass-subtle p-3 text-xs text-foreground-muted z-50 shadow-lg tooltip-arrow text-left font-normal">
+                      Ingressos totals: suma d&apos;ingressos per activitats (posició 20500) i subvencions oficials (posició 21700)
+                    </span>
+                  </span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="text-foreground-muted">
+              {[...financials].reverse().map((f) => (
+                <tr key={f.year} className="border-t border-white/20">
+                  <td className="py-1 pr-3 tabular-nums">{f.year}</td>
+                  <td className="py-1 pr-3 text-right tabular-nums">
+                    {f.grant_dependency_pct != null ? (
+                      <span className={pctTextColor(f.grant_dependency_pct, depThresholds)}>
+                        {f.grant_dependency_pct.toFixed(1)}%
+                      </span>
+                    ) : "—"}
+                  </td>
+                  <td className="py-1 pr-3 text-right tabular-nums">
+                    {f.personnel_cost_pct != null ? (
+                      <span className={pctTextColor(f.personnel_cost_pct, perThresholds)}>
+                        {f.personnel_cost_pct.toFixed(1)}%
+                      </span>
+                    ) : "—"}
+                  </td>
+                  <td className="py-1 text-right tabular-nums">
+                    {f.revenue != null || f.grant_income != null
+                      ? formatEuros((f.revenue ?? 0) + (f.grant_income ?? 0))
+                      : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Documents Publics */}
+      {((entity.registry_id_entitat && entity.files_accounts) || (entity.in_official_registry && entity.cif)) && (
+        <div className="pt-2 border-t border-white/30">
+          <div className="space-y-2">
+            {entity.registry_id_entitat && entity.files_accounts && (
+              <a
+                href={`https://analisi.transparenciacatalunya.cat/d/tjhe-8syr/explore/query/SELECT%20%2A%20WHERE%20id_entitat%3D${entity.registry_id_entitat}/page/filter`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 text-xs text-primary hover:text-primary-light"
+              >
+                <span className="text-foreground-subtle">&rarr;</span>
+                Comptes anuals al portal de transparència
+              </a>
+            )}
+            {entity.in_official_registry && entity.cif && (
+              <a
+                href={`https://analisi.transparenciacatalunya.cat/d/y6fz-g3ff/explore/query/SELECT%20%2A%20WHERE%20cif%3D%27${entity.cif}%27/page/filter`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 text-xs text-primary hover:text-primary-light"
+              >
+                <span className="text-foreground-subtle">&rarr;</span>
+                Fitxa registral
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

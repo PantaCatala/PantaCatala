@@ -1,0 +1,348 @@
+// ============================================================
+// BDNS API types (raw records from national grants database)
+// ============================================================
+
+// BDNS concesiones response item
+// API: GET https://www.infosubvenciones.es/bdnstrans/api/concesiones/busqueda
+export interface BDNSConcesion {
+  id: number;
+  codConcesion: string;
+  fechaConcesion: string; // YYYY-MM-DD
+  beneficiario: string; // "NIF ENTITY_NAME" concatenated
+  instrumento: string | null;
+  importe: number;
+  ayudaEquivalente: number | null;
+  urlBR: string | null;
+  tieneProyecto: boolean;
+  numeroConvocatoria: string | null;
+  idConvocatoria: number | null;
+  convocatoria: string | null;
+  descripcionCooficial: string | null;
+  nivel1: string; // admin level: AUTONOMICA, ESTATAL, LOCAL
+  nivel2: string; // CCAA: CATALUÑA
+  nivel3: string; // granting body
+  codigoInvente: string | null;
+  idPersona: number | null;
+  fechaAlta: string | null;
+}
+
+// ============================================================
+// SODA API types (raw records from public datasets)
+// ============================================================
+
+// Original RAISC dataset (s9xt-n979) - requires GICAR auth
+export interface SodaRecordRaisc {
+  cif_beneficiari: string;
+  ra_social_del_beneficiari: string;
+  import_subvenci_pr_stec_ajut: string;
+  entitat_oo_aa_o_departament_1: string;
+  subfinalitat?: string;
+  finalitat_rais?: string;
+  data_concessi?: string;
+  any_de_la_convocat_ria?: string;
+  codi_bdns?: string;
+  tipus_de_beneficiaris?: string;
+}
+
+// Public MRR concessions dataset (5ecc-5xv6)
+export interface SodaRecord {
+  codi_bdns: string;
+  tipologia_de_convocat_ries?: string;
+  any: string;
+  mbit_sectorial?: string;
+  rgan_convocant?: string;
+  categoria_nivell_0?: string;
+  categoria_nivell_1?: string;
+  categoria_nivell_2?: string;
+  entitat_benefici_ria: string;
+  municipi?: string;
+  codi_municipi?: string;
+  comarca?: string;
+  codi_comarca?: string;
+  vegueria?: string;
+  total_ajuts: string; // comes as string from API
+}
+
+// ============================================================
+// RAISC CSV types (local CSVs from Grants_Database_Cat/)
+// ============================================================
+
+export interface RaiscRecord {
+  clau: string;
+  entitat_oo_aa_o_departament: string;
+  entitat_oo_aa_o_departament_1: string;
+  codi_raisc: string;
+  codi_bdns: string;
+  any_de_la_convocat_ria: string;
+  t_tol_convocat_ria_catal: string;
+  subfinalitat: string;
+  finalitat_rais: string;
+  finalitat_p_blica: string;
+  tipus_d_instument_d_ajut: string;
+  tipus_de_beneficiaris_codi: string;
+  cif_beneficiari: string;
+  ra_social_del_beneficiari: string;
+  codi_territorial: string;
+  data_concessi: string;
+  import_subvenci_pr_stec_ajut: string;
+  administraci_: string;
+  departament_o_entitat_local_d_adscripci_: string;
+}
+
+// ============================================================
+// Database types
+// ============================================================
+
+export interface Entity {
+  id: string;
+  cif: string | null;
+  slug: string;
+  name: string;
+  name_history: string[];
+  total_amount: number;
+  total_grants: number;
+  first_grant_year: number | null;
+  last_grant_year: number | null;
+  menjometre_score: number;
+  score_volume: number;
+  score_concentration: number;
+  score_recurrence: number;
+  score_dominance: number;
+  score_accountability: number | null;
+  accountability_ratio: number | null;
+  beneficiary_type: string | null;
+  municipality: string | null;
+  comarca: string | null;
+  comarca_code: string | null;
+  province_code: string | null;
+  vegueria: string | null;
+  category_level_0: string | null;
+  category_level_1: string | null;
+  category_level_2: string | null;
+  website: string | null;
+  email: string | null;
+  phone: string | null;
+  org_type: string | null;
+  org_description: string | null;
+  member_count: number | null;
+  is_supernode: string | null;
+  holds_elections: string | null;
+  decision_makers: string | null;
+  lat: number | null;
+  lon: number | null;
+  classification_general: string | null;
+  classification_specific: string | null;
+  registration_date: string | null;
+  linkedin_url: string | null;
+  decision_makers_source: string | null;
+  decision_makers_updated_at: string | null;
+  personnel_cost_pct: number | null;
+  personnel_cost_source: string | null;
+  personnel_cost_year: number | null;
+  enrichment_match_method: string | null;
+  enrichment_match_confidence: string | null;
+  is_observatory: boolean;
+  is_tercer_sector: boolean;
+  tercer_sector_source: string | null;
+  tercer_sector_classification: string | null;
+  is_premsa: boolean;
+  premsa_amount: number;
+  premsa_grant_count: number;
+  premsa_pct: number;
+  files_accounts: boolean | null;
+  latest_account_year: number | null;
+  in_official_registry: boolean | null;
+  grant_dependency_pct: number | null;
+  registry_id_entitat: string | null;
+  registry_finalitats: string | null;
+  registry_fundadors: string | null;
+  registry_tipus_entitat: string | null;
+  registry_phone: string | null;
+  registry_address: string | null;
+  registry_municipality: string | null;
+  registry_postal_code: string | null;
+  registry_province: string | null;
+  registry_comarca: string | null;
+  registry_num_inscripcio: string | null;
+  registry_enriched_at: string | null;
+  account_years: number[] | null;
+  accountability_source: string | null;
+  accountability_updated_at: string | null;
+  is_person: boolean;
+  is_anonymized: boolean;
+  avg_grant_dependency_pct: number | null;
+  avg_personnel_cost_pct: number | null;
+  financial_years_count: number | null;
+  exec_compensation_total: number | null;
+  exec_comp_to_revenue_pct: number | null;
+  exec_comp_to_grants_pct: number | null;
+  slug_aliases: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Grant {
+  id: string;
+  entity_id: string;
+  cif: string | null;
+  entity_slug: string | null;
+  amount: number;
+  department: string;
+  sub_purpose: string | null;
+  purpose: string | null;
+  grant_year: number | null;
+  grant_date: string | null;
+  bdns_code: string | null;
+  convocatoria: string | null;
+  has_memoria: boolean | null;
+  memoria_url: string | null;
+  source_dataset: string;
+  raisc_clau: string | null;
+  raisc_code: string | null;
+  beneficiary_type_code: string | null;
+  instrument_type: string | null;
+  finalitat_rais: string | null;
+  finalitat_publica: string | null;
+  administracio: string | null;
+  regulatory_url_ca: string | null;
+  regulatory_url_es: string | null;
+  grant_description: string | null;
+  budget_code: string | null;
+  is_state_aid: boolean;
+  state_aid_mechanism: string | null;
+  eu_reference: string | null;
+  is_premsa: boolean;
+  superseded: boolean;
+  created_at: string;
+}
+
+export interface EntityFinancialYearly {
+  id: string;
+  entity_id: string;
+  year: number;
+  revenue: number | null;
+  grant_income: number | null;
+  personnel_cost: number | null;
+  grant_dependency_pct: number | null;
+  personnel_cost_pct: number | null;
+}
+
+export interface EntityYearlyStats {
+  id: string;
+  entity_id: string;
+  year: number;
+  total_amount: number;
+  grant_count: number;
+  departments: string[];
+  purposes: string[];
+}
+
+export interface WhistleblowerReport {
+  id: string;
+  tracking_code: string;
+  entity_cif: string | null;
+  entity_name: string | null;
+  encrypted_description: string;
+  encrypted_evidence_urls: string[] | null;
+  status: 'pending' | 'reviewing' | 'verified' | 'dismissed';
+  admin_notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DataSyncLog {
+  id: string;
+  started_at: string;
+  completed_at: string | null;
+  records_fetched: number;
+  records_processed: number;
+  records_skipped: number;
+  last_offset: number;
+  status: 'running' | 'completed' | 'failed';
+  error_message: string | null;
+}
+
+export interface EntityWokeStats {
+  id: string;
+  entity_id: string;
+  topic_id: string;
+  total_amount: number;
+  grant_count: number;
+}
+
+export interface ExecutiveCompensation {
+  person_name: string;
+  position: string;
+  annual_compensation: number;
+  grant_description: string | null;
+}
+
+// ============================================================
+// Scoring types
+// ============================================================
+
+export type ScoreCategory = 'baix' | 'moderat' | 'alt' | 'molt-alt';
+
+export interface ScoreCategoryInfo {
+  key: ScoreCategory;
+  label: string;
+  labelCa: string;
+  color: string;
+  bgColor: string;
+  min: number;
+  max: number;
+}
+
+// ============================================================
+// UI types
+// ============================================================
+
+export interface RankingFilters {
+  page: number;
+  sort: string;
+  order: 'asc' | 'desc';
+  q: string;
+  department: string;
+  year: string;
+  purpose: string;
+  scoreMin: number;
+  scoreMax: number;
+}
+
+export interface PaginatedResult<T> {
+  data: T[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+// ============================================================
+// Graph types (for /xarxa/graph)
+// ============================================================
+
+export type GraphNodeType = 'entity' | 'donor' | 'person';
+
+export interface GraphNode {
+  id: string;
+  type: GraphNodeType;
+  label: string;
+  x: number;
+  y: number;
+  // Entity-specific
+  slug?: string;
+  amount?: number;
+  score?: number;
+  grants?: number;
+  // Donor-specific
+  entityCount?: number;
+  totalFunding?: number;
+  // Person-specific
+  linkedEntities?: number;
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+  strength: number;
+}

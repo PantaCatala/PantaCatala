@@ -1,65 +1,304 @@
-import Image from "next/image";
+import Link from "next/link";
+import { createServerClient } from "@/lib/supabase/server";
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
+import { HeroDonut } from "@/components/HeroDonut";
+import { TaxImpactCards } from "@/components/shared/TaxImpactCards";
+import { formatEuros, formatNumber, formatDate } from "@/lib/utils";
+import type { Entity } from "@/types";
 
-export default function Home() {
+export const revalidate = 3600; // Cache homepage for 1 hour
+
+async function getStats() {
+  const supabase = createServerClient();
+
+  const [
+    { data: homepageStats },
+    { data: topEntities },
+    { data: topScored },
+    { data: lastSync },
+  ] = await Promise.all([
+    supabase.rpc("get_homepage_stats").single<{ total_amount: number; entity_count: number; grant_count: number; person_count: number; person_amount: number }>(),
+    supabase
+      .from("entities")
+      .select("id, slug, name, cif, total_amount, total_grants, menjometre_score, municipality")
+      .gt("total_amount", 0)
+      .eq("is_anonymized", false)
+      .eq("is_person", false)
+      .order("total_amount", { ascending: false })
+      .limit(5),
+    supabase
+      .from("entities")
+      .select("id, slug, name, cif, total_amount, total_grants, menjometre_score, municipality")
+      .gt("menjometre_score", 0)
+      .eq("is_anonymized", false)
+      .eq("is_person", false)
+      .order("menjometre_score", { ascending: false })
+      .limit(5),
+    supabase
+      .from("data_sync_log")
+      .select("completed_at")
+      .eq("status", "completed")
+      .order("completed_at", { ascending: false })
+      .limit(1),
+  ]);
+
+  return {
+    entityCount: Number(homepageStats?.entity_count ?? 0),
+    grantCount: Number(homepageStats?.grant_count ?? 0),
+    totalAmount: Number(homepageStats?.total_amount ?? 0),
+    personCount: Number(homepageStats?.person_count ?? 0),
+    personAmount: Number(homepageStats?.person_amount ?? 0),
+    topEntities: (topEntities ?? []) as Entity[],
+    topScored: (topScored ?? []) as Entity[],
+    lastUpdated: lastSync?.[0]?.completed_at ?? null,
+  };
+}
+
+function EntityRow({ entity, index, showScore }: { entity: Entity; index: number; showScore?: boolean }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+    <Link
+      href={`/entity/${entity.cif || entity.slug}`}
+      className="glass glass-hover flex items-center gap-4 p-4 group"
+    >
+      <span className="text-2xl text-foreground-subtle w-10 text-right tabular-nums font-heading">
+        {String(index + 1).padStart(2, "0")}
+      </span>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm truncate group-hover:text-primary transition-colors">
+          {entity.name}
+        </p>
+        <p className="text-xs text-foreground-subtle mt-0.5">
+          {formatEuros(entity.total_amount)} · {entity.total_grants} subvencions
+          {entity.municipality && ` · ${entity.municipality}`}
+        </p>
+      </div>
+      {showScore && entity.menjometre_score > 0 && (
+        <span className={`text-xs tabular-nums font-medium px-2.5 py-1 rounded-full ${
+          entity.menjometre_score > 75 ? "bg-red-500/10 text-red-600" :
+          entity.menjometre_score > 50 ? "bg-orange-500/10 text-orange-600" :
+          entity.menjometre_score > 25 ? "bg-yellow-500/10 text-yellow-700" :
+          "bg-green-500/10 text-green-700"
+        }`}>
+          {entity.menjometre_score.toFixed(1)}
+        </span>
+      )}
+      {!showScore && (
+        <span className="text-xs tabular-nums text-primary font-semibold whitespace-nowrap">
+          {formatEuros(entity.total_amount)}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+export default async function HomePage() {
+  const stats = await getStats();
+
+  // Donut segments by score category
+  const donutSegments = [
+    { label: "baix", value: 60, color: "#2D9B52" },
+    { label: "moderat", value: 25, color: "#D9A825" },
+    { label: "alt", value: 10, color: "#E05A00" },
+    { label: "molt-alt", value: 5, color: "#E8342E" },
+  ];
+
+  const totalAmountFormatted = stats.totalAmount >= 1_000_000_000
+    ? `${(stats.totalAmount / 1_000_000_000).toFixed(1).replace(/\.0$/, "")}B \u20AC`
+    : formatEuros(stats.totalAmount);
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header />
+
+      <main className="flex-1">
+        {/* Hero */}
+        <section className="py-16 sm:py-24 px-4 relative overflow-hidden">
+          <div className="max-w-5xl mx-auto relative">
+            <div className="flex flex-col lg:flex-row items-center gap-10 lg:gap-16">
+              {/* Text side */}
+              <div className="flex-1">
+                <p className="text-xs uppercase tracking-[0.3em] text-primary mb-6 fade-up">
+                  Dades obertes · Anàlisi independent · Transparència
+                </p>
+
+                <h1 className="text-5xl sm:text-7xl lg:text-8xl leading-[0.9] mb-8 font-heading fade-up fade-up-delay-1">
+                  On van els<br />
+                  <em className="italic">teus</em><br />
+                  <span className="text-primary" style={{ textShadow: "0 0 40px rgba(232,52,46,0.15)" }}>impostos?</span>
+                </h1>
+
+                <p className="text-foreground-muted text-base sm:text-lg mb-10 max-w-xl leading-relaxed fade-up fade-up-delay-2">
+                  {formatEuros(stats.totalAmount)} en subvencions públiques.{" "}
+                  {formatNumber(stats.entityCount)} entitats beneficiaries.{" "}
+                  Dades 2016–2026, obertes i auditables. Ajuda ciutadans i periodistes a fer accountability de la despesa pública.
+                  {stats.personCount > 0 && (
+                    <> + {formatNumber(stats.personCount)} persones fisiques.</>
+                  )}
+                </p>
+
+                {/* CTA */}
+                <div className="flex flex-wrap gap-4 fade-up fade-up-delay-3">
+                  <Link
+                    href="/ranking"
+                    className="bg-foreground text-white text-xs uppercase tracking-[0.15em] font-semibold px-6 py-3 rounded-xl hover:bg-primary transition-colors"
+                  >
+                    Consulta el registre
+                  </Link>
+                  <Link
+                    href="/methodology"
+                    className="text-xs uppercase tracking-[0.15em] text-foreground-muted hover:text-primary px-6 py-3"
+                  >
+                    Com funciona el Menjòmetre →
+                  </Link>
+                </div>
+              </div>
+
+              {/* Donut side */}
+              <div className="fade-up fade-up-delay-2">
+                <HeroDonut
+                  totalAmount={totalAmountFormatted}
+                  segments={donutSegments}
+                />
+                {/* Legend */}
+                <div className="flex flex-wrap justify-center gap-3 mt-4">
+                  {donutSegments.map((s) => (
+                    <span key={s.label} className="flex items-center gap-1.5 text-xs uppercase tracking-[0.1em] text-foreground-subtle">
+                      <span
+                        className="w-2 h-2 rounded-full"
+                        style={{ backgroundColor: s.color }}
+                      />
+                      {s.label === "molt-alt" ? "Molt alt" : s.label.charAt(0).toUpperCase() + s.label.slice(1)}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Global Stats */}
+        <section className="py-16 px-4 border-t border-border-subtle">
+          <div className="max-w-5xl mx-auto">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="glass p-6 text-center glass-in">
+                <p className="text-4xl sm:text-5xl text-primary font-heading mb-2">
+                  {formatEuros(stats.totalAmount)}
+                </p>
+                <p className="text-xs uppercase tracking-[0.2em] text-foreground-subtle">
+                  Subvencions atorgades
+                </p>
+              </div>
+              <div className="glass p-6 text-center glass-in" style={{ animationDelay: "0.1s" }}>
+                <p className="text-4xl sm:text-5xl text-foreground font-heading mb-2">
+                  {formatNumber(stats.entityCount)}
+                </p>
+                <p className="text-xs uppercase tracking-[0.2em] text-foreground-subtle">
+                  Entitats beneficiaries
+                </p>
+              </div>
+              <div className="glass p-6 text-center glass-in" style={{ animationDelay: "0.2s" }}>
+                <p className="text-4xl sm:text-5xl text-foreground font-heading mb-2">
+                  {formatNumber(stats.grantCount)}
+                </p>
+                <p className="text-xs uppercase tracking-[0.2em] text-foreground-subtle">
+                  Subvencions registrades
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Tax Impact */}
+        <section className="py-8 px-4">
+          <div className="max-w-5xl mx-auto">
+            <TaxImpactCards
+              totalAmount={stats.totalAmount}
+              contextLabel="subvencions públiques"
+              variant="full"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+          </div>
+        </section>
+
+        {/* Top 5 — Two Columns */}
+        <section className="py-16 px-4 border-t border-border-subtle">
+          <div className="max-w-5xl mx-auto">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              {/* Top Amount */}
+              <div>
+                <div className="flex items-baseline gap-4 mb-6">
+                  <h2 className="text-2xl sm:text-3xl font-heading">
+                    Entitats amb més <em className="italic">volum</em>
+                  </h2>
+                  <span className="text-xs uppercase tracking-[0.2em] text-primary">
+                    Top 5
+                  </span>
+                </div>
+
+                {stats.topEntities.length > 0 ? (
+                  <div className="space-y-2">
+                    {stats.topEntities.map((entity, index) => (
+                      <EntityRow key={entity.id} entity={entity} index={index} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="glass text-center text-foreground-muted py-12">
+                    <p className="text-lg mb-2">Encara no hi ha dades</p>
+                    <p className="text-sm">
+                      Executa el sync de dades per carregar el ranking.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Top Scores */}
+              <div>
+                <div className="flex items-baseline gap-4 mb-6">
+                  <h2 className="text-2xl sm:text-3xl font-heading">
+                    Puntuacions més <em className="italic">altes</em>
+                  </h2>
+                  <span className="text-xs uppercase tracking-[0.2em] text-primary">
+                    Top 5
+                  </span>
+                </div>
+
+                {stats.topScored.length > 0 ? (
+                  <div className="space-y-2">
+                    {stats.topScored.map((entity, index) => (
+                      <EntityRow key={entity.id} entity={entity} index={index} showScore />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="glass text-center text-foreground-muted py-12">
+                    <p className="text-lg mb-2">Encara no hi ha scores</p>
+                    <p className="text-sm">
+                      Executa el calcul de scores per veure el ranking.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-8 text-center">
+              <Link
+                href="/ranking"
+                className="inline-block bg-foreground text-white text-xs uppercase tracking-[0.15em] font-semibold px-6 py-3 rounded-xl hover:bg-primary transition-colors"
+              >
+                Veure les {formatNumber(stats.entityCount)} entitats →
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* Last Updated */}
+        {stats.lastUpdated && (
+          <div className="text-center py-6 text-foreground-subtle text-xs uppercase tracking-[0.2em] border-t border-border-subtle">
+            Última actualització: {formatDate(stats.lastUpdated)}
+          </div>
+        )}
       </main>
+
+      <Footer />
     </div>
   );
 }

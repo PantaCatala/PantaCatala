@@ -1,26 +1,263 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  /* Menjometre — liquid glass palette */
+  --color-primary: #E8342E;
+  --color-primary-light: #F04842;
+  --color-secondary: #D9A825;
+  --color-secondary-light: #EDBE32;
+  --color-success: #2D9B52;
+  --color-success-light: #3DB56A;
+  --color-accent: #E8342E;
+  --color-accent-light: #F04842;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  /* Score category colors */
+  --color-score-baix: #2D9B52;
+  --color-score-moderat: #D9A825;
+  --color-score-alt: #E05A00;
+  --color-score-molt-alt: #E8342E;
+
+  /* Cool light background */
+  --color-background: #F4F5F7;
+  --color-background-light: #ECEDF0;
+  --color-background-card: rgba(255, 255, 255, 0.6);
+  --color-background-hover: rgba(255, 255, 255, 0.7);
+
+  /* Dark foreground for readability */
+  --color-foreground: #1A1A1F;
+  --color-foreground-muted: #52525B;
+  --color-foreground-subtle: #94949E;
+  --color-border: rgba(255, 255, 255, 0.8);
+  --color-border-subtle: rgba(0, 0, 0, 0.06);
+
+  /* Typography */
+  --font-heading: var(--font-heading);
+  --font-body: var(--font-sans);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading), Georgia, "Times New Roman", serif;
+}
+
+/* Ambient gradient background */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 80% 60% at 85% 15%, rgba(232, 52, 46, 0.06), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 10% 85%, rgba(100, 120, 180, 0.05), transparent 60%),
+    radial-gradient(ellipse 50% 40% at 50% 50%, rgba(255, 255, 255, 0.3), transparent 70%);
+  pointer-events: none;
+}
+
+/* ===== Glass utility classes ===== */
+.glass {
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow:
+    0 4px 24px rgba(0, 0, 0, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border-radius: 1rem;
+}
+
+.glass-subtle {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 0.75rem;
+}
+
+.glass-hover {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.glass-hover:hover {
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transform: translateY(-1px);
+}
+
+/* Glass input fields */
+.glass-input {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 0.75rem;
+  transition: all 0.2s ease;
+}
+.glass-input:focus {
+  background: rgba(255, 255, 255, 0.7);
+  border-color: var(--color-primary);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(232, 52, 46, 0.1);
+}
+
+/* Glass pills (for tabs, tags, badges) */
+.glass-pill {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 9999px;
+  transition: all 0.2s ease;
+}
+.glass-pill:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+.glass-pill-active {
+  background: var(--color-primary);
+  color: white;
+  border-color: var(--color-primary);
+}
+
+/* ===== Animations ===== */
+
+/* Glass entrance animation */
+@keyframes glass-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+.glass-in {
+  animation: glass-in 0.5s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* Score gauge animation with glow */
+@keyframes gauge-fill {
+  from { width: 0%; }
+}
+
+.gauge-animate {
+  animation: gauge-fill 1s ease-out;
+  position: relative;
+}
+
+.gauge-bar {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9999px;
+}
+
+.gauge-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0.4;
+  filter: blur(4px);
+  background: inherit;
+  z-index: -1;
+}
+
+/* Fade-in for page sections */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-up {
+  animation: fade-up 0.6s ease-out both;
+}
+
+.fade-up-delay-1 { animation-delay: 0.1s; }
+.fade-up-delay-2 { animation-delay: 0.2s; }
+.fade-up-delay-3 { animation-delay: 0.3s; }
+.fade-up-delay-4 { animation-delay: 0.4s; }
+
+/* Smooth global transitions */
+a, button {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Counter tick animation */
+@keyframes tick {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.counter-tick {
+  animation: tick 2s ease-in-out infinite;
+}
+
+/* Legacy compat — redirect old classes to glass */
+.card-dossier {
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow:
+    0 4px 24px rgba(0, 0, 0, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border-radius: 1rem;
+  position: relative;
+}
+
+.grain {
+  position: relative;
+}
+.grain::before {
+  display: none;
+}
+
+/* Stamped red mark effect */
+.stamp {
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  transform: rotate(-2deg);
+}
+
+/* Section dividers for visual hierarchy */
+section + section {
+  position: relative;
+}
+
+/* Tooltip background — near-opaque so text is readable over any content */
+.tooltip-arrow {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+/* Tooltip arrow */
+.tooltip-arrow::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 12px;
+  border: 5px solid transparent;
+  border-top-color: rgba(255, 255, 255, 0.95);
+}
+
+/* Reduce GPU-intensive blur on mobile */
+@media (max-width: 640px) {
+  .glass, .glass-subtle, .glass-input, .glass-pill, .card-dossier {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
 }

@@ -39,3 +39,17 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+backups/
+Grants_Database_Cat/
+
+# Dev artifacts
+docs/
+images/
+output/
+excalidraw.log
+menjometre_prd_2026-03-10.md
+CLAUDE.md
+
+# Test artifacts
+playwright-report/
+test-results/

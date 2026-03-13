@@ -1,0 +1,86 @@
+import Link from "next/link";
+
+export function Footer() {
+  return (
+    <footer className="mt-auto px-4 sm:px-6 lg:px-8 pb-6">
+      <div className="max-w-7xl mx-auto glass p-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-xs">
+          <div>
+            <h3 className="text-sm font-heading mb-2">Menjòmetre</h3>
+            <p className="text-foreground-muted leading-relaxed">
+              Menjòmetre és un observatori independent de subvencions públiques a Catalunya.
+              Ajuda ciutadans i periodistes a detectar patrons de concentració en la despesa pública.
+              La majoria de subvencions són legítimes i necessàries — l&apos;objectiu és millorar la transparència i l&apos;accountability.
+            </p>
+            <p className="text-foreground-subtle mt-2 flex items-center gap-2">
+              <img src="/segellfosc-icon.webp" alt="Segell Fosc" className="w-4 h-4 inline-block" />
+              Aquesta web ha estat creada al 100% amb IA a instrucció de{" "}
+              <a href="https://segellfosc.com" target="_blank" rel="noopener noreferrer" className="text-foreground-muted hover:text-primary transition-colors font-semibold">Segell Fosc</a>
+              {" "}&mdash; &ldquo;Vanitas delenda est&rdquo;
+            </p>
+          </div>
+          <div>
+            <h4 className="uppercase tracking-[0.15em] text-foreground-subtle mb-3">Navegació</h4>
+            <ul className="space-y-1.5 text-foreground-muted">
+              <li>
+                <Link href="/ranking" className="hover:text-primary transition-colors">
+                  Ranking complet
+                </Link>
+              </li>
+              <li>
+                <Link href="/methodology" className="hover:text-primary transition-colors">
+                  Metodologia
+                </Link>
+              </li>
+              <li>
+                <Link href="/feedback" className="hover:text-primary transition-colors">
+                  Feedback
+                </Link>
+              </li>
+              <li>
+                <Link href="/avis-legal" className="hover:text-primary transition-colors">
+                  Avís legal
+                </Link>
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h4 className="uppercase tracking-[0.15em] text-foreground-subtle mb-3">Dades i social</h4>
+            <ul className="space-y-1.5 text-foreground-muted">
+              <li>
+                <a
+                  href="https://raisc.cat"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-primary transition-colors"
+                >
+                  Font: RAISC (Registre d&apos;Ajuts i Subvencions de Catalunya)
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://github.com/menjometre"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-primary transition-colors"
+                >
+                  Codi font (GitHub)
+                </a>
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div className="mt-8 pt-6 border-t border-white/30 text-xs text-foreground-subtle leading-relaxed">
+          <p>
+            <strong className="uppercase tracking-[0.1em]">Avis legal:</strong> Menjòmetre es un observatori independent
+            que analitza dades publiques de concessions de subvencions a Catalunya.
+            Un score alt NO implica irregularitat, frau, ni cap activitat il·licita.
+            La inclusió al ranking no implica cap irregularitat. L&apos;objectiu del portal és ajudar a detectar outliers i millorar l&apos;accountability de la despesa finançada pels contribuents.
+            Les dades provenen del RAISC i BDNS i poden contenir errors, duplicats o omissions.
+            Consulta l&apos;<Link href="/avis-legal" className="text-foreground-muted hover:text-primary underline underline-offset-2">avís legal complet</Link>.
+          </p>
+        </div>
+      </div>
+    </footer>
+  );
+}

@@ -1,36 +1,96 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Menjometre
 
-## Getting Started
+Observatori independent de subvencions públiques a Catalunya. Rastreja entitats beneficiàries, imports, patrons de finançament i calcula una puntuació indicant anomalies de concentració i recurrència.
 
-First, run the development server:
+## Fonts de dades
+
+| Font | Registres | Descripció |
+|------|-----------|------------|
+| **RAISC** | ~19,5M | Registre Autoritzat d'Inscripció de Subvencions de Catalunya. Font primària i autoritativa. Inclou CIF, geografia, jerarquia de finalitats i tipus de beneficiari. |
+| **BDNS** | ~520K | Base de Datos Nacional de Subvenciones. Font secundària via API REST pública. Inclou CIF. Els registres duplicats amb RAISC es marquen com a `superseded`. |
+
+La deduplicació creua ambdues fonts per evitar dobles comptabilitzacions.
+
+## Metodologia de puntuació
+
+Cada entitat rep una puntuació (0–100) basada en cinc components amb igual ponderació:
+
+| Component | Què mesura |
+|-----------|-----------|
+| **Volum** | Percentil de l'import total rebut respecte totes les entitats |
+| **Concentració** | Índex Herfindahl-Hirschman (HHI) de la distribució per departaments |
+| **Recurrència** | Anys consecutius màxims amb subvencions / anys possibles totals |
+| **Dominància** | Quota màxima en qualsevol finalitat amb >100K€ totals |
+| **Rendició de comptes** | Presència al registre, comptes dipositats, dependència de subvencions |
+
+Quan hi ha dades de rendició de comptes: mitjana de 5 components (20% cadascun).
+Quan no n'hi ha: mitjana de 4 components (25% cadascun).
+
+**Llindars mínims:** 3 subvencions i 5.000€ totals per ser puntuada.
+
+## Stack tecnològic
+
+- **Framework:** Next.js 16 + React 19
+- **Estils:** Tailwind CSS 4
+- **Base de dades:** Supabase (PostgreSQL + PostgREST)
+- **Llenguatge:** TypeScript
+- **Pipelines de dades:** TypeScript via `npx tsx`
+
+## Configuració local
+
+### Requisits
+
+- Node.js 20+
+- Docker (per Supabase local)
+- Supabase CLI
+
+### Variables d'entorn
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.local.example .env.local
+# Editar amb els valors locals de `supabase start`
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Instal·lació
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm install
+npx supabase start
+npx supabase migration up
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts de dades
 
-## Learn More
+| Script | Propòsit |
+|--------|----------|
+| `sync-raisc.ts` | Importa dades RAISC des de CSVs locals |
+| `sync-bdns.ts` | Importa dades BDNS via API REST |
+| `reconcile-raisc-bdns.ts` | Marca duplicats BDNS com a `superseded` |
+| `seed-territorial-mapping.ts` | Inicialitza mapa de comarques i províncies |
+| `aggregate-stats.ts` | Agrega estadístiques per entitat |
+| `calculate-scores-fast.ts` | Calcula puntuacions Menjometre |
+| `verify-raisc.ts` | Verifica importació RAISC |
+| `verify-stats.ts` | Comprovació ràpida d'estadístiques |
 
-To learn more about Next.js, take a look at the following resources:
+### Ordre d'execució (refresc complet)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npx tsx scripts/seed-territorial-mapping.ts
+npx tsx scripts/sync-raisc.ts --all --skip-aggregation
+npx tsx scripts/sync-bdns.ts --full --skip-aggregation
+npx tsx scripts/reconcile-raisc-bdns.ts
+npx tsx scripts/aggregate-stats.ts
+npx tsx scripts/calculate-scores-fast.ts
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Com contribuir
 
-## Deploy on Vercel
+1. Fes un fork del repositori
+2. Crea una branca per la teva funcionalitat (`git checkout -b feat/la-meva-funcionalitat`)
+3. Assegura't que `npm run build` passa sense errors
+4. Envia un Pull Request amb descripció detallada
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Llicència
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Pendent de definir.
