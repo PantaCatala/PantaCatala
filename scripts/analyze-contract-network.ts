@@ -95,6 +95,12 @@ async function main() {
       ALTER TABLE entities ADD COLUMN IF NOT EXISTS fragmentation_count INTEGER DEFAULT 0;
     `);
 
+    // Reset stale fragmentation values before recalculating
+    runSQL("Reset fragmentation values", `
+      UPDATE entities SET fragmentation_count = 0, fragmentation_risk = 0
+      WHERE fragmentation_count > 0;
+    `);
+
     // Detect contracts just below the 15K competitive bidding threshold
     // fragmentation_risk = portfolio-wide % of near-threshold contracts (not per-organ MAX)
     runSQL("Update fragmentation risk", `

@@ -55,11 +55,11 @@ async function getStats() {
     supabase
       .from("entities")
       .select("id, slug, name, cif, total_contract_amount, total_contracts, fragmentation_risk, fragmentation_count, municipality")
-      .gt("fragmentation_risk", 0)
-      .gte("total_contracts", 5)
+      .gte("fragmentation_count", 5)
+      .gte("total_contracts", 10)
       .eq("is_anonymized", false)
       .eq("is_person", false)
-      .order("fragmentation_risk", { ascending: false })
+      .order("fragmentation_count", { ascending: false })
       .limit(5),
     supabase
       .from("data_sync_log")
