@@ -18,7 +18,7 @@ async function getStats() {
     { data: topScored },
     { data: lastSync },
   ] = await Promise.all([
-    supabase.rpc("get_homepage_stats").single<{ total_amount: number; entity_count: number; grant_count: number; person_count: number; person_amount: number }>(),
+    supabase.rpc("get_homepage_stats").single<{ total_amount: number; entity_count: number; grant_count: number; person_count: number; person_amount: number; recent_amount: number; recent_grant_count: number; recent_first_year: number; recent_last_year: number }>(),
     supabase
       .from("entities")
       .select("id, slug, name, cif, total_amount, total_grants, menjometre_score, municipality")
@@ -49,6 +49,9 @@ async function getStats() {
     totalAmount: Number(homepageStats?.total_amount ?? 0),
     personCount: Number(homepageStats?.person_count ?? 0),
     personAmount: Number(homepageStats?.person_amount ?? 0),
+    recentAmount: Number(homepageStats?.recent_amount ?? 0),
+    recentFirstYear: homepageStats?.recent_first_year ?? null,
+    recentLastYear: homepageStats?.recent_last_year ?? null,
     topEntities: (topEntities ?? []) as Entity[],
     topScored: (topScored ?? []) as Entity[],
     lastUpdated: lastSync?.[0]?.completed_at ?? null,
@@ -209,6 +212,9 @@ export default async function HomePage() {
           <div className="max-w-5xl mx-auto">
             <TaxImpactCards
               totalAmount={stats.totalAmount}
+              calculationAmount={stats.recentAmount}
+              firstYear={stats.recentFirstYear ?? undefined}
+              lastYear={stats.recentLastYear ?? undefined}
               contextLabel="subvencions públiques"
               variant="full"
             />

@@ -9,6 +9,7 @@ import {
 
 interface TaxImpactCardsProps {
   totalAmount: number;
+  calculationAmount?: number;
   year?: number;
   firstYear?: number;
   lastYear?: number;
@@ -16,15 +17,16 @@ interface TaxImpactCardsProps {
   variant: "full" | "compact";
 }
 
-export function TaxImpactCards({ totalAmount, year, firstYear, lastYear, contextLabel, variant }: TaxImpactCardsProps) {
+export function TaxImpactCards({ totalAmount, calculationAmount, year, firstYear, lastYear, contextLabel, variant }: TaxImpactCardsProps) {
   if (totalAmount <= 0) return null;
 
+  const amountForCalc = calculationAmount ?? totalAmount;
   const usePeriod = firstYear != null && lastYear != null && firstYear !== lastYear;
   const periodLabel = usePeriod ? `${firstYear}–${lastYear}` : String(year ?? firstYear ?? lastYear ?? "");
 
   const perContribuent = usePeriod
-    ? calculateEurPerContribuentForPeriod(totalAmount, firstYear!, lastYear!)
-    : calculateEurPerContribuent(totalAmount, year);
+    ? calculateEurPerContribuentForPeriod(amountForCalc, firstYear!, lastYear!)
+    : calculateEurPerContribuent(amountForCalc, year);
 
   const declarantCount = usePeriod
     ? (perContribuent as { avgDeclarants: number }).avgDeclarants
