@@ -306,7 +306,6 @@ export default async function HomePage() {
           <div className="max-w-5xl mx-auto">
             <TaxImpactCards
               totalAmount={stats.totalAmount}
-              calculationAmount={stats.recentAmount}
               firstYear={stats.recentFirstYear ?? undefined}
               lastYear={stats.recentLastYear ?? undefined}
               contextLabel="subvencions públiques"
