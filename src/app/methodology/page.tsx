@@ -429,6 +429,78 @@ export default function MethodologyPage() {
               github.com/segellfoscIA/menjometre →
             </a>
           </section>
+
+          {/* FAQ */}
+          <section>
+            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
+              Preguntes freqüents
+            </h2>
+
+            <div className="space-y-4">
+              <div>
+                <h3 className="font-heading text-base font-bold text-foreground mb-1">
+                  Què és Menjòmetre?
+                </h3>
+                <p className="text-foreground-muted leading-relaxed">
+                  Un observatori analític que combina subvencions i contractes públics per
+                  oferir el quadre complet de fons públics per entitat. No és un motor de
+                  cerca: detecta patrons de concentració, recurrència i opacitat entre
+                  336.000 entitats.
+                </p>
+              </div>
+
+              <div>
+                <h3 className="font-heading text-base font-bold text-foreground mb-1">
+                  Quina diferència hi ha amb subvencions.cat i contractes.cat?
+                </h3>
+                <p className="text-foreground-muted leading-relaxed">
+                  <a href="https://subvencions.cat" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">subvencions.cat</a>{" "}
+                  fa accessibles les dades de subvencions.{" "}
+                  <a href="https://contractes.cat" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">contractes.cat</a>{" "}
+                  fa accessibles les dades de contractes. Cadascú per separat.
+                  Menjòmetre combina ambdues fonts i hi afegeix anàlisi de patrons:
+                  scoring de 5 components, detecció de fragmentació de contractes,
+                  sole-source repetit, i xarxa de connexions entre entitats.
+                  Construïm sobre la seva feina.
+                </p>
+              </div>
+
+              <div>
+                <h3 className="font-heading text-base font-bold text-foreground mb-1">
+                  D&apos;on surten les dades?
+                </h3>
+                <p className="text-foreground-muted leading-relaxed">
+                  Subvencions: RAISC (Registre d&apos;Ajuts i Subvencions de Catalunya, ~19,5M registres)
+                  + BDNS (Base de Datos Nacional de Subvenciones, ~300K registres). Contractes:
+                  SODA API de dades obertes de Catalunya (mateixa font que contractes.cat, ~1,7M contractes).
+                  Menjòmetre manté una còpia local pròpia de totes les dades.
+                </p>
+              </div>
+
+              <div>
+                <h3 className="font-heading text-base font-bold text-foreground mb-1">
+                  Què significa un score alt?
+                </h3>
+                <p className="text-foreground-muted leading-relaxed">
+                  Un score alt indica concentració estadística de subvencions: recurrència temporal,
+                  dependència d&apos;un sol departament, dominància en una finalitat concreta, o
+                  manca de transparència. No és un judici de valor ni implica cap irregularitat.
+                  És una dada que assenyala patrons que mereixen atenció pública.
+                </p>
+              </div>
+
+              <div>
+                <h3 className="font-heading text-base font-bold text-foreground mb-1">
+                  El govern va eliminar 1 milió de registres. Els teniu?
+                </h3>
+                <p className="text-foreground-muted leading-relaxed">
+                  Sí. Menjòmetre manté una base de dades local pròpia amb còpia de tots els
+                  registres importats. El dret a saber dels ciutadans no depèn d&apos;un
+                  interruptor del govern.
+                </p>
+              </div>
+            </div>
+          </section>
         </div>
       </main>
 

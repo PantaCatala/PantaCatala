@@ -35,6 +35,15 @@ export function GrantsSection({ grants, grantCount, grantPage, totalGrantPages, 
 
       {expanded && (
         <>
+          <div className="flex justify-end gap-1 mt-2">
+            <a
+              href={`/api/export/entity?id=${entityIdentifier}&type=grants&format=csv`}
+              className="glass-pill px-2 py-1 text-foreground-muted hover:text-foreground text-[11px]"
+              download
+            >
+              CSV
+            </a>
+          </div>
           {/* Desktop table */}
           <div className="hidden sm:block overflow-x-auto mt-4">
             <table className="w-full text-xs">

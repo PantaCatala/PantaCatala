@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     template: "%s | Menjòmetre",
   },
   description:
-    "Observatori independent de subvencions públiques a Catalunya. El caçador de menjadores — ajuda ciutadans i periodistes a detectar patrons de concentració en la despesa pública.",
+    "On van els teus impostos? Subvencions i contractes públics a Catalunya, analitzats. Detectem patrons de concentració entre 336.000 entitats. Codi obert.",
   icons: {
     icon: [
       { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },

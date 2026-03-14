@@ -8,9 +8,9 @@ export function Footer() {
           <div>
             <h3 className="text-sm font-heading mb-2">Menjòmetre</h3>
             <p className="text-foreground-muted leading-relaxed">
-              Menjòmetre és un observatori independent de subvencions públiques a Catalunya.
-              Ajuda ciutadans i periodistes a detectar patrons de concentració en la despesa pública.
-              La majoria de subvencions són legítimes i necessàries — l&apos;objectiu és millorar la transparència i la fiscalització.
+              Observatori independent de subvencions i contractes públics a Catalunya.
+              Dades obertes, codi obert, zero cookies. La majoria de subvencions són legítimes
+              i necessàries — l&apos;objectiu és millorar la transparència i la fiscalització.
             </p>
             <p className="text-foreground-subtle mt-2 flex flex-wrap items-center gap-2">
               <img src="/segellfosc-icon.webp" alt="Segell Fosc" className="w-4 h-4 inline-block" />
@@ -59,6 +59,26 @@ export function Footer() {
               </li>
               <li>
                 <a
+                  href="https://contractes.cat"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-primary transition-colors"
+                >
+                  Font: contractes.cat (Contractes Públics)
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://www.infosubvenciones.es/bdnstrans/GE/es/index"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-primary transition-colors"
+                >
+                  Font: BDNS (Base de Datos Nacional de Subvenciones)
+                </a>
+              </li>
+              <li>
+                <a
                   href="https://github.com/segellfoscIA/menjometre"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -78,6 +98,16 @@ export function Footer() {
             La inclusió al ranking no implica cap irregularitat. L&apos;objectiu del portal és ajudar a detectar valors atípics i millorar la fiscalització de la despesa finançada pels contribuents.
             Les dades provenen del RAISC i BDNS i poden contenir errors, duplicats o omissions.
             Consulta l&apos;<Link href="/avis-legal" className="text-foreground-muted hover:text-primary underline underline-offset-2">avís legal complet</Link>.
+          </p>
+        </div>
+        <div className="mt-4 text-xs text-foreground-subtle leading-relaxed">
+          <p>
+            Inspirats en la feina de Gerard Giménez Adsuar amb{" "}
+            <a href="https://contractes.cat" target="_blank" rel="noopener noreferrer" className="text-foreground-muted hover:text-primary underline underline-offset-2">contractes.cat</a>
+            {" "}i{" "}
+            <a href="https://subvencions.cat" target="_blank" rel="noopener noreferrer" className="text-foreground-muted hover:text-primary underline underline-offset-2">subvencions.cat</a>
+            , que han fet accessible la informació pública a tothom.
+            Menjòmetre construeix sobre aquesta base afegint una capa d&apos;anàlisi de patrons.
           </p>
         </div>
       </div>

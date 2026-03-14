@@ -1,0 +1,195 @@
+import { NextRequest } from "next/server";
+import { createServerClient } from "@/lib/supabase/server";
+
+function toCsvRow(headers: string[], row: Record<string, unknown>): string {
+  return headers
+    .map((h) => {
+      const val = row[h];
+      if (val == null) return "";
+      const str = String(val);
+      if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    })
+    .join(",");
+}
+
+export async function GET(request: NextRequest) {
+  const id = request.nextUrl.searchParams.get("id");
+  const type = request.nextUrl.searchParams.get("type") ?? "grants";
+  const format = request.nextUrl.searchParams.get("format") ?? "csv";
+
+  if (!id) {
+    return Response.json({ error: "Missing id parameter" }, { status: 400 });
+  }
+
+  const supabase = createServerClient();
+
+  // Look up entity by CIF first, then slug
+  let entitySlug: string | null = null;
+  let entityName: string = id;
+
+  const { data: byCif } = await supabase
+    .from("entities")
+    .select("slug, name")
+    .eq("cif", id)
+    .limit(1)
+    .single();
+
+  if (byCif) {
+    entitySlug = byCif.slug;
+    entityName = byCif.name;
+  } else {
+    const { data: bySlug } = await supabase
+      .from("entities")
+      .select("slug, name")
+      .eq("slug", id)
+      .limit(1)
+      .single();
+
+    if (bySlug) {
+      entitySlug = bySlug.slug;
+      entityName = bySlug.name;
+    }
+  }
+
+  if (!entitySlug) {
+    return Response.json({ error: "Entity not found" }, { status: 404 });
+  }
+
+  if (type === "contracts") {
+    return await exportContracts(supabase, entitySlug, entityName, format);
+  }
+  return await exportGrants(supabase, entitySlug, entityName, format);
+}
+
+async function exportGrants(
+  supabase: ReturnType<typeof createServerClient>,
+  entitySlug: string,
+  entityName: string,
+  format: string
+) {
+  const allRows: Record<string, unknown>[] = [];
+  let lastId = "00000000-0000-0000-0000-000000000000";
+
+  while (true) {
+    const { data, error } = await supabase
+      .from("grants")
+      .select("id, grant_year, amount, department, purpose, bdns_code, source_dataset")
+      .eq("entity_slug", entitySlug)
+      .or("superseded.is.null,superseded.eq.false")
+      .order("id", { ascending: true })
+      .gt("id", lastId)
+      .limit(1000);
+
+    if (error) {
+      return Response.json({ error: error.message }, { status: 500 });
+    }
+    if (!data || data.length === 0) break;
+
+    for (const row of data) {
+      allRows.push({
+        year: row.grant_year,
+        amount: row.amount,
+        department: row.department,
+        purpose: row.purpose,
+        bdns_code: row.bdns_code,
+        source: row.source_dataset,
+      });
+    }
+    lastId = data[data.length - 1].id;
+    if (data.length < 1000) break;
+  }
+
+  if (allRows.length === 0) {
+    return Response.json({ error: "No grants found" }, { status: 404 });
+  }
+
+  // Sort by year desc
+  allRows.sort((a, b) => ((b.year as number) ?? 0) - ((a.year as number) ?? 0));
+
+  return formatResponse(allRows, entityName, "subvencions", format);
+}
+
+async function exportContracts(
+  supabase: ReturnType<typeof createServerClient>,
+  entitySlug: string,
+  entityName: string,
+  format: string
+) {
+  const allRows: Record<string, unknown>[] = [];
+  let lastId = "00000000-0000-0000-0000-000000000000";
+
+  while (true) {
+    const { data, error } = await supabase
+      .from("contracts")
+      .select("id, contract_year, amount, organ, contract_type, procedure_type, num_bidders, description")
+      .eq("entity_slug", entitySlug)
+      .order("id", { ascending: true })
+      .gt("id", lastId)
+      .limit(1000);
+
+    if (error) {
+      return Response.json({ error: error.message }, { status: 500 });
+    }
+    if (!data || data.length === 0) break;
+
+    for (const row of data) {
+      allRows.push({
+        year: row.contract_year,
+        amount: row.amount,
+        organ: row.organ,
+        contract_type: row.contract_type,
+        procedure_type: row.procedure_type,
+        num_bidders: row.num_bidders,
+        description: row.description,
+      });
+    }
+    lastId = data[data.length - 1].id;
+    if (data.length < 1000) break;
+  }
+
+  if (allRows.length === 0) {
+    return Response.json({ error: "No contracts found" }, { status: 404 });
+  }
+
+  allRows.sort((a, b) => ((b.year as number) ?? 0) - ((a.year as number) ?? 0));
+
+  return formatResponse(allRows, entityName, "contractes", format);
+}
+
+function formatResponse(
+  data: Record<string, unknown>[],
+  entityName: string,
+  dataType: string,
+  format: string
+) {
+  const safeName = entityName
+    .replace(/[^a-zA-Z0-9À-ÿ\s-]/g, "")
+    .replace(/\s+/g, "_")
+    .substring(0, 60);
+  const date = new Date().toISOString().split("T")[0];
+  const filename = `${safeName}_${dataType}_${date}`;
+
+  if (format === "json") {
+    return Response.json(data, {
+      headers: {
+        "Content-Disposition": `attachment; filename="${filename}.json"`,
+      },
+    });
+  }
+
+  const headers = Object.keys(data[0]);
+  const csvRows = [
+    headers.join(","),
+    ...data.map((row) => toCsvRow(headers, row)),
+  ];
+
+  return new Response(csvRows.join("\n"), {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${filename}.csv"`,
+    },
+  });
+}
