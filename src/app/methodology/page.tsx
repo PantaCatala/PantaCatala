@@ -198,8 +198,8 @@ export default function MethodologyPage() {
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
               Quan existeixen dades de transparència (registre oficial, comptes anuals,
-              dependència de subvencions), s&apos;afegeix un 5è component (accountability)
-              i es calcula la mitjana de 5 (20% cadascun). Sense accountability, es la
+              dependència de subvencions), s&apos;afegeix un 5è component (fiscalització)
+              i es calcula la mitjana de 5 (20% cadascun). Sense fiscalització, es la
               mitjana de 4 (25% cadascun).
             </p>
           </section>

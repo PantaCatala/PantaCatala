@@ -22,7 +22,7 @@ export default function FeedbackPage() {
             Ajuda&apos;ns a millorar Menjòmetre. Pots reportar errors,
             suggerir noves funcionalitats o proposar millores. Tots els
             comentaris es revisen i es prioritzen per a implementació.
-            El teu feedback ens ajuda a millorar la transparència i l&apos;accountability de la despesa pública.
+            El teu feedback ens ajuda a millorar la transparència i la fiscalització de la despesa pública.
           </p>
         </div>
 
