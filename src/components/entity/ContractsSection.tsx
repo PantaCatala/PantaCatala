@@ -82,9 +82,9 @@ export function ContractsSection({ contracts, contractCount, contractPage, total
                       {c.procedure_type ?? "-"}
                     </td>
                     <td className="py-2.5 text-center">
-                      {(c.publication_url || c.codi_expedient) && (
+                      {c.codi_expedient && (
                         <a
-                          href={c.publication_url || `https://contractaciopublica.cat/ca/cerca?text=${encodeURIComponent(c.codi_expedient!)}`}
+                          href={`https://contractaciopublica.cat/ca/cerca?text=${encodeURIComponent(c.codi_expedient)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-primary hover:text-primary-light text-[11px]"
@@ -108,9 +108,9 @@ export function ContractsSection({ contracts, contractCount, contractPage, total
                   <span className="text-xs text-foreground-muted tabular-nums">{c.contract_date ? new Date(c.contract_date).toLocaleDateString("ca-ES", { day: "2-digit", month: "2-digit", year: "numeric" }) : c.contract_year ?? "-"}</span>
                   <span className="flex items-baseline gap-2">
                     <span className="text-sm tabular-nums font-medium">{formatEurosExact(c.amount)}</span>
-                    {(c.publication_url || c.codi_expedient) && (
+                    {c.codi_expedient && (
                       <a
-                        href={c.publication_url || `https://contractaciopublica.cat/ca/cerca?text=${encodeURIComponent(c.codi_expedient!)}`}
+                        href={`https://contractaciopublica.cat/ca/cerca?text=${encodeURIComponent(c.codi_expedient)}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-primary text-[11px]"
