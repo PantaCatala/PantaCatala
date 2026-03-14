@@ -28,8 +28,7 @@ interface RankingTableProps {
 }
 
 const SORTABLE_COLUMNS = [
-  { key: "total_amount", label: "Subvencions" },
-  { key: "total_public_funds", label: "Fons públics" },
+  { key: "total_amount", label: "Import" },
   { key: "total_grants", label: "Subv." },
   { key: "name", label: "Entitat" },
 ] as const;
@@ -242,11 +241,6 @@ export function RankingTable({
                 <td className="px-3 py-2.5 tabular-nums">
                   {formatEuros(entity.total_amount)}
                 </td>
-                <td className="px-3 py-2.5 tabular-nums text-foreground-muted">
-                  {entity.total_public_funds > entity.total_amount
-                    ? formatEuros(entity.total_public_funds)
-                    : <span className="text-foreground-subtle">—</span>}
-                </td>
                 <td className="px-3 py-2.5 text-foreground-muted tabular-nums">
                   {entity.total_grants}
                 </td>
@@ -415,7 +409,7 @@ export function RankingTable({
             {entities.length === 0 && (
               <tr>
                 <td
-                  colSpan={showCompensation ? 9 : showAccountability ? 11 : 8}
+                  colSpan={showCompensation ? 8 : showAccountability ? 10 : 7}
                   className="px-3 py-12 text-center text-foreground-muted"
                 >
                   {currentQuery

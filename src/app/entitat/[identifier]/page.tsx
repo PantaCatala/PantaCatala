@@ -264,11 +264,18 @@ export default async function EntityPage({ params, searchParams }: Props) {
     }
   }
 
-  const shareText = `${entity.name} ha rebut ${formatEuros(entity.total_amount)} en subvencions públiques.\n\nOn van els teus impostos?\n#Menjòmetre #TransparenciaCat`;
+  const hasContracts = entity.total_contracts > 0;
+  const totalFunds = hasContracts ? (entity.total_public_funds || entity.total_amount) : entity.total_amount;
+  const periodStart = Math.max(entity.first_grant_year ?? 2016, (entity.last_grant_year ?? 2026) - 4);
+  const periodEnd = entity.last_grant_year ?? 2026;
+  const periodLabel = `${periodStart}–${periodEnd}`;
+  const breakdownParts = [`${formatEuros(entity.total_amount)} subvencions`];
+  if (hasContracts) breakdownParts.push(`${formatEuros(entity.total_contract_amount)} contractes`);
+  const shareText = `${entity.name} ha rebut ${formatEuros(totalFunds)} en fons públics (${periodLabel}).\n${breakdownParts.join(" + ")}.\n\nOn van els teus impostos?\n#Menjòmetre #TransparenciaCat`;
   const shareUrl = `https://menjometre.cat/entitat/${entityIdentifier}`;
 
   // Get top equivalence for share card (deterministic)
-  const best = getBestEquivalence(entity.total_amount);
+  const best = getBestEquivalence(totalFunds);
   const topEquivalence = best
     ? { count: best.count, label: best.equivalence.label }
     : undefined;
@@ -391,7 +398,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
             <div className="max-w-md mx-auto">
               <ShareCard
                 entityName={entity.name}
-                totalAmount={entity.total_amount}
+                totalAmount={totalFunds}
                 score={entity.menjometre_score}
                 topEquivalence={topEquivalence}
               />

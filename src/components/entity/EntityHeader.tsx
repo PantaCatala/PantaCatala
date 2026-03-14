@@ -134,7 +134,7 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
             ? [{ value: formatEuros(entity.total_contract_amount), label: "Contractes", source: "contractes.cat" }]
             : []),
           { value: formatNumber(entity.total_grants) + (entity.total_contracts > 0 ? ` + ${formatNumber(entity.total_contracts)}` : ""), label: entity.total_contracts > 0 ? "Subv. + Contr." : "Subvencions", source: null },
-          { value: `${entity.first_grant_year ?? "-"}–${entity.last_grant_year ?? "-"}`, label: "Període", source: null },
+          { value: `${entity.first_grant_year ?? entity.first_contract_year ?? "-"}–${entity.last_grant_year ?? entity.last_contract_year ?? "-"}`, label: "Període", source: null },
         ].map((stat) => (
           <div key={stat.label} className="glass-subtle p-3 text-center">
             <p className="text-lg tabular-nums font-heading">

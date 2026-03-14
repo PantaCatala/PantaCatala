@@ -184,6 +184,8 @@ export interface Entity {
   sole_source_pct: number;
   fragmentation_risk: number;
   fragmentation_count: number;
+  first_contract_year: number | null;
+  last_contract_year: number | null;
   primary_organ: string | null;
   primary_contract_type: string | null;
   contract_risk_score: number;

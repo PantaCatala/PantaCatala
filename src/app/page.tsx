@@ -172,7 +172,8 @@ export default async function HomePage() {
   ];
 
   const totalPublicFunds = stats.totalAmount + stats.contractAmount;
-  const totalAmountFormatted = formatEuros(totalPublicFunds);
+  // Donut shows grants-only total since score segments are grants-only
+  const donutAmountFormatted = formatEuros(stats.totalAmount);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -203,15 +204,15 @@ export default async function HomePage() {
                 </p>
 
                 <h1 className="text-5xl sm:text-7xl lg:text-8xl leading-[0.9] mb-8 font-heading fade-up fade-up-delay-1">
-                  Els diners públics<br />
-                  són <em className="italic">teus</em>.<br />
-                  <span className="text-primary" style={{ textShadow: "0 0 40px rgba(232,52,46,0.15)" }}>Fiscalitza&apos;ls.</span>
+                  On van els<br />
+                  <em className="italic">teus</em><br />
+                  <span className="text-primary" style={{ textShadow: "0 0 40px rgba(232,52,46,0.15)" }}>impostos?</span>
                 </h1>
 
                 <p className="text-foreground-muted text-base sm:text-lg mb-10 max-w-xl leading-relaxed fade-up fade-up-delay-2">
-                  Subvencions + contractes públics. El quadre complet.{" "}
-                  {formatNumber(stats.entityCount)} entitats. Un algorisme que detecta
-                  concentració, recurrència i opacitat.
+                  {formatEuros(stats.totalAmount)} en subvencions públiques.{" "}
+                  {formatNumber(stats.entityCount)} entitats beneficiaries.{" "}
+                  Dades 2016–2026, obertes i auditables. Ajuda ciutadans i periodistes a fiscalitzar la despesa pública.
                 </p>
 
                 {/* CTA */}
@@ -240,7 +241,7 @@ export default async function HomePage() {
               {/* Donut side */}
               <div className="fade-up fade-up-delay-2">
                 <HeroDonut
-                  totalAmount={totalAmountFormatted}
+                  totalAmount={donutAmountFormatted}
                   segments={donutSegments}
                 />
                 {/* Legend */}

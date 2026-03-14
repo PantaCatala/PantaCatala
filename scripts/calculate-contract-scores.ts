@@ -338,41 +338,29 @@ function computeComposite(scores: {
 // ============================================================
 
 function batchUpdateViaPsql(updates: Map<string, ScoreResult>) {
-  // Build SQL CASE statements for batch update
+  // Build individual UPDATE statements and pipe via stdin to avoid argument length limits
   const entries = Array.from(updates.entries());
-  const CHUNK = 2000;
+  const CHUNK = 500;
   let totalUpdated = 0;
 
   for (let i = 0; i < entries.length; i += CHUNK) {
     const chunk = entries.slice(i, i + CHUNK);
-    const slugList = chunk.map(([slug]) => `'${slug.replace(/'/g, "''")}'`).join(",");
 
-    const fields = [
-      "contract_risk_score",
-      "score_contract_sole_source",
-      "score_contract_fragmentation",
-      "score_contract_concentration",
-      "score_contract_benford",
-      "score_contract_recurrence",
-      "score_contract_procedure",
-    ] as const;
-
-    const setClauses = fields.map((field) => {
-      const cases = chunk
-        .map(([slug, scores]) => `WHEN '${slug.replace(/'/g, "''")}' THEN ${scores[field]}`)
-        .join(" ");
-      return `${field} = CASE slug ${cases} END`;
+    // Build SQL as individual UPDATE statements
+    const statements = chunk.map(([slug, scores]) => {
+      const esc = slug.replace(/'/g, "''");
+      return `UPDATE entities SET contract_risk_score=${scores.contract_risk_score}, score_contract_sole_source=${scores.score_contract_sole_source}, score_contract_fragmentation=${scores.score_contract_fragmentation}, score_contract_concentration=${scores.score_contract_concentration}, score_contract_benford=${scores.score_contract_benford}, score_contract_recurrence=${scores.score_contract_recurrence}, score_contract_procedure=${scores.score_contract_procedure}, updated_at=NOW() WHERE slug='${esc}';`;
     });
 
-    const sql = `UPDATE entities SET ${setClauses.join(", ")}, updated_at = NOW() WHERE slug IN (${slugList});`;
+    const sql = "BEGIN;\n" + statements.join("\n") + "\nCOMMIT;\n";
 
     try {
       execSync(
-        `docker exec supabase_db_Menjometre psql -U postgres -c ${JSON.stringify(sql)}`,
+        `echo ${JSON.stringify(sql)} | docker exec -i supabase_db_Menjometre psql -U postgres`,
         { stdio: "pipe", maxBuffer: 50 * 1024 * 1024 }
       );
     } catch (e: any) {
-      console.error(`  Batch update error at offset ${i}:`, e.stderr?.toString().trim() || e.message);
+      console.error(`  Batch update error at offset ${i}:`, e.stderr?.toString().trim().substring(0, 200) || e.message);
     }
 
     totalUpdated += chunk.length;

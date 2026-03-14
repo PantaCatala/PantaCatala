@@ -19,8 +19,6 @@ interface ContractsRankingTableProps {
 const SORTABLE_COLUMNS = [
   { key: "total_contract_amount", label: "Import" },
   { key: "total_contracts", label: "Contractes" },
-  { key: "sole_source_pct", label: "% Sense comp." },
-  { key: "contract_risk_score", label: "Risc" },
   { key: "name", label: "Entitat" },
 ] as const;
 
@@ -69,26 +67,6 @@ export function ContractsRankingTable({
     }
   }
 
-  function getRiskColor(score: number) {
-    if (score >= 75) return "bg-red-500/15 text-red-700 border-red-500/20";
-    if (score >= 50) return "bg-orange-500/15 text-orange-700 border-orange-500/20";
-    if (score >= 25) return "bg-yellow-500/15 text-yellow-700 border-yellow-500/20";
-    return "bg-green-500/15 text-green-700 border-green-500/20";
-  }
-
-  function getRiskLabel(score: number) {
-    if (score >= 75) return "Molt alt";
-    if (score >= 50) return "Alt";
-    if (score >= 25) return "Moderat";
-    return "Baix";
-  }
-
-  function getSoleSourceColor(pct: number) {
-    if (pct >= 50) return "text-red-700";
-    if (pct >= 25) return "text-orange-700";
-    return "text-foreground-muted";
-  }
-
   return (
     <div>
       {/* Desktop Table */}
@@ -116,7 +94,7 @@ export function ContractsRankingTable({
                 </th>
               ))}
               <th className="px-3 py-2.5 text-left text-foreground-subtle uppercase tracking-[0.1em]">
-                Risc frac.
+                Tipus
               </th>
               <th className="px-2 py-2.5 w-8" />
             </tr>
@@ -136,25 +114,6 @@ export function ContractsRankingTable({
                 <td className="px-3 py-2.5 text-foreground-muted tabular-nums">
                   {entity.total_contracts.toLocaleString("ca-ES")}
                 </td>
-                <td className="px-3 py-2.5 tabular-nums">
-                  {entity.sole_source_pct > 0 ? (
-                    <span className={getSoleSourceColor(entity.sole_source_pct)}>
-                      {entity.sole_source_pct.toFixed(1)}%
-                    </span>
-                  ) : (
-                    <span className="text-foreground-subtle">—</span>
-                  )}
-                </td>
-                <td className="px-3 py-2.5">
-                  {entity.contract_risk_score > 0 ? (
-                    <span className={`inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.05em] px-2 py-0.5 rounded-full border ${getRiskColor(entity.contract_risk_score)}`}>
-                      {entity.contract_risk_score.toFixed(0)}
-                      <span className="text-[10px] font-normal opacity-70">{getRiskLabel(entity.contract_risk_score)}</span>
-                    </span>
-                  ) : (
-                    <span className="text-foreground-subtle text-[10px]">—</span>
-                  )}
-                </td>
                 <td className="px-3 py-2.5">
                   <Link
                     href={`/entitat/${entity.cif || entity.slug}`}
@@ -168,12 +127,8 @@ export function ContractsRankingTable({
                     </span>
                   )}
                 </td>
-                <td className="px-3 py-2.5 text-foreground-subtle tabular-nums text-[10px]">
-                  {entity.fragmentation_count > 0 ? (
-                    <span className={entity.fragmentation_risk >= 15 ? "text-orange-700" : "text-foreground-muted"}>
-                      {entity.fragmentation_count}
-                    </span>
-                  ) : "—"}
+                <td className="px-3 py-2.5 text-foreground-subtle text-[11px]">
+                  {entity.primary_contract_type ?? "—"}
                 </td>
                 <td className="px-2 py-2.5 text-center">
                   <button
@@ -201,7 +156,7 @@ export function ContractsRankingTable({
 
             {entities.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-3 py-12 text-center text-foreground-muted">
+                <td colSpan={6} className="px-3 py-12 text-center text-foreground-muted">
                   {currentQuery
                     ? `Cap resultat per "${currentQuery}"`
                     : "No hi ha dades disponibles"}
@@ -229,11 +184,6 @@ export function ContractsRankingTable({
                   <p className="text-sm font-medium truncate text-primary flex-1">
                     {entity.name}
                   </p>
-                  {entity.contract_risk_score > 0 && (
-                    <span className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-full flex-shrink-0 ${getRiskColor(entity.contract_risk_score).split(" ").slice(0, 2).join(" ")}`}>
-                      {entity.contract_risk_score.toFixed(0)}
-                    </span>
-                  )}
                 </div>
                 <div className="flex items-center gap-3 mt-1">
                   <span className="text-xs tabular-nums font-medium">
@@ -242,9 +192,9 @@ export function ContractsRankingTable({
                   <span className="text-[10px] text-foreground-subtle">
                     {entity.total_contracts} contr.
                   </span>
-                  {entity.sole_source_pct > 0 && (
-                    <span className={`text-[10px] tabular-nums ${getSoleSourceColor(entity.sole_source_pct)}`}>
-                      {entity.sole_source_pct.toFixed(0)}% s.c.
+                  {entity.primary_contract_type && (
+                    <span className="text-[10px] text-foreground-subtle">
+                      {entity.primary_contract_type}
                     </span>
                   )}
                 </div>
