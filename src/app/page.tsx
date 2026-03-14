@@ -129,7 +129,7 @@ export default async function HomePage() {
                 <p className="text-foreground-muted text-base sm:text-lg mb-10 max-w-xl leading-relaxed fade-up fade-up-delay-2">
                   {formatEuros(stats.totalAmount)} en subvencions públiques.{" "}
                   {formatNumber(stats.entityCount)} entitats beneficiaries.{" "}
-                  Dades 2016–2026, obertes i auditables. Ajuda ciutadans i periodistes a fer accountability de la despesa pública.
+                  Dades 2016–2026, obertes i auditables. Ajuda ciutadans i periodistes a fiscalitzar la despesa pública.
                   {stats.personCount > 0 && (
                     <> + {formatNumber(stats.personCount)} persones fisiques.</>
                   )}

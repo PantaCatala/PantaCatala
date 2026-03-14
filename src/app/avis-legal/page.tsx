@@ -45,7 +45,7 @@ export default function AvisLegalPage() {
               a informació pública ja disponible en registres oficials.
             </p>
             <p className="mt-2">
-              L&apos;objectiu del portal és facilitar l&apos;accountability de la despesa pública,
+              L&apos;objectiu del portal és facilitar la fiscalització de la despesa pública,
               ajudant ciutadans i periodistes a detectar patrons de concentració. La majoria
               de subvencions són legítimes i necessàries.
             </p>

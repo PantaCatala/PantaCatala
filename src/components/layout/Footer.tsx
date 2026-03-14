@@ -10,7 +10,7 @@ export function Footer() {
             <p className="text-foreground-muted leading-relaxed">
               Menjòmetre és un observatori independent de subvencions públiques a Catalunya.
               Ajuda ciutadans i periodistes a detectar patrons de concentració en la despesa pública.
-              La majoria de subvencions són legítimes i necessàries — l&apos;objectiu és millorar la transparència i l&apos;accountability.
+              La majoria de subvencions són legítimes i necessàries — l&apos;objectiu és millorar la transparència i la fiscalització.
             </p>
             <p className="text-foreground-subtle mt-2 flex flex-wrap items-center gap-2">
               <img src="/segellfosc-icon.webp" alt="Segell Fosc" className="w-4 h-4 inline-block" />
@@ -75,7 +75,7 @@ export function Footer() {
             <strong className="uppercase tracking-[0.1em]">Avis legal:</strong> Menjòmetre es un observatori independent
             que analitza dades publiques de concessions de subvencions a Catalunya.
             Un score alt NO implica irregularitat, frau, ni cap activitat il·licita.
-            La inclusió al ranking no implica cap irregularitat. L&apos;objectiu del portal és ajudar a detectar outliers i millorar l&apos;accountability de la despesa finançada pels contribuents.
+            La inclusió al ranking no implica cap irregularitat. L&apos;objectiu del portal és ajudar a detectar valors atípics i millorar la fiscalització de la despesa finançada pels contribuents.
             Les dades provenen del RAISC i BDNS i poden contenir errors, duplicats o omissions.
             Consulta l&apos;<Link href="/avis-legal" className="text-foreground-muted hover:text-primary underline underline-offset-2">avís legal complet</Link>.
           </p>

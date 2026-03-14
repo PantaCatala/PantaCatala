@@ -41,11 +41,11 @@ export function TransparencySection({ grantCount, entityCount }: TransparencySec
   concentration, -- HHI departaments
   recurrence,    -- anys consecutius / total
   dominance,     -- max % en una finalitat
-  accountability -- registre + comptes + dep.
+  fiscalització -- registre + comptes + dep.
 )
 
 -- Min: 3 subvencions AND 5.000 EUR
--- Sense accountability: avg de 4 components`}</pre>
+-- Sense fiscalització: avg de 4 components`}</pre>
             </div>
           </div>
 
