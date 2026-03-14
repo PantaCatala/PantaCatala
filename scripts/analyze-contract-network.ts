@@ -96,27 +96,21 @@ async function main() {
     `);
 
     // Detect contracts just below the 15K competitive bidding threshold
+    // fragmentation_risk = portfolio-wide % of near-threshold contracts (not per-organ MAX)
     runSQL("Update fragmentation risk", `
-      WITH frag AS (
-        SELECT entity_slug, organ,
+      WITH entity_totals AS (
+        SELECT entity_slug,
           COUNT(*) FILTER (WHERE amount >= 14900 AND amount < 15000) AS near_threshold,
           COUNT(*) AS total
         FROM contracts
         WHERE superseded IS NOT TRUE
-        GROUP BY entity_slug, organ
-        HAVING COUNT(*) FILTER (WHERE amount >= 14900 AND amount < 15000) >= 3
-      ),
-      entity_frag AS (
-        SELECT entity_slug,
-          SUM(near_threshold) AS frag_count,
-          MAX(ROUND(near_threshold::DECIMAL / GREATEST(total, 1) * 100, 2)) AS max_frag_pct
-        FROM frag
         GROUP BY entity_slug
+        HAVING COUNT(*) FILTER (WHERE amount >= 14900 AND amount < 15000) >= 3
       )
       UPDATE entities e SET
-        fragmentation_count = ef.frag_count,
-        fragmentation_risk = ef.max_frag_pct
-      FROM entity_frag ef WHERE e.slug = ef.entity_slug;
+        fragmentation_count = et.near_threshold,
+        fragmentation_risk = ROUND(et.near_threshold::DECIMAL / GREATEST(et.total, 1) * 100, 2)
+      FROM entity_totals et WHERE e.slug = et.entity_slug;
     `);
   }
 
