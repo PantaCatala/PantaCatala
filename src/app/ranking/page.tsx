@@ -143,7 +143,7 @@ async function getRecentYearRanking(
     dbQuery = dbQuery.ilike("entities.name", `%${opts.query}%`);
   }
 
-  const sortField = opts.sort === "total_amount" ? "total_amount" : "total_amount";
+  const sortField = opts.sort === "total_grants" ? "total_grants" : "total_amount";
   dbQuery = dbQuery.order(sortField, { ascending: opts.order === "asc" });
 
   const from = (opts.page - 1) * PAGE_SIZE;

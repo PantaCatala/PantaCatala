@@ -43,7 +43,7 @@ FONT_DIR = SCRIPT_DIR / "fonts"
 OUTPUT_DIR = PROJECT_DIR / "output"
 
 SUPABASE_URL = os.environ.get("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321") + "/rest/v1"
-SUPABASE_KEY = os.environ["NEXT_PUBLIC_SUPABASE_ANON_KEY"]
+SUPABASE_KEY = os.environ.get("NEXT_PUBLIC_SUPABASE_ANON_KEY", "")
 
 # Equivalences (from src/lib/equivalences.ts)
 EQUIVALENCES = [
@@ -115,6 +115,9 @@ FALLBACK_DATA = {
 
 def fetch_data():
     """Fetch live data from local Supabase. Returns dict matching FALLBACK_DATA shape."""
+    if not SUPABASE_KEY:
+        print("WARNING: NEXT_PUBLIC_SUPABASE_ANON_KEY not set, using fallback data")
+        return FALLBACK_DATA
     try:
         import requests
     except ImportError:
