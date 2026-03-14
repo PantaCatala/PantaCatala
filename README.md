@@ -1,6 +1,6 @@
 # Menjometre
 
-Observatori independent de subvencions i contractes públics a Catalunya. Rastreja 336.000 entitats beneficiàries, 19,7M subvencions i 1,7M contractes, calcula una puntuació indicant anomalies de concentració i recurrència, i detecta patrons de risc en la contractació pública.
+Observatori independent de subvencions i contractes públics a Catalunya. Rastreja 336.000 entitats beneficiàries, 19,7M subvencions i 1,5M contractes (desglossats per lot), calcula una puntuació indicant anomalies de concentració i recurrència, i detecta patrons de risc en la contractació pública.
 
 Per a la metodologia completa, consulta [/metodologia](https://menjometre.cat/metodologia).
 
@@ -10,7 +10,7 @@ Per a la metodologia completa, consulta [/metodologia](https://menjometre.cat/me
 |------|-----------|---------|------------|
 | **RAISC** | ~19,5M | 2016–2026 | Registre d'Ajuts i Subvencions de Catalunya. Font primària. CIF, geografia (comarca/província/vegueria), jerarquia de finalitats a 3 nivells, tipus de beneficiari. |
 | **BDNS** | ~300K actius | 2022–2026 | Base de Datos Nacional de Subvenciones. API REST pública. CIF, organisme atorgant. Finestra mòbil de 4 anys. |
-| **Contractes.cat** | ~1,7M | 2015–2026 | Contractes públics via SODA API (dataset `ybgg-dgi6`). CIF adjudicatari, tipus de contracte, procediment, import sense IVA. |
+| **Contractes.cat** | ~1,5M | 2015–2026 | Contractes públics via SODA API (dataset `ybgg-dgi6`). CIF adjudicatari, tipus de contracte, procediment, número de lot, import sense IVA. Dedup per lot: quan un expedient té lots específics, el registre resum s'elimina. |
 
 ### Reconciliació
 
@@ -38,7 +38,7 @@ Amb dades de transparència: mitjana de 5 (20% cadascun). Sense: mitjana de 4 (2
 
 L'script `analyze-contract-network.ts` detecta patrons de risc en la contractació pública:
 
-- **Fragmentació:** Contractes en el rang 12K–15K€ (sota el llindar de licitació pública) amb 3+ contractes per òrgan = alerta de fraccionament.
+- **Fragmentació:** Contractes en el rang 14,9K–15K€ (just sota el llindar de licitació pública de 15K€ sense IVA) amb 3+ contractes per òrgan = alerta de fraccionament.
 - **Finançadors compartits:** Identifica òrgans que atorguen tant subvencions com contractes a la mateixa entitat.
 - **Adjudicació directa:** Contractes amb un sol licitador (`num_bidders = 1`). Nota: el camp està buit al SODA actual.
 
@@ -87,7 +87,7 @@ npm run dev
 
 | Script | Propòsit |
 |--------|----------|
-| `sync-raisc.ts` | Importa dades RAISC des de CSVs locals |
+| `sync-raisc.ts` | Importa dades RAISC via SODA API |
 | `sync-bdns.ts` | Importa dades BDNS via API REST |
 | `sync-contractes.ts` | Importa contractes públics via SODA API |
 | `reconcile-raisc-bdns.ts` | Marca duplicats BDNS com a `superseded` |

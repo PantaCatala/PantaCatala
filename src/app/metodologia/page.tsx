@@ -54,12 +54,13 @@ export default function MethodologyPage() {
                   3. Contractes.cat — Contractes públics
                 </h3>
                 <p className="text-foreground-muted leading-relaxed">
-                  ~1,7 milions de contractes públics (2015–2026) importats via SODA API
+                  ~1,5 milions de contractes públics (2015–2026) importats via SODA API
                   (dataset <code className="text-xs glass-subtle px-1 py-0.5 rounded">ybgg-dgi6</code>,
                   la mateixa font que{" "}
                   <a href="https://contractes.cat" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">contractes.cat</a>).
                   Inclou CIF adjudicatari, tipus de contracte, procediment d&apos;adjudicació,
-                  i import sense IVA. Es mantenen en una taula separada (<code className="text-xs glass-subtle px-1 py-0.5 rounded">contracts</code>)
+                  número de lot, i import sense IVA. Els contractes amb múltiples lots es
+                  desglossen per lot individual. Es mantenen en una taula separada (<code className="text-xs glass-subtle px-1 py-0.5 rounded">contracts</code>)
                   i <strong>no afecten la puntuació Menjometre</strong>, pero s&apos;utilitzen per a
                   l&apos;anàlisi de risc contractual i el càlcul de fons públics totals.
                 </p>
@@ -195,10 +196,11 @@ export default function MethodologyPage() {
             <div className="space-y-3 mt-4 text-foreground-muted leading-relaxed">
               <div>
                 <strong className="text-foreground">Fragmentació (fraccionament):</strong>{" "}
-                Contractes en el rang 12.000–15.000 EUR (just sota el llindar de
-                licitació pública obligatòria). Quan un òrgan contractant adjudica 3 o
-                més contractes en aquest rang a la mateixa entitat, es marca com a risc
-                de fraccionament. L&apos;indicador es calculat, no prové directament del SODA.
+                Contractes en el rang 14.900–15.000 EUR (just sota el llindar de
+                licitació pública obligatòria de 15.000 EUR sense IVA). Quan un òrgan
+                contractant adjudica 3 o més contractes en aquest rang a la mateixa
+                entitat, es marca com a risc de fraccionament. L&apos;indicador es calculat,
+                no prové directament del SODA.
               </div>
               <div>
                 <strong className="text-foreground">Adjudicació directa (sole-source):</strong>{" "}
