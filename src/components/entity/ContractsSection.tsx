@@ -53,11 +53,11 @@ export function ContractsSection({ contracts, contractCount, contractPage, total
               <thead>
                 <tr className="text-left text-foreground-subtle uppercase tracking-[0.1em] border-b border-white/30">
                   <th className="pb-2 pr-4">Any</th>
-                  <th className="pb-2 pr-4">Import (s/IVA)</th>
+                  <th className="pb-2 pr-4">Import (sense IVA)</th>
                   <th className="pb-2 pr-4">Organ contractant</th>
                   <th className="pb-2 pr-4">Tipus</th>
                   <th className="pb-2 pr-4">Procediment</th>
-                  <th className="pb-2">Ofertants</th>
+                  <th className="pb-2 w-8"></th>
                 </tr>
               </thead>
               <tbody>
@@ -81,8 +81,18 @@ export function ContractsSection({ contracts, contractCount, contractPage, total
                     <td className="py-2.5 pr-4 text-foreground-muted truncate max-w-32">
                       {c.procedure_type ?? "-"}
                     </td>
-                    <td className="py-2.5 text-foreground-muted tabular-nums">
-                      {c.num_bidders ?? "-"}
+                    <td className="py-2.5 text-center">
+                      {c.codi_expedient && (
+                        <a
+                          href={`https://contractaciopublica.cat/ca/cerca?text=${encodeURIComponent(c.codi_expedient)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary hover:text-primary-light text-[11px]"
+                          title="Veure a contractaciopublica.cat"
+                        >
+                          ↗
+                        </a>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -96,7 +106,19 @@ export function ContractsSection({ contracts, contractCount, contractPage, total
               <div key={c.id} className="glass-subtle p-3 space-y-1.5">
                 <div className="flex justify-between items-baseline">
                   <span className="text-xs text-foreground-muted tabular-nums">{c.contract_year ?? "-"}</span>
-                  <span className="text-sm tabular-nums font-medium">{formatEurosExact(c.amount)}</span>
+                  <span className="flex items-baseline gap-2">
+                    <span className="text-sm tabular-nums font-medium">{formatEurosExact(c.amount)}</span>
+                    {c.codi_expedient && (
+                      <a
+                        href={`https://contractaciopublica.cat/ca/cerca?text=${encodeURIComponent(c.codi_expedient)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary text-[11px]"
+                      >
+                        ↗
+                      </a>
+                    )}
+                  </span>
                 </div>
                 <p className="text-xs text-foreground-muted truncate">{c.organ ?? "-"}</p>
                 {c.contract_type && (
@@ -104,9 +126,6 @@ export function ContractsSection({ contracts, contractCount, contractPage, total
                 )}
                 {c.description && (
                   <p className="text-[11px] text-foreground-subtle truncate">{c.description}</p>
-                )}
-                {c.num_bidders != null && (
-                  <p className="text-[11px] text-foreground-subtle">{c.num_bidders} ofertants</p>
                 )}
               </div>
             ))}

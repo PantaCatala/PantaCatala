@@ -238,6 +238,28 @@ async function main() {
     );
     console.log("  total_public_funds set for entities without contracts");
 
+    // First: INSERT contract-only years (years with contracts but no grants)
+    execSync(
+      `docker exec supabase_db_Menjometre psql -U postgres -c "
+        WITH yearly_contracts AS (
+          SELECT entity_slug, contract_year AS year, SUM(amount) AS amount, COUNT(*) AS cnt
+          FROM contracts WHERE superseded IS NOT TRUE AND contract_year IS NOT NULL
+          GROUP BY entity_slug, contract_year
+        )
+        INSERT INTO entity_yearly_stats (entity_id, year, total_amount, grant_count, contract_count, contract_amount, departments, purposes)
+        SELECT e.id, yc.year, 0, 0, yc.cnt, yc.amount, ARRAY[]::text[], ARRAY[]::text[]
+        FROM yearly_contracts yc
+        JOIN entities e ON e.slug = yc.entity_slug
+        WHERE NOT EXISTS (
+          SELECT 1 FROM entity_yearly_stats eys WHERE eys.entity_id = e.id AND eys.year = yc.year
+        )
+        ON CONFLICT (entity_id, year) DO NOTHING;
+      "`,
+      { stdio: "pipe" }
+    );
+    console.log("  Contract-only yearly rows inserted");
+
+    // Then: UPDATE existing rows with contract data
     execSync(
       `docker exec supabase_db_Menjometre psql -U postgres -c "
         WITH yearly_contracts AS (

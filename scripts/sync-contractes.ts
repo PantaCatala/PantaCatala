@@ -33,6 +33,7 @@ interface SodaContract {
   codi_cpv?: string;
   objecte_contracte?: string;
   nombre_ofertants?: string;
+  numero_lot?: string;
 }
 
 // ============================================================
@@ -151,7 +152,7 @@ async function fetchSodaPage(offset: number): Promise<SodaContract[]> {
   const params = new URLSearchParams({
     $limit: String(BATCH_SIZE),
     $offset: String(offset),
-    $where: "import_adjudicacio_sense is not null AND data_adjudicacio_contracte is not null",
+    $where: "(import_adjudicacio_sense is not null OR import_adjudicacio_amb_iva is not null) AND data_adjudicacio_contracte is not null",
     $order: "data_adjudicacio_contracte ASC",
   });
 
@@ -247,6 +248,7 @@ interface ContractRow {
   entity_slug: string;
   cif: string | null;
   codi_expedient: string | null;
+  lot_number: string;
   amount: number;
   amount_with_vat: number | null;
   contract_year: number | null;
@@ -266,7 +268,7 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
     const name = record.denominacio_adjudicatari?.trim();
     if (!name) continue;
 
-    const amount = parseAmount(record.import_adjudicacio_sense);
+    const amount = parseAmount(record.import_adjudicacio_sense) || parseAmount(record.import_adjudicacio_amb_iva);
     if (!amount) continue;
 
     const cif = parseCif(record.identificacio_adjudicatari);
@@ -276,6 +278,7 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
       entity_slug: slug,
       cif,
       codi_expedient: record.codi_expedient || null,
+      lot_number: record.numero_lot?.trim() || '',
       amount,
       amount_with_vat: parseAmount(record.import_adjudicacio_amb_iva),
       contract_year: parseYear(record.data_adjudicacio_contracte),
@@ -293,7 +296,7 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
   const seen = new Set<string>();
   const unique = contracts.filter((c) => {
     if (!c.codi_expedient) return true;
-    const key = `${c.codi_expedient}|${c.entity_slug}`;
+    const key = `${c.codi_expedient}|${c.entity_slug}|${c.lot_number}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -308,7 +311,7 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
   for (let i = 0; i < unique.length; i += SQL_BATCH) {
     const chunk = unique.slice(i, i + SQL_BATCH);
     const values = chunk.map(c =>
-      `(${esc(c.entity_slug)}, ${esc(c.cif)}, ${esc(c.codi_expedient)}, ` +
+      `(${esc(c.entity_slug)}, ${esc(c.cif)}, ${esc(c.codi_expedient)}, ${esc(c.lot_number)}, ` +
       `${escNum(c.amount)}, ${escNum(c.amount_with_vat)}, ` +
       `${escNum(c.contract_year)}, ${c.contract_date ? esc(c.contract_date) : "NULL"}, ` +
       `${esc(c.organ)}, ${esc(c.contract_type)}, ${esc(c.procedure_type)}, ` +
@@ -316,13 +319,13 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
     ).join(",\n");
 
     const sql = `
-      INSERT INTO contracts (entity_slug, cif, codi_expedient,
+      INSERT INTO contracts (entity_slug, cif, codi_expedient, lot_number,
         amount, amount_with_vat,
         contract_year, contract_date,
         organ, contract_type, procedure_type,
         cpv_code, description, num_bidders)
       VALUES ${values}
-      ON CONFLICT (codi_expedient, entity_slug) WHERE codi_expedient IS NOT NULL
+      ON CONFLICT (codi_expedient, entity_slug, lot_number) WHERE codi_expedient IS NOT NULL
       DO NOTHING;
     `;
     runSQLFile(sql);
@@ -338,6 +341,19 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
 
 function aggregateContractStats() {
   console.log("\n=== Aggregating contract stats via SQL ===");
+
+  // Remove empty-lot duplicates where lot-specific rows exist
+  console.log("  Removing empty-lot duplicates...");
+  runSQL(`
+    DELETE FROM contracts
+    WHERE lot_number = '' AND codi_expedient IS NOT NULL
+    AND (codi_expedient, entity_slug) IN (
+      SELECT codi_expedient, entity_slug
+      FROM contracts
+      WHERE codi_expedient IS NOT NULL AND lot_number != ''
+      GROUP BY codi_expedient, entity_slug
+    );
+  `);
 
   // Backfill entity_id
   console.log("  Backfilling entity_id...");
@@ -424,7 +440,7 @@ async function main() {
       console.log(`  ${record.data_adjudicacio_contracte?.substring(0, 10)} | ${cif || "NO-CIF"} | ${record.denominacio_adjudicatari?.substring(0, 40)} | EUR${record.import_adjudicacio_sense} | ${record.nom_organ?.substring(0, 30)}`);
     }
 
-    const countUrl = `${SODA_BASE}?$select=count(*) as cnt&$where=import_adjudicacio_sense is not null AND data_adjudicacio_contracte is not null`;
+    const countUrl = `${SODA_BASE}?$select=count(*) as cnt&$where=(import_adjudicacio_sense is not null OR import_adjudicacio_amb_iva is not null) AND data_adjudicacio_contracte is not null`;
     const countResp = await fetch(countUrl);
     const countData = await countResp.json();
     console.log(`\nTotal matching records: ${Number(countData[0]?.cnt ?? 0).toLocaleString()}`);

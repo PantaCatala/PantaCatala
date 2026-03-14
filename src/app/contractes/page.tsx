@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { ContractsRankingTable } from "@/components/ranking/ContractsRankingTable";
+import { AggregateYearlyChart } from "@/components/charts/AggregateYearlyChart";
 import type { Entity } from "@/types";
 import type { Metadata } from "next";
 
@@ -94,7 +95,16 @@ async function getContractsRankingData(params: Awaited<Props["searchParams"]>) {
 export default async function ContractesPage({ searchParams }: Props) {
   const params = await searchParams;
   const activeType = params.type ?? "";
-  const ranking = await getContractsRankingData(params);
+  const supabase = createServerClient();
+  const [ranking, { data: yearlyTotals }] = await Promise.all([
+    getContractsRankingData(params),
+    supabase.rpc("get_yearly_totals"),
+  ]);
+  const contractYearlyData = ((yearlyTotals ?? []) as { year: number; grant_amount: number; contract_amount: number }[]).map((r) => ({
+    year: Number(r.year),
+    grantAmount: Number(r.grant_amount),
+    contractAmount: Number(r.contract_amount),
+  }));
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -134,6 +144,11 @@ export default async function ContractesPage({ searchParams }: Props) {
             })}
           </div>
         </div>
+
+        {/* Aggregate Contracts Chart */}
+        {contractYearlyData.length > 0 && (
+          <AggregateYearlyChart data={contractYearlyData} mode="contracts-only" />
+        )}
 
         {/* Cross-link to grants */}
         <div className="glass-subtle p-4 mb-6 flex items-center justify-between glass-in">

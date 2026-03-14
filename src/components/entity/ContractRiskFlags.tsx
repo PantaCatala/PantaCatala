@@ -51,7 +51,7 @@ export function ContractRiskFlags({ entity }: ContractRiskFlagsProps) {
               </span>
             </div>
             <p className="text-sm tabular-nums">
-              {entity.fragmentation_count} contractes entre 12K-15K EUR
+              {entity.fragmentation_count} contractes entre 14,9K-15K EUR
             </p>
             <p className="text-xs text-foreground-muted">
               Risc: {entity.fragmentation_risk.toFixed(1)}%
