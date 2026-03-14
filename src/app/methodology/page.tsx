@@ -155,6 +155,38 @@ export default function MethodologyPage() {
             </p>
           </section>
 
+          {/* Enrichment */}
+          <section>
+            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
+              Enriquiment de dades
+            </h2>
+            <p className="text-foreground-muted leading-relaxed">
+              Les fitxes d&apos;entitat s&apos;enriqueixen amb informació addicional
+              obtinguda exclusivament de <strong>fonts públiques</strong>. El procés
+              d&apos;enriquiment utilitza:
+            </p>
+            <ul className="list-disc list-inside space-y-1 mt-2 ml-2 text-foreground-muted leading-relaxed">
+              <li>
+                <strong>Registres oficials:</strong> Registre d&apos;Entitats de la
+                Generalitat, portal de transparència, registres mercantils i de fundacions.
+              </li>
+              <li>
+                <strong>Cerca web automatitzada:</strong> SerperAPI per localitzar informació
+                pública sobre càrrecs directius, retribucions declarades i perfils institucionals.
+              </li>
+              <li>
+                <strong>Classificació amb IA:</strong> GPT-4o per estructurar i classificar
+                la informació obtinguda (noms de càrrecs, tipologia d&apos;entitat, sector
+                d&apos;activitat) a partir de fonts públiques ja existents.
+              </li>
+            </ul>
+            <p className="text-foreground-muted leading-relaxed mt-3">
+              Cap dada privada o confidencial s&apos;utilitza en cap moment. Tota la informació
+              prové de fonts accessibles públicament. El procés d&apos;enriquiment pot contenir
+              errors de classificació o informació desactualitzada.
+            </p>
+          </section>
+
           {/* Scoring Algorithm */}
           <section>
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">

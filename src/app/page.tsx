@@ -182,7 +182,7 @@ export default async function HomePage() {
           <div className="max-w-5xl mx-auto">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="glass p-6 text-center glass-in">
-                <p className="text-4xl sm:text-5xl text-primary font-heading mb-2">
+                <p className="text-2xl sm:text-4xl md:text-5xl text-primary font-heading mb-2">
                   {formatEuros(stats.totalAmount)}
                 </p>
                 <p className="text-xs uppercase tracking-[0.2em] text-foreground-subtle">
@@ -190,7 +190,7 @@ export default async function HomePage() {
                 </p>
               </div>
               <div className="glass p-6 text-center glass-in" style={{ animationDelay: "0.1s" }}>
-                <p className="text-4xl sm:text-5xl text-foreground font-heading mb-2">
+                <p className="text-2xl sm:text-4xl md:text-5xl text-foreground font-heading mb-2">
                   {formatNumber(stats.entityCount)}
                 </p>
                 <p className="text-xs uppercase tracking-[0.2em] text-foreground-subtle">
@@ -198,7 +198,7 @@ export default async function HomePage() {
                 </p>
               </div>
               <div className="glass p-6 text-center glass-in" style={{ animationDelay: "0.2s" }}>
-                <p className="text-4xl sm:text-5xl text-foreground font-heading mb-2">
+                <p className="text-2xl sm:text-4xl md:text-5xl text-foreground font-heading mb-2">
                   {formatNumber(stats.grantCount)}
                 </p>
                 <p className="text-xs uppercase tracking-[0.2em] text-foreground-subtle">

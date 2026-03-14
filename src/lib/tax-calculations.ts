@@ -107,7 +107,7 @@ export function calculateEurPerContribuentForPeriod(
   const avgDeclarants = totalDeclarants / yearCount;
 
   return {
-    eurPerContribuent: grantAmount / avgDeclarants,
+    eurPerContribuent: (grantAmount / yearCount) / avgDeclarants,
     avgDeclarants,
     firstYear,
     lastYear,

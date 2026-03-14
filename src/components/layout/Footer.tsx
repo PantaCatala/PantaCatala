@@ -12,7 +12,7 @@ export function Footer() {
               Ajuda ciutadans i periodistes a detectar patrons de concentració en la despesa pública.
               La majoria de subvencions són legítimes i necessàries — l&apos;objectiu és millorar la transparència i l&apos;accountability.
             </p>
-            <p className="text-foreground-subtle mt-2 flex items-center gap-2">
+            <p className="text-foreground-subtle mt-2 flex flex-wrap items-center gap-2">
               <img src="/segellfosc-icon.webp" alt="Segell Fosc" className="w-4 h-4 inline-block" />
               Aquesta web ha estat creada al 100% amb IA a instrucció de{" "}
               <a href="https://segellfosc.com" target="_blank" rel="noopener noreferrer" className="text-foreground-muted hover:text-primary transition-colors font-semibold">Segell Fosc</a>

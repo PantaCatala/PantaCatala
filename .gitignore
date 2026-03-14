@@ -53,3 +53,14 @@ CLAUDE.md
 # Test artifacts
 playwright-report/
 test-results/
+
+# Private scripts (contain source-identifying info or deprecated features)
+scripts/enrich-entities.ts
+scripts/enrich-decision-makers.ts
+scripts/enrich-compensations.ts
+scripts/match-retribucions-llm.ts
+scripts/import-retribucions.ts
+scripts/import-retribucions-matched.ts
+scripts/tag-*.ts
+supabase/migrations/20260311000000_*.sql
+supabase/migrations/20260312000000_*.sql

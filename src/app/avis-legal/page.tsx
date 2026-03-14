@@ -94,6 +94,10 @@ export default function AvisLegalPage() {
               <li>Reconciliació entre fonts per evitar doble comptatge</li>
               <li>Agregació d&apos;imports i càlcul d&apos;estadístiques</li>
               <li>Càlcul d&apos;un score algorítmic (Menjòmetre Score)</li>
+              <li>
+                Enriquiment amb fonts públiques mitjançant cerca web automatitzada
+                (SerperAPI) i classificació amb intel·ligència artificial (GPT-4o)
+              </li>
             </ul>
             <p className="mt-3">
               <strong>Qualsevol d&apos;aquests processos pot contenir errors de

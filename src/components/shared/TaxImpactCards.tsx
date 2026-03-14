@@ -43,7 +43,7 @@ export function TaxImpactCards({ totalAmount, year, firstYear, lastYear, context
               {formatEurPerContribuent(perContribuent.eurPerContribuent)}
             </p>
             <p className="text-xs uppercase tracking-[0.1em] text-foreground-muted mt-0.5">
-              per contribuent catala
+              per contribuent català / any
             </p>
             <p className="text-xs text-foreground-subtle mt-0.5">
               {declarantLabel}
@@ -64,7 +64,7 @@ export function TaxImpactCards({ totalAmount, year, firstYear, lastYear, context
         {formatEurPerContribuent(perContribuent.eurPerContribuent)}
       </p>
       <p className="text-xs uppercase tracking-[0.15em] text-foreground-muted">
-        per contribuent catala
+        per contribuent català / any
       </p>
       <p className="text-xs text-foreground-subtle mt-2">
         {declarantLabel}

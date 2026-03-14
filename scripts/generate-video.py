@@ -42,12 +42,8 @@ PROJECT_DIR = SCRIPT_DIR.parent
 FONT_DIR = SCRIPT_DIR / "fonts"
 OUTPUT_DIR = PROJECT_DIR / "output"
 
-SUPABASE_URL = "http://127.0.0.1:54321/rest/v1"
-SUPABASE_KEY = (
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
-    "eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9."
-    "CRXP1A7WO_o3e-TNn1BVVNHyKXk7-0Maa-lAfG_PXng"
-)
+SUPABASE_URL = os.environ.get("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321") + "/rest/v1"
+SUPABASE_KEY = os.environ.get("NEXT_PUBLIC_SUPABASE_ANON_KEY", "")
 
 # Equivalences (from src/lib/equivalences.ts)
 EQUIVALENCES = [
@@ -114,13 +110,14 @@ FALLBACK_DATA = {
         {"name": "FUNDACIO PRIVADA ACCENTURE", "score": 78.9, "total_amount": 22_000_000, "total_grants": 198},
         {"name": "AGENCIA CATALANA COOPERACIO", "score": 76.3, "total_amount": 31_000_000, "total_grants": 245},
     ],
-    "woke_grants": 1_837,
-    "woke_entities": 740,
 }
 
 
 def fetch_data():
     """Fetch live data from local Supabase. Returns dict matching FALLBACK_DATA shape."""
+    if not SUPABASE_KEY:
+        print("WARNING: NEXT_PUBLIC_SUPABASE_ANON_KEY not set, using fallback data")
+        return FALLBACK_DATA
     try:
         import requests
     except ImportError:
@@ -218,10 +215,6 @@ def fetch_data():
         data["scored_count"] = int(r.headers.get("content-range", "0/0").split("/")[1])
     except Exception:
         data["scored_count"] = FALLBACK_DATA["scored_count"]
-
-    # Deprecated_Feature stats (if deprecated_feature columns exist, otherwise fallback)
-    data["woke_grants"] = FALLBACK_DATA["woke_grants"]
-    data["woke_entities"] = FALLBACK_DATA["woke_entities"]
 
     # Validate we got real data
     if data["total_amount"] == 0:
@@ -660,50 +653,6 @@ def scene_quote(fonts, grains, data):
         yield img
 
 
-def scene_deprecated_feature(fonts, grains, data):
-    """Scene 6 — DEPRECATED_FEATURE TEASER (35-39s, 120 frames)."""
-    total = 120
-
-    for f in range(total):
-        img = Image.new("RGB", (W, H), BG)
-        draw = ImageDraw.Draw(img)
-
-        # Heading
-        if f >= 5:
-            a = min((f - 5) / 15, 1.0)
-            gc = tuple(int(BG[i] + (GOLD[i] - BG[i]) * a) for i in range(3))
-            draw_centered_text(draw, "DEPRECATED_FEATURE", H // 2 - 120, fonts["heading_96"], gc)
-
-        # Stats line
-        if f >= 25:
-            a = min((f - 25) / 15, 1.0)
-            fc = tuple(int(BG[i] + (FG[i] - BG[i]) * a) for i in range(3))
-            wg = format_number_ca(data["woke_grants"])
-            we = format_number_ca(data["woke_entities"])
-            draw_centered_text(
-                draw,
-                f"{wg} subvencions \u00b7 {we} entitats",
-                H // 2 + 10,
-                fonts["mono_28"],
-                fc,
-            )
-
-        # Subtitle
-        if f >= 40:
-            a = min((f - 40) / 15, 1.0)
-            mc = tuple(int(BG[i] + (MUTED[i] - BG[i]) * a) for i in range(3))
-            draw_centered_text(
-                draw,
-                "amb carrega ideologica",
-                H // 2 + 60,
-                fonts["mono_24"],
-                mc,
-            )
-
-        img = apply_grain(img, grains[f % len(grains)])
-        yield img
-
-
 def scene_cta(fonts, grains, data):
     """Scene 7 — CTA (39-45s, 180 frames): URL + tagline."""
     total = 180
@@ -806,7 +755,6 @@ def main():
         ("red_flags", scene_red_flags),
         ("equivalences", scene_equivalences),
         ("quote", scene_quote),
-        ("deprecated_feature", scene_deprecated_feature),
         ("cta", scene_cta),
     ]
 
