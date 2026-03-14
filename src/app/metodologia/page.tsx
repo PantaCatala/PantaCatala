@@ -544,6 +544,26 @@ export default function MethodologyPage() {
             </a>
           </section>
 
+          {/* Contribute */}
+          <section>
+            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
+              Contribueix
+            </h2>
+            <p className="text-foreground-muted leading-relaxed">
+              Menjometre és un projecte obert. Si tens suggeriments, has detectat
+              un error a les dades, o vols proposar una millora, obre un{" "}
+              <em>issue</em> al nostre repositori:
+            </p>
+            <a
+              href="https://github.com/segellfoscIA/menjometre/issues/new"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 mt-3 px-4 py-2 glass-subtle text-primary hover:text-primary-light font-medium rounded-xl transition-colors"
+            >
+              Obre un issue a GitHub →
+            </a>
+          </section>
+
           {/* FAQ */}
           <section>
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">
