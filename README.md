@@ -8,8 +8,9 @@ Observatori independent de subvencions públiques a Catalunya. Rastreja entitats
 |------|-----------|------------|
 | **RAISC** | ~19,5M | Registre Autoritzat d'Inscripció de Subvencions de Catalunya. Font primària i autoritativa. Inclou CIF, geografia, jerarquia de finalitats i tipus de beneficiari. |
 | **BDNS** | ~520K | Base de Datos Nacional de Subvenciones. Font secundària via API REST pública. Inclou CIF. Els registres duplicats amb RAISC es marquen com a `superseded`. |
+| **Contractes.cat** | ~1,7M | Contractes públics de Catalunya via SODA API (dataset `ybgg-dgi6`). Inclou CIF adjudicatari, tipus de contracte, procediment, i import (sense IVA). |
 
-La deduplicació creua ambdues fonts per evitar dobles comptabilitzacions.
+La deduplicació creua RAISC i BDNS per evitar dobles comptabilitzacions de subvencions. Les dades de contractes es mantenen en una taula separada (`contracts`) i no afecten la puntuació Menjometre.
 
 ## Metodologia de puntuació
 
@@ -30,7 +31,7 @@ Quan no n'hi ha: mitjana de 4 components (25% cadascun).
 
 ## Stack tecnològic
 
-- **Framework:** Next.js 16 + React 19
+- **Framework:** Next.js 15 + React 19
 - **Estils:** Tailwind CSS 4
 - **Base de dades:** Supabase (PostgreSQL + PostgREST)
 - **Llenguatge:** TypeScript

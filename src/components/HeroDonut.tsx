@@ -16,14 +16,13 @@ export function HeroDonut({ totalAmount, segments }: HeroDonutProps) {
   const radius = 80;
   const circumference = 2 * Math.PI * radius;
 
-  let offset = 0;
-  const arcs = segments.map((segment) => {
+  const arcs = segments.reduce<Array<DonutSegment & { dashLength: number; dashOffset: number; pct: number }>>((acc, segment) => {
     const pct = total > 0 ? segment.value / total : 0;
     const dashLength = pct * circumference;
-    const dashOffset = -offset;
-    offset += dashLength;
-    return { ...segment, dashLength, dashOffset, pct };
-  });
+    const prevOffset = acc.length > 0 ? acc.reduce((sum, a) => sum + a.dashLength, 0) : 0;
+    acc.push({ ...segment, dashLength, dashOffset: -prevOffset, pct });
+    return acc;
+  }, []);
 
   return (
     <div className="relative w-52 h-52 sm:w-64 sm:h-64 flex-shrink-0">
