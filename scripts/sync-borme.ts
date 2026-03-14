@@ -126,21 +126,76 @@ function runSQLLabeled(label: string, sql: string): string {
   }
 }
 
+// Common Spanish/Catalan first names for detecting the surname→firstname boundary
+// BORME format: "SURNAME1 SURNAME2 FIRSTNAME [SECONDNAME]"
+const FIRST_NAMES = new Set([
+  "ABEL","ADAM","ADELA","ADRIAN","AGUSTI","AIDA","AINOA","ALBA","ALBERT","ALBERTO",
+  "ALEIX","ALEJANDRA","ALEJANDRO","ALEX","ALFONSO","ALFREDO","ALICIA","ALMA","ALVARO",
+  "AMADOR","AMALIA","ANA","ANDREA","ANDRES","ANDREU","ANGEL","ANGELA","ANGELS",
+  "ANNA","ANTONIO","ARACELI","ARIADNA","ARITZ","ARNAU","ARTURO","ASUNCION","AURORA",
+  "BEATRIZ","BELEN","BENJAMIN","BERTA","BLANCA","BORJA","BRUNO","CAMILA","CARLOS",
+  "CARMEN","CAROLINA","CARLA","CATALINA","CECILIA","CESAR","CLARA","CLAUDIA","CONCEPCION",
+  "CONSUELO","CRISTIAN","CRISTINA","DANIEL","DANIELA","DARIO","DAVID","DIANA","DIEGO",
+  "DOLORES","DOLORS","DOMINGO","EDGAR","EDUARDO","ELENA","ELISA","ELISABET","ELVIRA",
+  "EMILIA","EMILIO","EMMA","ENRIC","ENRIQUE","ERIC","ERNEST","ESPERANZA","ESTEBAN",
+  "ESTER","ESTHER","ESTRELLA","EVA","FATIMA","FELIPE","FELIX","FERMIN","FERNANDO",
+  "FERRAN","FLORA","FRANCESC","FRANCISCA","FRANCISCO","GABRIEL","GEMA","GEMMA","GERARD",
+  "GERMAN","GLORIA","GONZALO","GREGORIO","GUILLERMO","GUSTAVO","HECTOR","HELENA",
+  "HUGO","IGNACIO","IGNASI","IKER","INES","INMACULADA","IRENE","IRIS","ISABEL","ISIDRO",
+  "ISMAEL","IVAN","JACOBO","JAIME","JAUME","JAVIER","JESUS","JOAN","JOAQUIM","JOAQUIN",
+  "JORGE","JORDI","JOSE","JOSEFA","JOSEFINA","JOSEP","JUAN","JULIA","JULIAN","JULIO",
+  "LAURA","LEONOR","LIDIA","LLUIS","LOLA","LORENA","LORENZO","LOURDES","LUCIA","LUCIANA",
+  "LUIS","LUISA","LUZ","MAGDALENA","MAITE","MANUELA","MAR","MARC","MARCEL","MARCELLO",
+  "MARCOS","MARGARITA","MARIA","MARIANA","MARIO","MARTA","MARTIN","MATEO","MATIAS",
+  "MAXIMO","MERCEDES","MERITXELL","MIGUEL","MIREIA","MIRIAM","MOISES","MONICA",
+  "MONTSERRAT","NADIA","NATIVIDAD","NEREA","NEUS","NICOLAS","NIEVES","NOELIA","NURIA",
+  "OLGA","ORIOL","OSCAR","PABLO","PALOMA","PATRICIA","PAU","PAULA","PEDRO","PERE",
+  "PETER","PILAR","POL","PURIFICACION","RAFAEL","RAIMON","RAMON","RAQUEL","RAUL",
+  "REBECA","RICARDO","RITA","ROBERTO","ROCIO","RODRIGO","ROGER","ROSA","ROSARIO",
+  "RUBEN","RUTH","SALVADOR","SAMUEL","SANDRA","SANTIAGO","SARA","SEBASTIAN","SERGI",
+  "SERGIO","SILVIA","SOFIA","SOLEDAD","SONIA","SUSANA","TERESA","TOMAS","VANESSA",
+  "VERONICA","VICENTE","VICTOR","VICTORIA","VIRGINIA","XAVIER","YOLANDA",
+]);
+
 /**
- * Convert "GARCIA LOPEZ MARIA" -> "Maria Garcia Lopez"
- * Last word = first name, rest = surnames, title case
+ * Convert "GARCIA LOPEZ MARIA JESUS" -> "Maria Jesus Garcia Lopez"
+ *
+ * BORME names: SURNAME1 [SURNAME2] FIRSTNAME [SECONDNAME]
+ * Strategy: scan from position 2 onward looking for the first known
+ * first name — that's where the given-name part begins.
+ * Falls back to "last word = first name" if no match found.
  */
 function formatPersonName(raw: string): string {
   const parts = raw.trim().split(/\s+/);
   if (parts.length === 0) return raw;
   if (parts.length === 1) return titleCase(parts[0]);
-  const firstName = parts[parts.length - 1];
-  const surnames = parts.slice(0, -1);
-  return [firstName, ...surnames].map(titleCase).join(" ");
+
+  // Scan from index 1 (at least 1 surname) looking for the first-name boundary
+  let firstNameIdx = -1;
+  for (let i = 1; i < parts.length; i++) {
+    if (FIRST_NAMES.has(parts[i])) {
+      firstNameIdx = i;
+      break;
+    }
+  }
+
+  if (firstNameIdx === -1) {
+    // Fallback: last word is first name
+    firstNameIdx = parts.length - 1;
+  }
+
+  const surnames = parts.slice(0, firstNameIdx);
+  const firstNames = parts.slice(firstNameIdx);
+  return [...firstNames, ...surnames].map(titleCase).join(" ");
 }
 
 function titleCase(word: string): string {
   if (!word) return word;
+  // Lowercase particles
+  const lower = word.toLowerCase();
+  if (["de", "del", "la", "las", "los", "el", "i", "y", "e"].includes(lower)) {
+    return lower;
+  }
   return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
 }
 
