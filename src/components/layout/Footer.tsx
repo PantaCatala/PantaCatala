@@ -23,18 +23,23 @@ export function Footer() {
             <h4 className="uppercase tracking-[0.15em] text-foreground-subtle mb-3">Navegació</h4>
             <ul className="space-y-1.5 text-foreground-muted">
               <li>
-                <Link href="/ranking" className="hover:text-primary transition-colors">
-                  Ranking complet
+                <Link href="/subvencions" className="hover:text-primary transition-colors">
+                  Subvencions
                 </Link>
               </li>
               <li>
-                <Link href="/methodology" className="hover:text-primary transition-colors">
+                <Link href="/contractes" className="hover:text-primary transition-colors">
+                  Contractes
+                </Link>
+              </li>
+              <li>
+                <Link href="/metodologia" className="hover:text-primary transition-colors">
                   Metodologia
                 </Link>
               </li>
               <li>
-                <Link href="/feedback" className="hover:text-primary transition-colors">
-                  Feedback
+                <Link href="/suggeriments" className="hover:text-primary transition-colors">
+                  Suggeriments
                 </Link>
               </li>
               <li>

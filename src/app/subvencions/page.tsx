@@ -5,7 +5,15 @@ import { RankingTable } from "@/components/ranking/RankingTable";
 import { CategoryYearlyChart } from "@/components/ranking/CategoryYearlyChart";
 import { TaxImpactCards } from "@/components/shared/TaxImpactCards";
 import { RankingOptions } from "@/components/ranking/RankingOptions";
+import Link from "next/link";
 import type { Entity } from "@/types";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Subvencions — Registre d'entitats beneficiàries",
+  description: "Consulta les 336.000 entitats beneficiàries de subvencions públiques a Catalunya. Ordena per import, puntuació Menjòmetre o departament.",
+  openGraph: { title: "Subvencions | Menjòmetre" },
+};
 
 export const revalidate = 300; // Cache ranking for 5 minutes
 
@@ -49,7 +57,7 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
     return getRecentYearRanking(supabase, { page, sort, order, query, accountability });
   }
 
-  const RANKING_COLUMNS = "id, slug, name, cif, beneficiary_type, total_amount, total_grants, menjometre_score, municipality, accountability_ratio, in_official_registry, files_accounts, grant_dependency_pct, first_grant_year, last_grant_year, is_tercer_sector, is_observatory, is_person";
+  const RANKING_COLUMNS = "id, slug, name, cif, beneficiary_type, total_amount, total_grants, total_contracts, total_contract_amount, total_public_funds, menjometre_score, municipality, accountability_ratio, in_official_registry, files_accounts, grant_dependency_pct, first_grant_year, last_grant_year, is_tercer_sector, is_observatory, is_person";
 
   let dbQuery = supabase
     .from("entities")
@@ -282,8 +290,8 @@ export default async function RankingPage({ searchParams }: Props) {
             {TYPE_TABS.map((tab) => {
               const isActive = activeType === tab.key;
               const href = tab.key
-                ? `/ranking?type=${tab.key}`
-                : "/ranking";
+                ? `/subvencions?type=${tab.key}`
+                : "/subvencions";
               return (
                 <a
                   key={tab.key}
@@ -304,7 +312,7 @@ export default async function RankingPage({ searchParams }: Props) {
 
           {/* Period toggle inline */}
           <a
-            href={`/ranking?${new URLSearchParams({ ...params, period: "all", page: "1" }).toString()}`}
+            href={`/subvencions?${new URLSearchParams({ ...params, period: "all", page: "1" }).toString()}`}
             className={`glass-pill px-3 py-1.5 text-xs ${
               ranking.period !== "recent"
                 ? "glass-pill-active"
@@ -314,7 +322,7 @@ export default async function RankingPage({ searchParams }: Props) {
             Acumulat
           </a>
           <a
-            href={`/ranking?${new URLSearchParams({ ...params, period: "recent", page: "1" }).toString()}`}
+            href={`/subvencions?${new URLSearchParams({ ...params, period: "recent", page: "1" }).toString()}`}
             className={`glass-pill px-3 py-1.5 text-xs ${
               ranking.period === "recent"
                 ? "glass-pill-active"
@@ -402,6 +410,19 @@ export default async function RankingPage({ searchParams }: Props) {
             />
           </div>
         )}
+
+        {/* Cross-link to contracts */}
+        <div className="glass-subtle p-4 mb-6 flex items-center justify-between glass-in">
+          <p className="text-xs text-foreground-muted">
+            Vols veure els contractes públics?
+          </p>
+          <Link
+            href="/contractes"
+            className="text-xs uppercase tracking-[0.12em] text-primary hover:text-primary-light font-semibold transition-colors"
+          >
+            Contractes →
+          </Link>
+        </div>
 
         <RankingTable
           entities={ranking.entities}

@@ -69,14 +69,14 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
     setOpen(false);
     setQuery("");
     onNavigate?.();
-    router.push(`/entity/${encodeURIComponent(identifier)}`);
+    router.push(`/entitat/${encodeURIComponent(identifier)}`);
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (!open) {
       if (e.key === "Enter") {
         e.preventDefault();
-        if (query.trim()) router.push(`/ranking?q=${encodeURIComponent(query.trim())}`);
+        if (query.trim()) router.push(`/subvencions?q=${encodeURIComponent(query.trim())}`);
       }
       return;
     }
@@ -94,7 +94,7 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
         if (activeIndex >= 0 && results[activeIndex]) {
           navigate(results[activeIndex].identifier);
         } else if (query.trim()) {
-          router.push(`/ranking?q=${encodeURIComponent(query.trim())}`);
+          router.push(`/subvencions?q=${encodeURIComponent(query.trim())}`);
           setOpen(false);
         }
         break;
@@ -146,7 +146,7 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
             type="button"
             onClick={() => {
               if (query.trim()) {
-                router.push(`/ranking?q=${encodeURIComponent(query.trim())}`);
+                router.push(`/subvencions?q=${encodeURIComponent(query.trim())}`);
                 setOpen(false);
               }
             }}
@@ -200,11 +200,11 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
               className="text-xs uppercase tracking-[0.15em] text-foreground-subtle hover:text-primary transition-colors"
               onMouseDown={(e) => {
                 e.preventDefault();
-                router.push(`/ranking?q=${encodeURIComponent(query.trim())}`);
+                router.push(`/subvencions?q=${encodeURIComponent(query.trim())}`);
                 setOpen(false);
               }}
             >
-              Veure tots els resultats al ranking →
+              Veure tots els resultats →
             </button>
           </li>
         </ul>

@@ -229,7 +229,7 @@ export default function AvisLegalPage() {
               </li>
               <li>
                 Utilitzar el{" "}
-                <a href="/feedback" className="text-primary hover:text-primary-light">
+                <a href="/suggeriments" className="text-primary hover:text-primary-light">
                   formulari de feedback
                 </a>
               </li>

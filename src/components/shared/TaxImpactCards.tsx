@@ -72,7 +72,7 @@ export function TaxImpactCards({ totalAmount, calculationAmount, year, firstYear
         {declarantLabel}
       </p>
       <p className="text-xs text-foreground-subtle mt-2">
-        <Link href="/methodology#impacte-fiscal" className="underline hover:text-primary transition-colors">
+        <Link href="/metodologia#impacte-fiscal" className="underline hover:text-primary transition-colors">
           Veure metodologia
         </Link>
       </p>

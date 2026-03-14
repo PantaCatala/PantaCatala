@@ -6,9 +6,10 @@ import Link from "next/link";
 import { SearchAutocomplete } from "@/components/SearchAutocomplete";
 
 const NAV_LINKS = [
-  { href: "/ranking", label: "Ranking" },
+  { href: "/subvencions", label: "Subvencions" },
+  { href: "/contractes", label: "Contractes" },
   { href: "/xarxa", label: "Xarxa" },
-  { href: "/methodology", label: "Metodologia" },
+  { href: "/metodologia", label: "Metodologia" },
 ];
 
 export function Header() {
@@ -103,7 +104,7 @@ export function Header() {
           />
 
           {/* Slide-in panel */}
-          <div className="absolute right-0 top-0 bottom-0 w-72 bg-white/90 backdrop-blur-xl border-l border-white/50 p-6 flex flex-col animate-slide-in">
+          <div className="absolute right-0 top-0 bottom-0 w-72 max-w-[85vw] bg-white/90 backdrop-blur-xl border-l border-white/50 p-6 flex flex-col animate-slide-in">
             {/* Close button */}
             <button
               onClick={() => setMenuOpen(false)}

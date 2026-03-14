@@ -4,7 +4,9 @@ import { createServerClient } from "@/lib/supabase/server";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Seguiment de denuncia",
+  title: "Seguiment de denúncia",
+  description: "Consulta l'estat de la teva denúncia anònima amb el codi de seguiment.",
+  robots: { index: false, follow: false },
 };
 
 interface Props {

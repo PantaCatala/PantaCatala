@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 test.describe("Ranking page fixes", () => {
   test("premsa tab has no premsa-specific columns", async ({ page }) => {
-    await page.goto("/ranking?type=premsa");
+    await page.goto("/subvencions?type=premsa");
     await page.waitForSelector("table");
     const headers = await page.locator("thead th").allTextContents();
     const headerText = headers.join(" ").toLowerCase();
@@ -11,7 +11,7 @@ test.describe("Ranking page fixes", () => {
   });
 
   test("persones tab shows no obvious companies", async ({ page }) => {
-    await page.goto("/ranking?type=persones");
+    await page.goto("/subvencions?type=persones");
     await page.waitForSelector("table");
     const entityNames = await page.locator("tbody td a").allTextContents();
     // None of the visible entity names should contain obvious company suffixes
@@ -23,7 +23,7 @@ test.describe("Ranking page fixes", () => {
   });
 
   test("tax impact cards render with period label", async ({ page }) => {
-    await page.goto("/ranking");
+    await page.goto("/subvencions");
     // The tax impact section should show a year range like "2016–2026"
     const taxSection = page.locator("text=Impacte al contribuent");
     await expect(taxSection).toBeVisible({ timeout: 10000 });
@@ -33,7 +33,7 @@ test.describe("Ranking page fixes", () => {
   });
 
   test("entity page has no tax impact cards", async ({ page }) => {
-    await page.goto("/ranking");
+    await page.goto("/subvencions");
     await page.waitForSelector("table");
     const link = page.locator("tbody td a").first();
     if (await link.count() > 0) {
@@ -45,7 +45,7 @@ test.describe("Ranking page fixes", () => {
   });
 
   test("period toggle is near the ranking table", async ({ page }) => {
-    await page.goto("/ranking");
+    await page.goto("/subvencions");
     await page.waitForSelector("table");
     const toggle = page.locator("a", { hasText: "Acumulat" }).first();
     const table = page.locator("table").first();

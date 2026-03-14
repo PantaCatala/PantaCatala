@@ -15,13 +15,16 @@ import { ShareButtons } from "@/components/sharing/ShareButtons";
 import { ShareCard } from "@/components/sharing/ShareCard";
 import { FloatingShareButton } from "@/components/sharing/FloatingShareButton";
 import { GrantsSection } from "@/components/entity/GrantsSection";
+import { ContractsSection } from "@/components/entity/ContractsSection";
+import { ContractRiskFlags } from "@/components/entity/ContractRiskFlags";
 import { formatEuros, formatEurosExact } from "@/lib/utils";
 import { getBestEquivalence } from "@/lib/equivalences";
-import type { Entity, Grant, EntityYearlyStats, EntityFinancialYearly, ExecutiveCompensation } from "@/types";
+import type { Entity, Grant, Contract, EntityYearlyStats, EntityFinancialYearly, ExecutiveCompensation } from "@/types";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 const GRANTS_PER_PAGE = 50;
+const CONTRACTS_PER_PAGE = 50;
 
 interface Props {
   params: Promise<{ identifier: string }>;
@@ -74,15 +77,18 @@ async function resolveEntity(identifier: string) {
   return { entity: null, redirectTo: null };
 }
 
-async function getEntityData(entity: Entity, grantPage: number) {
+async function getEntityData(entity: Entity, grantPage: number, contractPage: number) {
   const supabase = createServerClient();
 
   const grantOffset = (grantPage - 1) * GRANTS_PER_PAGE;
+  const contractOffset = (contractPage - 1) * CONTRACTS_PER_PAGE;
   const entityIdentifier = entity.cif || entity.slug;
 
   const [
     { count: grantCount },
     { data: grants },
+    { count: contractCount },
+    { data: contracts },
     { data: yearlyStats },
     { data: rawConnections },
     { data: deptData },
@@ -101,6 +107,18 @@ async function getEntityData(entity: Entity, grantPage: number) {
       .or("superseded.is.null,superseded.eq.false")
       .order("grant_year", { ascending: false })
       .range(grantOffset, grantOffset + GRANTS_PER_PAGE - 1),
+    supabase
+      .from("contracts")
+      .select("id", { count: "exact", head: true })
+      .eq("entity_id", entity.id)
+      .or("superseded.is.null,superseded.eq.false"),
+    supabase
+      .from("contracts")
+      .select("*")
+      .eq("entity_id", entity.id)
+      .or("superseded.is.null,superseded.eq.false")
+      .order("contract_year", { ascending: false })
+      .range(contractOffset, contractOffset + CONTRACTS_PER_PAGE - 1),
     supabase
       .from("entity_yearly_stats")
       .select("*")
@@ -157,6 +175,9 @@ async function getEntityData(entity: Entity, grantPage: number) {
     grants: (grants ?? []) as Grant[],
     grantCount: grantCount ?? 0,
     grantPage,
+    contracts: (contracts ?? []) as Contract[],
+    contractCount: contractCount ?? 0,
+    contractPage,
     yearlyStats: (yearlyStats ?? []) as EntityYearlyStats[],
     connections,
     departments: (deptData ?? []).map((d: { department: string; total: number }) =>
@@ -177,18 +198,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const entity = resolved.entity;
   const entityId = entity.cif || entity.slug;
+  const hasContracts = entity.total_contracts > 0;
+  const totalLabel = hasContracts
+    ? `${formatEuros(entity.total_public_funds || entity.total_amount)} en fons públics`
+    : `${formatEuros(entity.total_amount)} en subvencions`;
   return {
-    title: `${entity.name} | ${formatEuros(entity.total_amount)} en subvencions`,
-    description: `${entity.name} ha rebut ${formatEuros(entity.total_amount)} en ${entity.total_grants} subvencions públiques a Catalunya.`,
+    title: `${entity.name} | ${totalLabel}`,
+    description: `${entity.name} ha rebut ${totalLabel} a Catalunya.${hasContracts ? ` (${formatEuros(entity.total_amount)} subvencions + ${formatEuros(entity.total_contract_amount)} contractes)` : ""}`,
+    alternates: {
+      canonical: `/entitat/${entity.cif || entity.slug}`,
+    },
     openGraph: {
-      title: `${entity.name} — ${formatEuros(entity.total_amount)} en subvencions`,
-      description: `Ha rebut ${formatEuros(entity.total_amount)} en subvencions públiques. Observatori independent de subvencions públiques.`,
+      title: `${entity.name} — ${totalLabel}`,
+      description: `Ha rebut ${totalLabel}. Observatori independent de fons públics.`,
       images: [`/api/og?id=${entityId}`],
     },
     twitter: {
       card: "summary_large_image",
-      title: `${entity.name} — ${formatEuros(entity.total_amount)}`,
-      description: `Ha rebut ${formatEuros(entity.total_amount)} en subvencions públiques.`,
+      title: `${entity.name} — ${totalLabel}`,
+      description: `Ha rebut ${totalLabel}.`,
       images: [`/api/og?id=${entityId}`],
     },
   };
@@ -198,27 +226,29 @@ export default async function EntityPage({ params, searchParams }: Props) {
   const { identifier } = await params;
   const sp = await searchParams;
   const grantPage = Math.max(1, parseInt(String(sp.gp ?? "1"), 10) || 1);
+  const contractPage = Math.max(1, parseInt(String(sp.cp ?? "1"), 10) || 1);
 
   const resolved = await resolveEntity(identifier);
 
   // Redirect old slug URLs to CIF-based URLs
   if (resolved.redirectTo && resolved.redirectTo !== identifier) {
     const gpParam = grantPage > 1 ? `?gp=${grantPage}` : "";
-    redirect(`/entity/${resolved.redirectTo}${gpParam}`);
+    redirect(`/entitat/${resolved.redirectTo}${gpParam}`);
   }
 
   if (!resolved.entity) {
     notFound();
   }
 
-  const data = await getEntityData(resolved.entity, grantPage);
+  const data = await getEntityData(resolved.entity, grantPage, contractPage);
 
   if (!data) {
     notFound();
   }
 
-  const { entity, entityIdentifier, grants, grantCount, yearlyStats, connections, departments, financials, compensations } = data;
+  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations } = data;
   const totalGrantPages = Math.ceil(grantCount / GRANTS_PER_PAGE);
+  const totalContractPages = Math.ceil(contractCount / CONTRACTS_PER_PAGE);
 
   // Build set of person names that have valid persona pages (appear in connections or compensations across entities)
   const connectedPersonNames = new Set<string>();
@@ -235,7 +265,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
   }
 
   const shareText = `${entity.name} ha rebut ${formatEuros(entity.total_amount)} en subvencions públiques.\n\nOn van els teus impostos?\n#Menjòmetre #TransparenciaCat`;
-  const shareUrl = `https://menjometre.cat/entity/${entityIdentifier}`;
+  const shareUrl = `https://menjometre.cat/entitat/${entityIdentifier}`;
 
   // Get top equivalence for share card (deterministic)
   const best = getBestEquivalence(entity.total_amount);
@@ -243,9 +273,21 @@ export default async function EntityPage({ params, searchParams }: Props) {
     ? { count: best.count, label: best.equivalence.label }
     : undefined;
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: entity.name,
+    ...(entity.cif ? { identifier: entity.cif } : {}),
+    url: `https://menjometre.cat/entitat/${entityIdentifier}`,
+  };
+
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
 
       <main className="flex-1 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         {/* === TIER 1: Primary content — full glass cards === */}
@@ -328,7 +370,19 @@ export default async function EntityPage({ params, searchParams }: Props) {
           entityIdentifier={entityIdentifier}
         />
 
-        {/* 14. Share Card (visual preview at bottom) */}
+        {/* 13. Contract Risk Flags */}
+        <ContractRiskFlags entity={entity} />
+
+        {/* 14. Contracts Register */}
+        <ContractsSection
+          contracts={contracts}
+          contractCount={contractCount}
+          contractPage={contractPage}
+          totalContractPages={totalContractPages}
+          entityIdentifier={entityIdentifier}
+        />
+
+        {/* 15. Share Card (visual preview at bottom) */}
         <div className="glass-subtle p-8 glass-in">
           <div className="text-center space-y-6">
             <p className="text-lg font-heading">

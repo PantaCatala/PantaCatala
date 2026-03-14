@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, Outfit, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -19,7 +19,14 @@ const jetbrainsMono = JetBrains_Mono({
   weight: ["400", "500"],
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+};
+
 export const metadata: Metadata = {
+  metadataBase: new URL("https://menjometre.cat"),
   title: {
     default: "Menjòmetre — Observatori de subvencions públiques de Catalunya",
     template: "%s | Menjòmetre",
@@ -40,6 +47,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
+    site: "@menjometre",
+    creator: "@menjometre",
     images: ["/og-default.png"],
   },
 };

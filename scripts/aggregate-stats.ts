@@ -208,9 +208,93 @@ async function main() {
 
   console.log(`  Done: ${yearlyCount.toLocaleString()} yearly stats upserted\n`);
 
-  // Step 5: Refresh materialized views
-  console.log("Step 5: Refreshing materialized views...");
+  // Step 5: Aggregate contract stats via SQL
+  console.log("Step 5: Aggregating contract stats...");
   const { execSync } = await import("child_process");
+  try {
+    execSync(
+      `docker exec supabase_db_Menjometre psql -U postgres -c "
+        WITH contract_agg AS (
+          SELECT entity_slug, SUM(amount) AS total_contract_amount, COUNT(*) AS total_contracts
+          FROM contracts WHERE superseded IS NOT TRUE GROUP BY entity_slug
+        )
+        UPDATE entities e SET
+          total_contracts = COALESCE(ca.total_contracts, 0),
+          total_contract_amount = COALESCE(ca.total_contract_amount, 0),
+          total_public_funds = COALESCE(e.total_amount, 0) + COALESCE(ca.total_contract_amount, 0),
+          updated_at = NOW()
+        FROM contract_agg ca WHERE e.slug = ca.entity_slug;
+      "`,
+      { stdio: "pipe" }
+    );
+    console.log("  Contract totals updated");
+
+    execSync(
+      `docker exec supabase_db_Menjometre psql -U postgres -c "
+        UPDATE entities SET total_public_funds = COALESCE(total_amount, 0)
+        WHERE total_contracts = 0 OR total_contracts IS NULL;
+      "`,
+      { stdio: "pipe" }
+    );
+    console.log("  total_public_funds set for entities without contracts");
+
+    execSync(
+      `docker exec supabase_db_Menjometre psql -U postgres -c "
+        WITH yearly_contracts AS (
+          SELECT entity_slug, contract_year AS year, SUM(amount) AS amount, COUNT(*) AS cnt
+          FROM contracts WHERE superseded IS NOT TRUE AND contract_year IS NOT NULL
+          GROUP BY entity_slug, contract_year
+        )
+        UPDATE entity_yearly_stats eys SET
+          contract_count = yc.cnt,
+          contract_amount = yc.amount
+        FROM yearly_contracts yc
+        JOIN entities e ON e.slug = yc.entity_slug
+        WHERE eys.entity_id = e.id AND eys.year = yc.year;
+      "`,
+      { stdio: "pipe" }
+    );
+    console.log("  Yearly contract stats updated");
+  } catch (e: any) {
+    console.warn("  Contract aggregation skipped (table may not exist yet):", e.stderr?.toString().trim().substring(0, 100) || e.message);
+  }
+
+  // Step 6: Populate primary_organ and primary_contract_type
+  console.log("Step 6: Populating primary_organ and primary_contract_type...");
+  try {
+    execSync(
+      `docker exec supabase_db_Menjometre psql -U postgres -c "
+        UPDATE entities e SET primary_organ = sub.organ FROM (
+          SELECT DISTINCT ON (entity_slug) entity_slug, organ, COUNT(*) AS cnt
+          FROM contracts WHERE superseded IS NOT TRUE AND organ IS NOT NULL
+          GROUP BY entity_slug, organ ORDER BY entity_slug, cnt DESC
+        ) sub WHERE e.slug = sub.entity_slug;
+      "`,
+      { stdio: "pipe" }
+    );
+    console.log("  Done: primary_organ");
+  } catch (e: any) {
+    console.warn("  Warning: primary_organ:", e.stderr?.toString().trim() || e.message);
+  }
+  try {
+    execSync(
+      `docker exec supabase_db_Menjometre psql -U postgres -c "
+        UPDATE entities e SET primary_contract_type = sub.contract_type FROM (
+          SELECT DISTINCT ON (entity_slug) entity_slug, contract_type, COUNT(*) AS cnt
+          FROM contracts WHERE superseded IS NOT TRUE AND contract_type IS NOT NULL
+          GROUP BY entity_slug, contract_type ORDER BY entity_slug, cnt DESC
+        ) sub WHERE e.slug = sub.entity_slug;
+      "`,
+      { stdio: "pipe" }
+    );
+    console.log("  Done: primary_contract_type");
+  } catch (e: any) {
+    console.warn("  Warning: primary_contract_type:", e.stderr?.toString().trim() || e.message);
+  }
+  console.log("");
+
+  // Step 7: Refresh materialized views
+  console.log("Step 7: Refreshing materialized views...");
   const matviews = [
     "homepage_stats_mv",
     "ranking_filter_options_mv",

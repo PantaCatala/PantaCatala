@@ -17,6 +17,10 @@ interface PersonEntity {
   total_amount: number;
   total_grants: number;
   menjometre_score: number;
+  total_contract_amount: number;
+  total_contracts: number;
+  sole_source_pct: number;
+  total_public_funds: number;
   roles: string | null;
   yearly_grants: Array<{ year: number; amount: number; grants: number }>;
   yearly_financials: Array<{ year: number; revenue: number | null; personnel_cost: number | null; personnel_cost_pct: number | null }>;
@@ -84,11 +88,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     .find((m) => m !== null);
   const displayName = match?.properName ?? personName;
 
-  const totalAmount = entities.reduce((sum, e) => sum + e.total_amount, 0);
+  const totalPublicFunds = entities.reduce((sum, e) => sum + Number(e.total_public_funds ?? e.total_amount), 0);
 
   return {
-    title: `${displayName} — ${entities.length} entitats, ${formatEuros(totalAmount)} en subvencions`,
-    description: `${displayName} apareix a ${entities.length} entitats beneficiàries de subvencions públiques.`,
+    title: `${displayName} — ${entities.length} entitats, ${formatEuros(totalPublicFunds)} en fons públics`,
+    description: `${displayName} apareix a ${entities.length} entitats receptores de fons públics.`,
   };
 }
 
@@ -112,6 +116,9 @@ export default async function PersonProfilePage({ params }: Props) {
 
   const totalAmount = entities.reduce((sum, e) => sum + e.total_amount, 0);
   const totalGrants = entities.reduce((sum, e) => sum + Number(e.total_grants), 0);
+  const totalContractAmount = entities.reduce((sum, e) => sum + Number(e.total_contract_amount ?? 0), 0);
+  const totalPublicFunds = entities.reduce((sum, e) => sum + Number(e.total_public_funds ?? e.total_amount), 0);
+  const hasContracts = totalContractAmount > 0;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -131,11 +138,11 @@ export default async function PersonProfilePage({ params }: Props) {
               {displayName}
             </h1>
             <p className="text-foreground-muted text-sm max-w-xl leading-relaxed fade-up fade-up-delay-2">
-              Persona vinculada a {entities.length} entitat{entities.length > 1 ? "s" : ""} receptora{entities.length > 1 ? "es" : ""} de subvencions públiques.
+              Persona vinculada a {entities.length} entitat{entities.length > 1 ? "s" : ""} receptora{entities.length > 1 ? "es" : ""} de fons públics.
             </p>
 
             {/* Summary stats */}
-            <div className="grid grid-cols-3 gap-4 mt-8 fade-up fade-up-delay-3">
+            <div className={`grid ${hasContracts ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"} gap-4 mt-8 fade-up fade-up-delay-3`}>
               <div className="glass p-4">
                 <p className="text-2xl sm:text-3xl tabular-nums font-heading">
                   {entities.length}
@@ -149,15 +156,25 @@ export default async function PersonProfilePage({ params }: Props) {
                   {formatEuros(totalAmount)}
                 </p>
                 <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-1">
-                  Subvencions associades
+                  Subvencions
                 </p>
               </div>
+              {hasContracts && (
+                <div className="glass p-4">
+                  <p className="text-2xl sm:text-3xl tabular-nums font-heading">
+                    {formatEuros(totalContractAmount)}
+                  </p>
+                  <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-1">
+                    Contractes
+                  </p>
+                </div>
+              )}
               <div className="glass p-4">
-                <p className="text-2xl sm:text-3xl tabular-nums font-heading">
-                  {totalGrants.toLocaleString("ca-ES")}
+                <p className="text-2xl sm:text-3xl tabular-nums text-primary font-heading">
+                  {hasContracts ? formatEuros(totalPublicFunds) : totalGrants.toLocaleString("ca-ES")}
                 </p>
                 <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-1">
-                  Ajuts totals
+                  {hasContracts ? "Fons públics totals" : "Ajuts totals"}
                 </p>
               </div>
             </div>
@@ -174,12 +191,13 @@ export default async function PersonProfilePage({ params }: Props) {
                     <th className="px-4 py-3">Entitat</th>
                     <th className="px-4 py-3 hidden sm:table-cell">Càrrec</th>
                     <th className="px-4 py-3 text-right">Subvencions</th>
+                    {hasContracts && <th className="px-4 py-3 text-right hidden sm:table-cell">Contractes</th>}
                     <th className="px-4 py-3 text-right hidden md:table-cell">Score</th>
                   </tr>
                 </thead>
                 <tbody>
                   {entitiesWithRoles.map((entity) => {
-                    const entityLink = `/entity/${encodeURIComponent(entity.entity_slug)}`;
+                    const entityLink = `/entitat/${encodeURIComponent(entity.entity_slug)}`;
 
                     return (
                       <tr
@@ -205,6 +223,11 @@ export default async function PersonProfilePage({ params }: Props) {
                         <td className="px-4 py-3 text-right tabular-nums text-foreground-muted">
                           {formatEuros(entity.total_amount)}
                         </td>
+                        {hasContracts && (
+                          <td className="px-4 py-3 text-right tabular-nums text-foreground-muted hidden sm:table-cell">
+                            {Number(entity.total_contract_amount) > 0 ? formatEuros(Number(entity.total_contract_amount)) : "—"}
+                          </td>
+                        )}
                         <td className="px-4 py-3 text-right tabular-nums hidden md:table-cell">
                           {entity.menjometre_score > 0 ? (
                             <span className="text-foreground-muted">

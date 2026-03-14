@@ -16,9 +16,17 @@ async function getStats() {
     { data: homepageStats },
     { data: topEntities },
     { data: topScored },
+    { data: topContractors },
+    { data: topSoleSource },
     { data: lastSync },
   ] = await Promise.all([
-    supabase.rpc("get_homepage_stats").single<{ total_amount: number; entity_count: number; grant_count: number; person_count: number; person_amount: number; recent_amount: number; recent_grant_count: number; recent_first_year: number; recent_last_year: number }>(),
+    supabase.rpc("get_homepage_stats").single<{
+      total_amount: number; entity_count: number; grant_count: number;
+      person_count: number; person_amount: number;
+      recent_amount: number; recent_grant_count: number;
+      recent_first_year: number; recent_last_year: number;
+      contract_amount: number; contract_count: number; contractor_count: number;
+    }>(),
     supabase
       .from("entities")
       .select("id, slug, name, cif, total_amount, total_grants, menjometre_score, municipality")
@@ -36,6 +44,23 @@ async function getStats() {
       .order("menjometre_score", { ascending: false })
       .limit(5),
     supabase
+      .from("entities")
+      .select("id, slug, name, cif, total_contract_amount, total_contracts, sole_source_pct, municipality")
+      .gt("total_contract_amount", 0)
+      .eq("is_anonymized", false)
+      .eq("is_person", false)
+      .order("total_contract_amount", { ascending: false })
+      .limit(5),
+    supabase
+      .from("entities")
+      .select("id, slug, name, cif, total_contract_amount, total_contracts, sole_source_pct, municipality")
+      .gt("sole_source_pct", 0)
+      .gte("total_contracts", 10)
+      .eq("is_anonymized", false)
+      .eq("is_person", false)
+      .order("sole_source_pct", { ascending: false })
+      .limit(5),
+    supabase
       .from("data_sync_log")
       .select("completed_at")
       .eq("status", "completed")
@@ -47,6 +72,9 @@ async function getStats() {
     entityCount: Number(homepageStats?.entity_count ?? 0),
     grantCount: Number(homepageStats?.grant_count ?? 0),
     totalAmount: Number(homepageStats?.total_amount ?? 0),
+    contractAmount: Number(homepageStats?.contract_amount ?? 0),
+    contractCount: Number(homepageStats?.contract_count ?? 0),
+    contractorCount: Number(homepageStats?.contractor_count ?? 0),
     personCount: Number(homepageStats?.person_count ?? 0),
     personAmount: Number(homepageStats?.person_amount ?? 0),
     recentAmount: Number(homepageStats?.recent_amount ?? 0),
@@ -54,14 +82,16 @@ async function getStats() {
     recentLastYear: homepageStats?.recent_last_year ?? null,
     topEntities: (topEntities ?? []) as Entity[],
     topScored: (topScored ?? []) as Entity[],
+    topContractors: (topContractors ?? []) as Entity[],
+    topSoleSource: (topSoleSource ?? []) as Entity[],
     lastUpdated: lastSync?.[0]?.completed_at ?? null,
   };
 }
 
-function EntityRow({ entity, index, showScore }: { entity: Entity; index: number; showScore?: boolean }) {
+function GrantEntityRow({ entity, index, showScore }: { entity: Entity; index: number; showScore?: boolean }) {
   return (
     <Link
-      href={`/entity/${entity.cif || entity.slug}`}
+      href={`/entitat/${entity.cif || entity.slug}`}
       className="glass glass-hover flex items-center gap-4 p-4 group"
     >
       <span className="text-2xl text-foreground-subtle w-10 text-right tabular-nums font-heading">
@@ -95,6 +125,41 @@ function EntityRow({ entity, index, showScore }: { entity: Entity; index: number
   );
 }
 
+function ContractEntityRow({ entity, index, showPct }: { entity: Entity; index: number; showPct?: boolean }) {
+  return (
+    <Link
+      href={`/entitat/${entity.cif || entity.slug}`}
+      className="glass glass-hover flex items-center gap-4 p-4 group"
+    >
+      <span className="text-2xl text-foreground-subtle w-10 text-right tabular-nums font-heading">
+        {String(index + 1).padStart(2, "0")}
+      </span>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm truncate group-hover:text-primary transition-colors">
+          {entity.name}
+        </p>
+        <p className="text-xs text-foreground-subtle mt-0.5">
+          {formatEuros(entity.total_contract_amount)} · {entity.total_contracts} contractes
+          {entity.municipality && ` · ${entity.municipality}`}
+        </p>
+      </div>
+      {showPct && entity.sole_source_pct > 0 ? (
+        <span className={`text-xs tabular-nums font-medium px-2.5 py-1 rounded-full ${
+          entity.sole_source_pct >= 50 ? "bg-red-500/10 text-red-600" :
+          entity.sole_source_pct >= 25 ? "bg-orange-500/10 text-orange-600" :
+          "bg-yellow-500/10 text-yellow-700"
+        }`}>
+          {entity.sole_source_pct.toFixed(0)}%
+        </span>
+      ) : !showPct ? (
+        <span className="text-xs tabular-nums text-primary font-semibold whitespace-nowrap">
+          {formatEuros(entity.total_contract_amount)}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
 export default async function HomePage() {
   const stats = await getStats();
 
@@ -106,11 +171,25 @@ export default async function HomePage() {
     { label: "molt-alt", value: 5, color: "#E8342E" },
   ];
 
-  const totalAmountFormatted = formatEuros(stats.totalAmount);
+  const totalPublicFunds = stats.totalAmount + stats.contractAmount;
+  const totalAmountFormatted = formatEuros(totalPublicFunds);
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "Menjòmetre",
+    url: "https://menjometre.cat",
+    description: "Observatori independent de subvencions i contractes públics de Catalunya",
+    logo: "https://menjometre.cat/icon-512.png",
+  };
 
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
 
       <main className="flex-1">
         {/* Hero */}
@@ -138,16 +217,22 @@ export default async function HomePage() {
                 {/* CTA */}
                 <div className="flex flex-wrap gap-4 fade-up fade-up-delay-3">
                   <Link
-                    href="/ranking"
+                    href="/subvencions"
                     className="bg-foreground text-white text-xs uppercase tracking-[0.15em] font-semibold px-6 py-3 rounded-xl hover:bg-primary transition-colors"
                   >
-                    Consulta el registre
+                    Subvencions
                   </Link>
                   <Link
-                    href="/methodology"
+                    href="/contractes"
+                    className="bg-foreground text-white text-xs uppercase tracking-[0.15em] font-semibold px-6 py-3 rounded-xl hover:bg-primary transition-colors"
+                  >
+                    Contractes
+                  </Link>
+                  <Link
+                    href="/metodologia"
                     className="text-xs uppercase tracking-[0.15em] text-foreground-muted hover:text-primary px-6 py-3"
                   >
-                    Com funciona el Menjòmetre →
+                    Com funciona →
                   </Link>
                 </div>
               </div>
@@ -175,32 +260,40 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Global Stats */}
+        {/* Global Stats — 4 cards */}
         <section className="py-16 px-4 border-t border-border-subtle">
           <div className="max-w-5xl mx-auto">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div className="glass p-6 text-center glass-in">
-                <p className="text-2xl sm:text-4xl md:text-5xl text-primary font-heading mb-2">
-                  {formatEuros(stats.totalAmount)}
+                <p className="text-xl sm:text-3xl md:text-4xl text-primary font-heading mb-2">
+                  {formatEuros(totalPublicFunds)}
                 </p>
                 <p className="text-xs uppercase tracking-[0.2em] text-foreground-subtle">
-                  Fons públics analitzats
+                  Fons públics totals
                 </p>
               </div>
               <div className="glass p-6 text-center glass-in" style={{ animationDelay: "0.1s" }}>
-                <p className="text-2xl sm:text-4xl md:text-5xl text-foreground font-heading mb-2">
+                <p className="text-xl sm:text-3xl md:text-4xl text-foreground font-heading mb-2">
                   {formatNumber(stats.entityCount)}
                 </p>
                 <p className="text-xs uppercase tracking-[0.2em] text-foreground-subtle">
-                  Entitats beneficiaries
+                  Entitats
                 </p>
               </div>
               <div className="glass p-6 text-center glass-in" style={{ animationDelay: "0.2s" }}>
-                <p className="text-2xl sm:text-4xl md:text-5xl text-foreground font-heading mb-2">
-                  {formatNumber(stats.grantCount)}
+                <p className="text-xl sm:text-3xl md:text-4xl text-foreground font-heading mb-2">
+                  {formatEuros(stats.totalAmount)}
                 </p>
                 <p className="text-xs uppercase tracking-[0.2em] text-foreground-subtle">
-                  Subvencions registrades
+                  Subvencions
+                </p>
+              </div>
+              <div className="glass p-6 text-center glass-in" style={{ animationDelay: "0.3s" }}>
+                <p className="text-xl sm:text-3xl md:text-4xl text-foreground font-heading mb-2">
+                  {formatEuros(stats.contractAmount)}
+                </p>
+                <p className="text-xs uppercase tracking-[0.2em] text-foreground-subtle">
+                  Contractes
                 </p>
               </div>
             </div>
@@ -221,15 +314,15 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Top 5 — Two Columns */}
+        {/* Top 5 — Four Quadrants */}
         <section className="py-16 px-4 border-t border-border-subtle">
           <div className="max-w-5xl mx-auto">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              {/* Top Amount */}
+              {/* Top Grant Amount */}
               <div>
                 <div className="flex items-baseline gap-4 mb-6">
                   <h2 className="text-2xl sm:text-3xl font-heading">
-                    Entitats amb més <em className="italic">volum</em>
+                    Top <em className="italic">subvencions</em>
                   </h2>
                   <span className="text-xs uppercase tracking-[0.2em] text-primary">
                     Top 5
@@ -239,15 +332,36 @@ export default async function HomePage() {
                 {stats.topEntities.length > 0 ? (
                   <div className="space-y-2">
                     {stats.topEntities.map((entity, index) => (
-                      <EntityRow key={entity.id} entity={entity} index={index} />
+                      <GrantEntityRow key={entity.id} entity={entity} index={index} />
                     ))}
                   </div>
                 ) : (
                   <div className="glass text-center text-foreground-muted py-12">
                     <p className="text-lg mb-2">Encara no hi ha dades</p>
-                    <p className="text-sm">
-                      Executa el sync de dades per carregar el ranking.
-                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Top Contractors */}
+              <div>
+                <div className="flex items-baseline gap-4 mb-6">
+                  <h2 className="text-2xl sm:text-3xl font-heading">
+                    Top <em className="italic">contractistes</em>
+                  </h2>
+                  <span className="text-xs uppercase tracking-[0.2em] text-primary">
+                    Top 5
+                  </span>
+                </div>
+
+                {stats.topContractors.length > 0 ? (
+                  <div className="space-y-2">
+                    {stats.topContractors.map((entity, index) => (
+                      <ContractEntityRow key={entity.id} entity={entity} index={index} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="glass text-center text-foreground-muted py-12">
+                    <p className="text-lg mb-2">Encara no hi ha dades</p>
                   </div>
                 )}
               </div>
@@ -256,7 +370,7 @@ export default async function HomePage() {
               <div>
                 <div className="flex items-baseline gap-4 mb-6">
                   <h2 className="text-2xl sm:text-3xl font-heading">
-                    Puntuacions més <em className="italic">altes</em>
+                    Score més <em className="italic">alt</em>
                   </h2>
                   <span className="text-xs uppercase tracking-[0.2em] text-primary">
                     Top 5
@@ -266,26 +380,54 @@ export default async function HomePage() {
                 {stats.topScored.length > 0 ? (
                   <div className="space-y-2">
                     {stats.topScored.map((entity, index) => (
-                      <EntityRow key={entity.id} entity={entity} index={index} showScore />
+                      <GrantEntityRow key={entity.id} entity={entity} index={index} showScore />
                     ))}
                   </div>
                 ) : (
                   <div className="glass text-center text-foreground-muted py-12">
                     <p className="text-lg mb-2">Encara no hi ha scores</p>
-                    <p className="text-sm">
-                      Executa el calcul de scores per veure el ranking.
-                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Top Sole Source */}
+              <div>
+                <div className="flex items-baseline gap-4 mb-6">
+                  <h2 className="text-2xl sm:text-3xl font-heading">
+                    Més sense <em className="italic">competència</em>
+                  </h2>
+                  <span className="text-xs uppercase tracking-[0.2em] text-primary">
+                    Top 5
+                  </span>
+                </div>
+
+                {stats.topSoleSource.length > 0 ? (
+                  <div className="space-y-2">
+                    {stats.topSoleSource.map((entity, index) => (
+                      <ContractEntityRow key={entity.id} entity={entity} index={index} showPct />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="glass text-center text-foreground-muted py-12">
+                    <p className="text-lg mb-2">Encara no hi ha dades</p>
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="mt-8 text-center">
+            {/* Two CTAs */}
+            <div className="mt-8 flex flex-wrap justify-center gap-4">
               <Link
-                href="/ranking"
+                href="/subvencions"
                 className="inline-block bg-foreground text-white text-xs uppercase tracking-[0.15em] font-semibold px-6 py-3 rounded-xl hover:bg-primary transition-colors"
               >
-                Veure les {formatNumber(stats.entityCount)} entitats →
+                Veure subvencions →
+              </Link>
+              <Link
+                href="/contractes"
+                className="inline-block bg-foreground text-white text-xs uppercase tracking-[0.15em] font-semibold px-6 py-3 rounded-xl hover:bg-primary transition-colors"
+              >
+                Veure contractes →
               </Link>
             </div>
           </div>
