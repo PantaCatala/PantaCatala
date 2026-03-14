@@ -355,26 +355,52 @@ function aggregateContractStats() {
     );
   `);
 
-  // Backfill entity_id
-  console.log("  Backfilling entity_id...");
+  // Backfill entity_id (CIF-first, then slug fallback)
+  console.log("  Backfilling entity_id (CIF-based)...");
+  runSQL(`
+    UPDATE contracts c SET entity_id = e.id
+    FROM entities e WHERE c.cif = e.cif AND c.entity_id IS NULL AND c.cif IS NOT NULL AND c.cif != '';
+  `);
+  console.log("  Backfilling entity_id (slug fallback)...");
   runSQL(`
     UPDATE contracts c SET entity_id = e.id
     FROM entities e WHERE c.entity_slug = e.slug AND c.entity_id IS NULL;
   `);
 
-  // Aggregate contract totals per entity
-  console.log("  Updating entity contract totals...");
+  // Aggregate contract totals per entity (CIF-first, then slug fallback)
+  console.log("  Updating entity contract totals (CIF-based)...");
   runSQL(`
     WITH contract_agg AS (
-      SELECT entity_slug, SUM(amount) AS total_contract_amount, COUNT(*) AS total_contracts
-      FROM contracts WHERE superseded IS NOT TRUE GROUP BY entity_slug
+      SELECT cif,
+        SUM(COALESCE(amount_with_vat, amount)) AS total_contract_amount,
+        COUNT(*) AS total_contracts
+      FROM contracts
+      WHERE superseded IS NOT TRUE AND cif IS NOT NULL AND cif != ''
+      GROUP BY cif
     )
     UPDATE entities e SET
-      total_contracts = COALESCE(ca.total_contracts, 0),
-      total_contract_amount = COALESCE(ca.total_contract_amount, 0),
-      total_public_funds = COALESCE(e.total_amount, 0) + COALESCE(ca.total_contract_amount, 0),
+      total_contracts = ca.total_contracts,
+      total_contract_amount = ca.total_contract_amount,
+      total_public_funds = COALESCE(e.total_amount, 0) + ca.total_contract_amount,
       updated_at = NOW()
-    FROM contract_agg ca WHERE e.slug = ca.entity_slug;
+    FROM contract_agg ca WHERE e.cif = ca.cif;
+  `);
+  console.log("  Updating entity contract totals (slug fallback)...");
+  runSQL(`
+    WITH contract_agg_nocif AS (
+      SELECT entity_slug,
+        SUM(COALESCE(amount_with_vat, amount)) AS total_contract_amount,
+        COUNT(*) AS total_contracts
+      FROM contracts
+      WHERE superseded IS NOT TRUE AND (cif IS NULL OR cif = '')
+      GROUP BY entity_slug
+    )
+    UPDATE entities e SET
+      total_contracts = COALESCE(e.total_contracts, 0) + ca.total_contracts,
+      total_contract_amount = COALESCE(e.total_contract_amount, 0) + ca.total_contract_amount,
+      total_public_funds = COALESCE(e.total_amount, 0) + COALESCE(e.total_contract_amount, 0) + ca.total_contract_amount,
+      updated_at = NOW()
+    FROM contract_agg_nocif ca WHERE e.slug = ca.entity_slug AND (e.cif IS NULL OR e.cif = '');
   `);
 
   // Set total_public_funds for entities without contracts
@@ -384,20 +410,23 @@ function aggregateContractStats() {
     WHERE total_contracts = 0 OR total_contracts IS NULL;
   `);
 
-  // Update yearly stats
+  // Update yearly stats (CIF-first join with slug fallback)
   console.log("  Updating yearly contract stats...");
   runSQL(`
     WITH yearly_contracts AS (
-      SELECT entity_slug, contract_year AS year, SUM(amount) AS amount, COUNT(*) AS cnt
-      FROM contracts WHERE superseded IS NOT TRUE AND contract_year IS NOT NULL
-      GROUP BY entity_slug, contract_year
+      SELECT e.id AS entity_id, c.contract_year AS year,
+        SUM(COALESCE(c.amount_with_vat, c.amount)) AS amount, COUNT(*) AS cnt
+      FROM contracts c
+      JOIN entities e ON (c.cif IS NOT NULL AND c.cif != '' AND e.cif = c.cif)
+                      OR ((c.cif IS NULL OR c.cif = '') AND e.slug = c.entity_slug AND (e.cif IS NULL OR e.cif = ''))
+      WHERE c.superseded IS NOT TRUE AND c.contract_year IS NOT NULL
+      GROUP BY e.id, c.contract_year
     )
     UPDATE entity_yearly_stats eys SET
       contract_count = yc.cnt,
       contract_amount = yc.amount
     FROM yearly_contracts yc
-    JOIN entities e ON e.slug = yc.entity_slug
-    WHERE eys.entity_id = e.id AND eys.year = yc.year;
+    WHERE eys.entity_id = yc.entity_id AND eys.year = yc.year;
   `);
 
   // Refresh matviews

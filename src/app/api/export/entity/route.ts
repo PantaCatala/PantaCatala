@@ -28,11 +28,12 @@ export async function GET(request: NextRequest) {
 
   // Look up entity by CIF first, then slug
   let entitySlug: string | null = null;
+  let entityCif: string | null = null;
   let entityName: string = id;
 
   const { data: byCif } = await supabase
     .from("entities")
-    .select("slug, name")
+    .select("slug, name, cif")
     .eq("cif", id)
     .limit(1)
     .single();
@@ -40,10 +41,11 @@ export async function GET(request: NextRequest) {
   if (byCif) {
     entitySlug = byCif.slug;
     entityName = byCif.name;
+    entityCif = byCif.cif;
   } else {
     const { data: bySlug } = await supabase
       .from("entities")
-      .select("slug, name")
+      .select("slug, name, cif")
       .eq("slug", id)
       .limit(1)
       .single();
@@ -51,6 +53,7 @@ export async function GET(request: NextRequest) {
     if (bySlug) {
       entitySlug = bySlug.slug;
       entityName = bySlug.name;
+      entityCif = bySlug.cif;
     }
   }
 
@@ -59,7 +62,7 @@ export async function GET(request: NextRequest) {
   }
 
   if (type === "contracts") {
-    return await exportContracts(supabase, entitySlug, entityName, format);
+    return await exportContracts(supabase, entitySlug, entityCif, entityName, format);
   }
   return await exportGrants(supabase, entitySlug, entityName, format);
 }
@@ -115,6 +118,7 @@ async function exportGrants(
 async function exportContracts(
   supabase: ReturnType<typeof createServerClient>,
   entitySlug: string,
+  entityCif: string | null,
   entityName: string,
   format: string
 ) {
@@ -122,13 +126,15 @@ async function exportContracts(
   let lastId = "00000000-0000-0000-0000-000000000000";
 
   while (true) {
-    const { data, error } = await supabase
+    const query = supabase
       .from("contracts")
       .select("id, contract_year, amount, amount_with_vat, organ, contract_type, procedure_type, num_bidders, description")
-      .eq("entity_slug", entitySlug)
       .order("id", { ascending: true })
       .gt("id", lastId)
       .limit(1000);
+    if (entityCif) query.eq("cif", entityCif);
+    else query.eq("entity_slug", entitySlug);
+    const { data, error } = await query;
 
     if (error) {
       return Response.json({ error: error.message }, { status: 500 });

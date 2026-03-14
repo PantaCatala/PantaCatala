@@ -107,18 +107,20 @@ async function getEntityData(entity: Entity, grantPage: number, contractPage: nu
       .or("superseded.is.null,superseded.eq.false")
       .order("grant_year", { ascending: false })
       .range(grantOffset, grantOffset + GRANTS_PER_PAGE - 1),
-    supabase
-      .from("contracts")
-      .select("id", { count: "exact", head: true })
-      .eq("entity_id", entity.id)
-      .or("superseded.is.null,superseded.eq.false"),
-    supabase
-      .from("contracts")
-      .select("*")
-      .eq("entity_id", entity.id)
-      .or("superseded.is.null,superseded.eq.false")
-      .order("contract_year", { ascending: false })
-      .range(contractOffset, contractOffset + CONTRACTS_PER_PAGE - 1),
+    entity.cif
+      ? supabase.from("contracts").select("id", { count: "exact", head: true })
+          .eq("cif", entity.cif).or("superseded.is.null,superseded.eq.false")
+      : supabase.from("contracts").select("id", { count: "exact", head: true })
+          .eq("entity_slug", entity.slug).or("superseded.is.null,superseded.eq.false"),
+    entity.cif
+      ? supabase.from("contracts").select("*")
+          .eq("cif", entity.cif).or("superseded.is.null,superseded.eq.false")
+          .order("contract_year", { ascending: false })
+          .range(contractOffset, contractOffset + CONTRACTS_PER_PAGE - 1)
+      : supabase.from("contracts").select("*")
+          .eq("entity_slug", entity.slug).or("superseded.is.null,superseded.eq.false")
+          .order("contract_year", { ascending: false })
+          .range(contractOffset, contractOffset + CONTRACTS_PER_PAGE - 1),
     supabase
       .from("entity_yearly_stats")
       .select("*")
