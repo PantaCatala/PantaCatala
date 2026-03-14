@@ -54,6 +54,7 @@ interface ContractRow {
   id: string;
   entity_slug: string;
   amount: number;
+  amount_with_vat: number | null;
   contract_year: number | null;
   organ: string | null;
   cpv_code: string | null;
@@ -112,7 +113,7 @@ async function loadAllContracts(): Promise<ContractRow[]> {
   while (true) {
     const { data, error } = await supabase
       .from("contracts")
-      .select("id, entity_slug, amount, contract_year, organ, cpv_code, procedure_type, num_bidders")
+      .select("id, entity_slug, amount, amount_with_vat, contract_year, organ, cpv_code, procedure_type, num_bidders")
       .or("superseded.is.null,superseded.eq.false")
       .order("id", { ascending: true })
       .gt("id", lastId)
@@ -143,14 +144,14 @@ function calcSoleSourceRisk(entity: EntityRow): number | null {
 function calcFragmentation(contracts: ContractRow[]): number | null {
   if (contracts.length === 0) return null;
 
-  // Bunching: contracts in the 12K-15K range
+  // Bunching: contracts in the 14.9K-15K range (just below competitive bidding threshold)
   const bunchingContracts = contracts.filter((c) => {
     const amt = Number(c.amount);
-    return amt >= 12_000 && amt <= 15_000;
+    return amt >= 14_900 && amt < 15_000;
   });
   const bunchingScore = (bunchingContracts.length / contracts.length) * 100;
 
-  // Same organ accumulation in 12K-15K range
+  // Same organ accumulation in 14.9K-15K range
   const organCounts = new Map<string, number>();
   for (const c of bunchingContracts) {
     if (!c.organ) continue;

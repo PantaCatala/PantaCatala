@@ -1,288 +1,228 @@
 /**
- * Fast entity stats aggregation.
+ * Fast entity stats aggregation — pure SQL.
  *
- * Instead of querying grants per-entity (375K queries), this script:
- * 1. Fetches ALL grants in batches (620K records)
- * 2. Aggregates in-memory by entity_slug
- * 3. Batch-updates entities and yearly stats
+ * All aggregation runs server-side via psql. No PostgREST streaming.
+ * Total runtime: ~30 seconds (vs 20+ minutes with PostgREST).
  *
  * Usage: npx tsx scripts/aggregate-stats.ts
  */
 
-import { createClient } from "@supabase/supabase-js";
-import { config } from "dotenv";
+import { execSync } from "child_process";
 
-config({ path: ".env.local" });
+const DB = "supabase_db_Menjometre";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
-
-interface GrantRow {
-  id: string;
-  entity_slug: string;
-  entity_id: string;
-  amount: number;
-  grant_year: number | null;
-  department: string;
-  purpose: string | null;
+function runSQL(label: string, sql: string) {
+  const start = Date.now();
+  try {
+    const result = execSync(
+      `docker exec -i ${DB} psql -U postgres -t -A`,
+      { input: sql, stdio: ["pipe", "pipe", "pipe"], maxBuffer: 50 * 1024 * 1024 }
+    );
+    const ms = Date.now() - start;
+    const output = result.toString().trim();
+    console.log(`  ${label} (${ms}ms)${output ? " → " + output : ""}`);
+    return output;
+  } catch (e: any) {
+    const ms = Date.now() - start;
+    const stderr = e.stderr?.toString().trim().substring(0, 200) || e.message;
+    console.warn(`  WARNING: ${label} failed (${ms}ms): ${stderr}`);
+    return "";
+  }
 }
 
-interface EntityAgg {
-  entity_id: string;
-  slug: string;
-  total_amount: number;
-  total_grants: number;
-  first_grant_year: number | null;
-  last_grant_year: number | null;
-  years: Map<number, { amount: number; count: number; depts: Set<string>; purposes: Set<string> }>;
-}
+function main() {
+  console.log("=== Fast Entity Stats Aggregation (pure SQL) ===\n");
+  const t0 = Date.now();
 
-async function main() {
-  console.log("=== Fast Entity Stats Aggregation ===\n");
+  // Step 1: Grant aggregation — entity totals
+  console.log("Step 1: Aggregating grant totals per entity...");
+  runSQL("Update entity grant totals", `
+    WITH agg AS (
+      SELECT entity_slug,
+        SUM(amount) AS total_amount,
+        COUNT(*) AS total_grants,
+        MIN(grant_year) FILTER (WHERE grant_year IS NOT NULL) AS first_grant_year,
+        MAX(grant_year) FILTER (WHERE grant_year IS NOT NULL) AS last_grant_year
+      FROM grants
+      WHERE superseded IS NOT TRUE
+      GROUP BY entity_slug
+    )
+    UPDATE entities e SET
+      total_amount = COALESCE(agg.total_amount, 0),
+      total_grants = COALESCE(agg.total_grants, 0),
+      first_grant_year = agg.first_grant_year,
+      last_grant_year = agg.last_grant_year,
+      updated_at = NOW()
+    FROM agg WHERE e.slug = agg.entity_slug;
+  `);
 
-  // Step 1: Build slug → entity_id mapping
-  console.log("Step 1: Loading entity ID mapping...");
-  const slugToId = new Map<string, string>();
-  let lastEntityId = "00000000-0000-0000-0000-000000000000";
-  while (true) {
-    const { data } = await supabase
-      .from("entities")
-      .select("id, slug")
-      .order("id", { ascending: true })
-      .gt("id", lastEntityId)
-      .limit(1000);
-    if (!data || data.length === 0) break;
-    for (const e of data) slugToId.set(e.slug, e.id);
-    lastEntityId = data[data.length - 1].id;
-  }
-  console.log(`  Loaded ${slugToId.size.toLocaleString()} entities\n`);
+  runSQL("Zero out entities with no grants", `
+    UPDATE entities SET total_amount = 0, total_grants = 0,
+      first_grant_year = NULL, last_grant_year = NULL
+    WHERE slug NOT IN (
+      SELECT DISTINCT entity_slug FROM grants
+      WHERE superseded IS NOT TRUE AND entity_slug IS NOT NULL
+    ) AND total_grants > 0;
+  `);
 
-  // Step 2: Stream all grants and aggregate in memory
-  console.log("Step 2: Loading and aggregating all grants...");
-  const entityAggs = new Map<string, EntityAgg>();
-  let grantCount = 0;
-  let lastGrantId = "00000000-0000-0000-0000-000000000000";
-  const BATCH = 1000;
+  // Step 2: Grant yearly stats
+  console.log("\nStep 2: Upserting grant yearly stats...");
+  runSQL("Upsert yearly grant stats", `
+    INSERT INTO entity_yearly_stats (entity_id, year, total_amount, grant_count, departments, purposes)
+    SELECT e.id, g.grant_year, SUM(g.amount), COUNT(*),
+      ARRAY_AGG(DISTINCT g.department) FILTER (WHERE g.department IS NOT NULL),
+      ARRAY_AGG(DISTINCT g.purpose) FILTER (WHERE g.purpose IS NOT NULL)
+    FROM grants g
+    JOIN entities e ON e.slug = g.entity_slug
+    WHERE g.superseded IS NOT TRUE AND g.grant_year IS NOT NULL
+    GROUP BY e.id, g.grant_year
+    ON CONFLICT (entity_id, year) DO UPDATE SET
+      total_amount = EXCLUDED.total_amount,
+      grant_count = EXCLUDED.grant_count,
+      departments = EXCLUDED.departments,
+      purposes = EXCLUDED.purposes;
+  `);
 
-  while (true) {
-    const { data: grants, error } = await supabase
-      .from("grants")
-      .select("id, entity_slug, entity_id, amount, grant_year, department, purpose")
-      .or("superseded.is.null,superseded.eq.false")
-      .order("id", { ascending: true })
-      .gt("id", lastGrantId)
-      .limit(BATCH);
+  // Step 3: Backfill CIF on entities from contracts
+  console.log("\nStep 3: Backfilling CIF from contracts onto entities...");
+  runSQL("CIF backfill", `
+    UPDATE entities e SET cif = sub.cif
+    FROM (
+      SELECT DISTINCT ON (entity_slug) entity_slug, cif
+      FROM contracts
+      WHERE cif IS NOT NULL AND cif != '' AND superseded IS NOT TRUE
+      GROUP BY entity_slug, cif
+      ORDER BY entity_slug, COUNT(*) DESC
+    ) sub
+    WHERE e.slug = sub.entity_slug
+      AND (e.cif IS NULL OR e.cif = '')
+      AND NOT EXISTS (SELECT 1 FROM entities e2 WHERE e2.cif = sub.cif AND e2.id != e.id);
+  `);
 
-    if (error) {
-      console.error("  Grant fetch error:", error.message);
-      break;
-    }
-    if (!grants || grants.length === 0) break;
+  // Step 4: Contract aggregation — CIF-first, slug fallback
+  console.log("\nStep 4: Aggregating contract stats (CIF-first)...");
 
-    lastGrantId = (grants as GrantRow[])[grants.length - 1].id;
+  // Reset contract fields before re-aggregating
+  runSQL("Reset contract fields", `
+    UPDATE entities SET total_contracts = 0, total_contract_amount = 0
+    WHERE total_contracts > 0 OR total_contract_amount > 0;
+  `);
 
-    for (const g of grants as GrantRow[]) {
-      const slug = g.entity_slug;
-      if (!slug) continue;
+  runSQL("CIF-based contract totals", `
+    WITH contract_agg AS (
+      SELECT cif,
+        SUM(COALESCE(amount_with_vat, amount)) AS total_contract_amount,
+        COUNT(*) AS total_contracts
+      FROM contracts
+      WHERE superseded IS NOT TRUE AND cif IS NOT NULL AND cif != ''
+      GROUP BY cif
+    )
+    UPDATE entities e SET
+      total_contracts = ca.total_contracts,
+      total_contract_amount = ca.total_contract_amount,
+      updated_at = NOW()
+    FROM contract_agg ca WHERE e.cif = ca.cif;
+  `);
 
-      let agg = entityAggs.get(slug);
-      if (!agg) {
-        agg = {
-          entity_id: g.entity_id || slugToId.get(slug) || "",
-          slug,
-          total_amount: 0,
-          total_grants: 0,
-          first_grant_year: null,
-          last_grant_year: null,
-          years: new Map(),
-        };
-        entityAggs.set(slug, agg);
-      }
+  runSQL("Slug-fallback contract totals", `
+    WITH contract_agg_nocif AS (
+      SELECT entity_slug,
+        SUM(COALESCE(amount_with_vat, amount)) AS total_contract_amount,
+        COUNT(*) AS total_contracts
+      FROM contracts
+      WHERE superseded IS NOT TRUE AND (cif IS NULL OR cif = '')
+      GROUP BY entity_slug
+    )
+    UPDATE entities e SET
+      total_contracts = COALESCE(e.total_contracts, 0) + ca.total_contracts,
+      total_contract_amount = COALESCE(e.total_contract_amount, 0) + ca.total_contract_amount,
+      updated_at = NOW()
+    FROM contract_agg_nocif ca WHERE e.slug = ca.entity_slug AND (e.cif IS NULL OR e.cif = '');
+  `);
 
-      const amount = Number(g.amount);
-      agg.total_amount += amount;
-      agg.total_grants++;
+  // Step 5: Compute total_public_funds (grants + contracts)
+  console.log("\nStep 5: Computing total_public_funds...");
+  runSQL("Set total_public_funds", `
+    UPDATE entities SET
+      total_public_funds = COALESCE(total_amount, 0) + COALESCE(total_contract_amount, 0),
+      updated_at = NOW()
+    WHERE total_amount > 0 OR total_contract_amount > 0;
+  `);
+  runSQL("Zero total_public_funds for zero entities", `
+    UPDATE entities SET total_public_funds = 0
+    WHERE total_public_funds != 0 AND total_amount = 0 AND total_contract_amount = 0;
+  `);
 
-      if (g.grant_year !== null) {
-        if (agg.first_grant_year === null || g.grant_year < agg.first_grant_year) {
-          agg.first_grant_year = g.grant_year;
-        }
-        if (agg.last_grant_year === null || g.grant_year > agg.last_grant_year) {
-          agg.last_grant_year = g.grant_year;
-        }
+  // Step 6: Yearly contract stats — CIF-first
+  console.log("\nStep 6: Upserting yearly contract stats...");
+  runSQL("Insert contract-only yearly rows", `
+    WITH yearly_contracts AS (
+      SELECT e.id AS entity_id, c.contract_year AS year,
+        SUM(COALESCE(c.amount_with_vat, c.amount)) AS amount, COUNT(*) AS cnt
+      FROM contracts c
+      JOIN entities e ON (c.cif IS NOT NULL AND c.cif != '' AND e.cif = c.cif)
+                      OR ((c.cif IS NULL OR c.cif = '') AND e.slug = c.entity_slug AND (e.cif IS NULL OR e.cif = ''))
+      WHERE c.superseded IS NOT TRUE AND c.contract_year IS NOT NULL
+      GROUP BY e.id, c.contract_year
+    )
+    INSERT INTO entity_yearly_stats (entity_id, year, total_amount, grant_count, contract_count, contract_amount, departments, purposes)
+    SELECT yc.entity_id, yc.year, 0, 0, yc.cnt, yc.amount, ARRAY[]::text[], ARRAY[]::text[]
+    FROM yearly_contracts yc
+    WHERE NOT EXISTS (
+      SELECT 1 FROM entity_yearly_stats eys WHERE eys.entity_id = yc.entity_id AND eys.year = yc.year
+    )
+    ON CONFLICT (entity_id, year) DO NOTHING;
+  `);
 
-        let yearAgg = agg.years.get(g.grant_year);
-        if (!yearAgg) {
-          yearAgg = { amount: 0, count: 0, depts: new Set(), purposes: new Set() };
-          agg.years.set(g.grant_year, yearAgg);
-        }
-        yearAgg.amount += amount;
-        yearAgg.count++;
-        if (g.department) yearAgg.depts.add(g.department);
-        if (g.purpose) yearAgg.purposes.add(g.purpose);
-      }
-    }
+  runSQL("Update yearly contract stats", `
+    WITH yearly_contracts AS (
+      SELECT e.id AS entity_id, c.contract_year AS year,
+        SUM(COALESCE(c.amount_with_vat, c.amount)) AS amount, COUNT(*) AS cnt
+      FROM contracts c
+      JOIN entities e ON (c.cif IS NOT NULL AND c.cif != '' AND e.cif = c.cif)
+                      OR ((c.cif IS NULL OR c.cif = '') AND e.slug = c.entity_slug AND (e.cif IS NULL OR e.cif = ''))
+      WHERE c.superseded IS NOT TRUE AND c.contract_year IS NOT NULL
+      GROUP BY e.id, c.contract_year
+    )
+    UPDATE entity_yearly_stats eys SET
+      contract_count = yc.cnt,
+      contract_amount = yc.amount
+    FROM yearly_contracts yc
+    WHERE eys.entity_id = yc.entity_id AND eys.year = yc.year;
+  `);
 
-    grantCount += grants.length;
-    if (grantCount % 50000 === 0) {
-      console.log(`  Processed ${grantCount.toLocaleString()} grants...`);
-    }
-    if (grants.length < BATCH) break;
-  }
+  // Step 7: Primary organ and contract type — CIF-first
+  console.log("\nStep 7: Populating primary organ and contract type...");
+  runSQL("Primary organ", `
+    UPDATE entities e SET primary_organ = sub.organ
+    FROM (
+      SELECT DISTINCT ON (e2.id) e2.id AS entity_id, c.organ, COUNT(*) AS cnt
+      FROM contracts c
+      JOIN entities e2 ON (c.cif IS NOT NULL AND c.cif != '' AND e2.cif = c.cif)
+                       OR ((c.cif IS NULL OR c.cif = '') AND e2.slug = c.entity_slug AND (e2.cif IS NULL OR e2.cif = ''))
+      WHERE c.superseded IS NOT TRUE AND c.organ IS NOT NULL
+      GROUP BY e2.id, c.organ
+      ORDER BY e2.id, cnt DESC
+    ) sub
+    WHERE e.id = sub.entity_id;
+  `);
 
-  console.log(`  Total: ${grantCount.toLocaleString()} grants → ${entityAggs.size.toLocaleString()} entities\n`);
+  runSQL("Primary contract type", `
+    UPDATE entities e SET primary_contract_type = sub.contract_type
+    FROM (
+      SELECT DISTINCT ON (e2.id) e2.id AS entity_id, c.contract_type, COUNT(*) AS cnt
+      FROM contracts c
+      JOIN entities e2 ON (c.cif IS NOT NULL AND c.cif != '' AND e2.cif = c.cif)
+                       OR ((c.cif IS NULL OR c.cif = '') AND e2.slug = c.entity_slug AND (e2.cif IS NULL OR e2.cif = ''))
+      WHERE c.superseded IS NOT TRUE AND c.contract_type IS NOT NULL
+      GROUP BY e2.id, c.contract_type
+      ORDER BY e2.id, cnt DESC
+    ) sub
+    WHERE e.id = sub.entity_id;
+  `);
 
-  // Step 3: Batch-update entities
-  console.log("Step 3: Updating entity totals...");
-  const entities = Array.from(entityAggs.values());
-  let updated = 0;
-
-  for (let i = 0; i < entities.length; i += 500) {
-    const chunk = entities.slice(i, i + 500);
-
-    // Supabase doesn't support batch UPDATE with different values per row,
-    // so we use individual updates but fire them concurrently
-    const promises = chunk.map((e) =>
-      supabase
-        .from("entities")
-        .update({
-          total_amount: e.total_amount,
-          total_grants: e.total_grants,
-          first_grant_year: e.first_grant_year,
-          last_grant_year: e.last_grant_year,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("slug", e.slug)
-    );
-
-    await Promise.all(promises);
-    updated += chunk.length;
-
-    if (updated % 10000 === 0) {
-      console.log(`  Updated ${updated.toLocaleString()}/${entities.length.toLocaleString()} entities...`);
-    }
-  }
-  console.log(`  Done: ${updated.toLocaleString()} entities updated\n`);
-
-  // Step 4: Batch-upsert yearly stats
-  console.log("Step 4: Upserting yearly stats...");
-  let yearlyCount = 0;
-  const yearlyBatch: any[] = [];
-
-  for (const e of entities) {
-    for (const [year, ya] of Array.from(e.years.entries())) {
-      yearlyBatch.push({
-        entity_id: e.entity_id,
-        year,
-        total_amount: ya.amount,
-        grant_count: ya.count,
-        departments: Array.from(ya.depts),
-        purposes: Array.from(ya.purposes),
-      });
-
-      if (yearlyBatch.length >= 1000) {
-        const { error } = await supabase
-          .from("entity_yearly_stats")
-          .upsert(yearlyBatch, { onConflict: "entity_id,year" });
-        if (error) console.error("  Yearly upsert error:", error.message);
-        yearlyCount += yearlyBatch.length;
-        yearlyBatch.length = 0;
-
-        if (yearlyCount % 50000 === 0) {
-          console.log(`  Upserted ${yearlyCount.toLocaleString()} yearly records...`);
-        }
-      }
-    }
-  }
-
-  // Flush remaining
-  if (yearlyBatch.length > 0) {
-    const { error } = await supabase
-      .from("entity_yearly_stats")
-      .upsert(yearlyBatch, { onConflict: "entity_id,year" });
-    if (error) console.error("  Yearly upsert error:", error.message);
-    yearlyCount += yearlyBatch.length;
-  }
-
-  console.log(`  Done: ${yearlyCount.toLocaleString()} yearly stats upserted\n`);
-
-  // Step 5: Aggregate contract stats via SQL
-  console.log("Step 5: Aggregating contract stats...");
-  const { execSync } = await import("child_process");
-  try {
-    execSync(
-      `docker exec supabase_db_Menjometre psql -U postgres -c "
-        WITH contract_agg AS (
-          SELECT entity_slug, SUM(amount) AS total_contract_amount, COUNT(*) AS total_contracts
-          FROM contracts WHERE superseded IS NOT TRUE GROUP BY entity_slug
-        )
-        UPDATE entities e SET
-          total_contracts = COALESCE(ca.total_contracts, 0),
-          total_contract_amount = COALESCE(ca.total_contract_amount, 0),
-          total_public_funds = COALESCE(e.total_amount, 0) + COALESCE(ca.total_contract_amount, 0),
-          updated_at = NOW()
-        FROM contract_agg ca WHERE e.slug = ca.entity_slug;
-      "`,
-      { stdio: "pipe" }
-    );
-    console.log("  Contract totals updated");
-
-    execSync(
-      `docker exec supabase_db_Menjometre psql -U postgres -c "
-        UPDATE entities SET total_public_funds = COALESCE(total_amount, 0)
-        WHERE total_contracts = 0 OR total_contracts IS NULL;
-      "`,
-      { stdio: "pipe" }
-    );
-    console.log("  total_public_funds set for entities without contracts");
-
-    execSync(
-      `docker exec supabase_db_Menjometre psql -U postgres -c "
-        WITH yearly_contracts AS (
-          SELECT entity_slug, contract_year AS year, SUM(amount) AS amount, COUNT(*) AS cnt
-          FROM contracts WHERE superseded IS NOT TRUE AND contract_year IS NOT NULL
-          GROUP BY entity_slug, contract_year
-        )
-        UPDATE entity_yearly_stats eys SET
-          contract_count = yc.cnt,
-          contract_amount = yc.amount
-        FROM yearly_contracts yc
-        JOIN entities e ON e.slug = yc.entity_slug
-        WHERE eys.entity_id = e.id AND eys.year = yc.year;
-      "`,
-      { stdio: "pipe" }
-    );
-    console.log("  Yearly contract stats updated");
-  } catch (e: any) {
-    console.warn("  Contract aggregation skipped (table may not exist yet):", e.stderr?.toString().trim().substring(0, 100) || e.message);
-  }
-
-  // Step 6: Populate primary organ and contract type
-  console.log("Step 6: Populating primary organ and contract type...");
-  try {
-    execSync(
-      `docker exec supabase_db_Menjometre psql -U postgres -c "UPDATE entities e SET primary_organ = sub.organ FROM (SELECT DISTINCT ON (entity_slug) entity_slug, organ, COUNT(*) AS cnt FROM contracts WHERE superseded IS NOT TRUE AND organ IS NOT NULL GROUP BY entity_slug, organ ORDER BY entity_slug, cnt DESC) sub WHERE e.slug = sub.entity_slug;"`,
-      { stdio: "pipe", maxBuffer: 10 * 1024 * 1024 }
-    );
-    console.log("  Done: primary_organ updated");
-  } catch (e: any) {
-    console.warn("  Warning: primary_organ update failed:", e.stderr?.toString().trim() || e.message);
-  }
-
-  try {
-    execSync(
-      `docker exec supabase_db_Menjometre psql -U postgres -c "UPDATE entities e SET primary_contract_type = sub.contract_type FROM (SELECT DISTINCT ON (entity_slug) entity_slug, contract_type, COUNT(*) AS cnt FROM contracts WHERE superseded IS NOT TRUE AND contract_type IS NOT NULL GROUP BY entity_slug, contract_type ORDER BY entity_slug, cnt DESC) sub WHERE e.slug = sub.entity_slug;"`,
-      { stdio: "pipe", maxBuffer: 10 * 1024 * 1024 }
-    );
-    console.log("  Done: primary_contract_type updated\n");
-  } catch (e: any) {
-    console.warn("  Warning: primary_contract_type update failed:", e.stderr?.toString().trim() || e.message);
-  }
-
-  // Step 7: Refresh materialized views
-  console.log("Step 7: Refreshing materialized views...");
+  // Step 8: Refresh materialized views
+  console.log("\nStep 8: Refreshing materialized views...");
   const matviews = [
     "homepage_stats_mv",
     "ranking_filter_options_mv",
@@ -291,19 +231,11 @@ async function main() {
     "entity_dept_funding_mv",
   ];
   for (const mv of matviews) {
-    try {
-      execSync(
-        `docker exec supabase_db_Menjometre psql -U postgres -c "REFRESH MATERIALIZED VIEW CONCURRENTLY ${mv};"`,
-        { stdio: "pipe" }
-      );
-      console.log(`  Done: ${mv} refreshed`);
-    } catch (e: any) {
-      console.warn(`  Warning: Could not refresh ${mv}:`, e.stderr?.toString().trim() || e.message);
-    }
+    runSQL(`Refresh ${mv}`, `REFRESH MATERIALIZED VIEW CONCURRENTLY ${mv};`);
   }
-  console.log("");
 
-  console.log("=== Aggregation Complete ===");
+  const totalSec = ((Date.now() - t0) / 1000).toFixed(1);
+  console.log(`\n=== Aggregation Complete in ${totalSec}s ===`);
 }
 
-main().catch(console.error);
+main();

@@ -87,7 +87,7 @@ async function main() {
     "SELECT name || ' (' || sole_source_amount || ')' FROM entities WHERE sole_source_count > 0 ORDER BY sole_source_amount DESC LIMIT 5");
 
   // 2. Fragmentation analysis
-  console.log("\nStep 2: Fragmentation analysis (12K-15K threshold)...");
+  console.log("\nStep 2: Fragmentation analysis (14.9K-15K threshold)...");
 
   if (!isDryRun) {
     runSQL("Add fragmentation columns", `
@@ -99,12 +99,12 @@ async function main() {
     runSQL("Update fragmentation risk", `
       WITH frag AS (
         SELECT entity_slug, organ,
-          COUNT(*) FILTER (WHERE amount >= 12000 AND amount < 15000) AS near_threshold,
+          COUNT(*) FILTER (WHERE amount >= 14900 AND amount < 15000) AS near_threshold,
           COUNT(*) AS total
         FROM contracts
         WHERE superseded IS NOT TRUE
         GROUP BY entity_slug, organ
-        HAVING COUNT(*) FILTER (WHERE amount >= 12000 AND amount < 15000) >= 3
+        HAVING COUNT(*) FILTER (WHERE amount >= 14900 AND amount < 15000) >= 3
       ),
       entity_frag AS (
         SELECT entity_slug,

@@ -120,16 +120,6 @@ export function YearlyChart({ yearlyStats }: YearlyChartProps) {
               >
                 {ys.year}
               </text>
-              {/* Count */}
-              <text
-                x={x + barWidth / 2}
-                y={paddingTop + chartHeight + (barCount > 8 ? 34 : 32)}
-                textAnchor="middle"
-                className="fill-foreground-subtle"
-                style={{ fontSize: "10px" }}
-              >
-                {ys.grant_count} subv.{contractAmount > 0 ? ` + ${ys.contract_count}` : ""}
-              </text>
             </g>
           );
         })}

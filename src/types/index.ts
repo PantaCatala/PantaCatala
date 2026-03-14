@@ -264,6 +264,7 @@ export interface Contract {
   entity_slug: string | null;
   cif: string | null;
   codi_expedient: string | null;
+  lot_number: string | null;
   amount: number;
   amount_with_vat: number | null;
   contract_year: number | null;

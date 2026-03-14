@@ -38,7 +38,7 @@ export function CategoryYearlyChart({ data, label }: CategoryYearlyChartProps) {
   return (
     <div className="glass p-6 mb-6">
       <h3 className="text-lg font-heading mb-1">
-        {label}: evolucio anual
+        {label}: evolució anual
       </h3>
       <p className="text-xs text-foreground-subtle mb-4">
         Import total rebut per any

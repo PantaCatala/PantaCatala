@@ -3,6 +3,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { RankingTable } from "@/components/ranking/RankingTable";
 import { CategoryYearlyChart } from "@/components/ranking/CategoryYearlyChart";
+import { AggregateYearlyChart } from "@/components/charts/AggregateYearlyChart";
 import { TaxImpactCards } from "@/components/shared/TaxImpactCards";
 import { RankingOptions } from "@/components/ranking/RankingOptions";
 import Link from "next/link";
@@ -267,6 +268,18 @@ export default async function RankingPage({ searchParams }: Props) {
 
   const categoryYearlyData = activeType ? await getCategoryYearlyData(activeType) : [];
 
+  // Fetch aggregate yearly data for "Totes" tab
+  let aggregateYearlyData: { year: number; grantAmount: number; contractAmount: number }[] = [];
+  if (!activeType) {
+    const supabase = createServerClient();
+    const { data: yearlyTotals } = await supabase.rpc("get_yearly_totals");
+    aggregateYearlyData = ((yearlyTotals ?? []) as { year: number; grant_amount: number; contract_amount: number }[]).map((r) => ({
+      year: Number(r.year),
+      grantAmount: Number(r.grant_amount),
+      contractAmount: Number(r.contract_amount),
+    }));
+  }
+
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
@@ -396,6 +409,11 @@ export default async function RankingPage({ searchParams }: Props) {
             data={categoryYearlyData}
             label={TYPE_LABELS[activeType] ?? activeType}
           />
+        )}
+
+        {/* Aggregate Yearly Chart for "Totes" tab */}
+        {aggregateYearlyData.length > 0 && (
+          <AggregateYearlyChart data={aggregateYearlyData} mode="grants-only" />
         )}
 
         {/* Tax Impact */}
