@@ -16,9 +16,8 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
-      actions: read
       id-token: write
     steps:
       - name: Checkout repository
@@ -29,9 +28,14 @@ jobs:
       - name: Claude Code Review
         uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          allowed_tools: "Bash(npm install),Bash(npm run build),Bash(npm run lint)"
-          direct_prompt: "Review this PR. Check for: 1) Security issues (XSS, injection, secrets) 2) Catalan language correctness (no anglicisms like 'accountability', 'outliers', 'score' in UI text) 3) Code quality and bugs 4) Migration safety. Post a review comment with findings."
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Review this PR. Check for:
+            1) Security issues (XSS, injection, secrets exposed)
+            2) Catalan language correctness in UI text
+            3) Code quality and bugs
+            4) Migration safety (no destructive operations)
+            Post a review comment with findings.
 
   # On-demand via @claude mention
   claude:
@@ -44,7 +48,6 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
-      actions: read
       id-token: write
     steps:
       - name: Checkout repository
@@ -55,5 +58,4 @@ jobs:
       - name: Run Claude Code
         uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          allowed_tools: "Bash(npm install),Bash(npm run build),Bash(npm run lint)"
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
