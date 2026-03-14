@@ -59,7 +59,7 @@ export function Footer() {
               </li>
               <li>
                 <a
-                  href="https://github.com/menjometre"
+                  href="https://github.com/segellfoscIA/menjometre"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:text-primary transition-colors"

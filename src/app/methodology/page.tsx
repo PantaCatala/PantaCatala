@@ -421,12 +421,12 @@ export default function MethodologyPage() {
               {" "}&mdash; &ldquo;Vanitas delenda est&rdquo;.
             </p>
             <a
-              href="https://github.com/menjometre"
+              href="https://github.com/segellfoscIA/menjometre"
               target="_blank"
               rel="noopener noreferrer"
               className="text-primary hover:text-primary-light"
             >
-              github.com/menjometre →
+              github.com/segellfoscIA/menjometre →
             </a>
           </section>
         </div>
