@@ -17,11 +17,16 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
     },
+    {
+      name: "mobile",
+      use: { ...devices["iPhone 13"] },
+      testMatch: ["mobile-audit.spec.ts"],
+    },
   ],
   webServer: {
-    command: "npm run dev",
+    command: "npm run preview",
     url: "http://localhost:3000",
     reuseExistingServer: true,
-    timeout: 30_000,
+    timeout: 180_000,
   },
 });

@@ -8,6 +8,7 @@ import { AccountabilitySection } from "@/components/entity/AccountabilitySection
 // EntityContact removed — data now shown in RegistryProfile
 import { RegistryProfile } from "@/components/entity/RegistryProfile";
 import { DecisionMakers } from "@/components/entity/DecisionMakers";
+import BormeGovernance from "@/components/entity/BormeGovernance";
 import { NetworkConnections } from "@/components/entity/NetworkConnections";
 import type { NetworkConnection } from "@/components/entity/NetworkConnections";
 import { YearlyChart } from "@/components/entity/YearlyChart";
@@ -19,7 +20,7 @@ import { ContractsSection } from "@/components/entity/ContractsSection";
 import { ContractRiskFlags } from "@/components/entity/ContractRiskFlags";
 import { formatEuros, formatEurosExact } from "@/lib/utils";
 import { getBestEquivalence } from "@/lib/equivalences";
-import type { Entity, Grant, Contract, EntityYearlyStats, EntityFinancialYearly, ExecutiveCompensation } from "@/types";
+import type { Entity, Grant, Contract, EntityYearlyStats, EntityFinancialYearly, ExecutiveCompensation, BormeAdminSpan } from "@/types";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -94,6 +95,7 @@ async function getEntityData(entity: Entity, grantPage: number, contractPage: nu
     { data: deptData },
     { data: financials },
     { data: compensations },
+    { data: bormeAdmins },
   ] = await Promise.all([
     supabase
       .from("grants")
@@ -139,6 +141,7 @@ async function getEntityData(entity: Entity, grantPage: number, contractPage: nu
       .eq("entity_id", entity.id)
       .order("year", { ascending: true }),
     supabase.rpc("get_executive_compensations", { p_entity_id: entity.id }),
+    supabase.rpc("get_borme_governance", { p_entity_id: entity.id }),
   ]);
 
   // Resolve related entity names for connections
@@ -187,6 +190,7 @@ async function getEntityData(entity: Entity, grantPage: number, contractPage: nu
     ),
     financials: (financials ?? []) as EntityFinancialYearly[],
     compensations: (compensations ?? []) as ExecutiveCompensation[],
+    bormeAdmins: (bormeAdmins ?? []) as BormeAdminSpan[],
   };
 }
 
@@ -251,7 +255,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
     notFound();
   }
 
-  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations } = data;
+  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins } = data;
   const totalGrantPages = Math.ceil(grantCount / GRANTS_PER_PAGE);
   const totalContractPages = Math.ceil(contractCount / CONTRACTS_PER_PAGE);
 
@@ -266,6 +270,11 @@ export default async function EntityPage({ params, searchParams }: Props) {
   for (const comp of compensations) {
     if (comp.person_name) {
       connectedPersonNames.add(normalize(comp.person_name));
+    }
+  }
+  for (const admin of bormeAdmins) {
+    if (admin.person_name) {
+      connectedPersonNames.add(normalize(admin.person_name));
     }
   }
 
@@ -364,7 +373,10 @@ export default async function EntityPage({ params, searchParams }: Props) {
 
         {/* === TIER 3: Tertiary content — minimal borders, collapsed === */}
 
-        {/* 9. Decision Makers */}
+        {/* 9a. BORME Governance (official registry data) */}
+        <BormeGovernance admins={bormeAdmins} entityIdentifier={entityIdentifier} />
+
+        {/* 9b. Decision Makers (enriched data) */}
         <DecisionMakers entity={entity} compensations={compensations} connectedPersonNames={connectedPersonNames} />
 
         {/* 10. Network Connections */}

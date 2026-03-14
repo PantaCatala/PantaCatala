@@ -82,9 +82,9 @@ export function ContractsSection({ contracts, contractCount, contractPage, total
                       {c.procedure_type ?? "-"}
                     </td>
                     <td className="py-2.5 text-center">
-                      {c.codi_expedient && (
+                      {(c.publication_url || c.codi_expedient) && (
                         <a
-                          href={`https://contractaciopublica.cat/ca/cerca?text=${encodeURIComponent(c.codi_expedient)}`}
+                          href={c.publication_url || `https://contractaciopublica.cat/ca/cerca?text=${encodeURIComponent(c.codi_expedient!)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-primary hover:text-primary-light text-[11px]"

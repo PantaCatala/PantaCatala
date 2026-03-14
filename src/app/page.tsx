@@ -321,7 +321,7 @@ export default async function HomePage() {
               <div>
                 <div className="flex items-baseline gap-4 mb-6">
                   <h2 className="text-2xl sm:text-3xl font-heading">
-                    Risc de <em className="italic">fragmentació</em>
+                    Ranking de <em className="italic">fragmentació</em>
                   </h2>
                   <span className="text-xs uppercase tracking-[0.2em] text-primary">
                     Top 5

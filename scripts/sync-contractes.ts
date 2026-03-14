@@ -34,6 +34,7 @@ interface SodaContract {
   objecte_contracte?: string;
   nombre_ofertants?: string;
   numero_lot?: string;
+  enllac_publicacio?: { url?: string };
 }
 
 // ============================================================
@@ -259,6 +260,7 @@ interface ContractRow {
   cpv_code: string | null;
   description: string | null;
   num_bidders: number | null;
+  publication_url: string | null;
 }
 
 function insertContractsSQL(records: SodaContract[]): { processed: number; skipped: number } {
@@ -289,6 +291,7 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
       cpv_code: record.codi_cpv || null,
       description: record.objecte_contracte || null,
       num_bidders: record.nombre_ofertants ? parseInt(record.nombre_ofertants, 10) || null : null,
+      publication_url: record.enllac_publicacio?.url || null,
     });
   }
 
@@ -315,7 +318,7 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
       `${escNum(c.amount)}, ${escNum(c.amount_with_vat)}, ` +
       `${escNum(c.contract_year)}, ${c.contract_date ? esc(c.contract_date) : "NULL"}, ` +
       `${esc(c.organ)}, ${esc(c.contract_type)}, ${esc(c.procedure_type)}, ` +
-      `${esc(c.cpv_code)}, ${esc(c.description)}, ${escNum(c.num_bidders)})`
+      `${esc(c.cpv_code)}, ${esc(c.description)}, ${escNum(c.num_bidders)}, ${esc(c.publication_url)})`
     ).join(",\n");
 
     const sql = `
@@ -323,7 +326,7 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
         amount, amount_with_vat,
         contract_year, contract_date,
         organ, contract_type, procedure_type,
-        cpv_code, description, num_bidders)
+        cpv_code, description, num_bidders, publication_url)
       VALUES ${values}
       ON CONFLICT (codi_expedient, entity_slug, lot_number) WHERE codi_expedient IS NOT NULL
       DO NOTHING;

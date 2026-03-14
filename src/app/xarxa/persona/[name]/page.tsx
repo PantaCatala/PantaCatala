@@ -27,6 +27,17 @@ interface PersonEntity {
   compensations: Array<{ position: string; compensation: number; date: string | null; confidence: number }>;
 }
 
+interface BormeRole {
+  company_nif: string;
+  company_name: string;
+  entity_slug: string | null;
+  entity_total_public_funds: number | null;
+  relation_type: string;
+  date_start: string | null;
+  date_end: string | null;
+  is_active: boolean;
+}
+
 interface Props {
   params: Promise<{ name: string }>;
 }
@@ -73,6 +84,19 @@ async function getPersonProfile(personName: string): Promise<PersonEntity[]> {
   return (data ?? []) as PersonEntity[];
 }
 
+async function getBormeRoles(personName: string): Promise<BormeRole[]> {
+  const supabase = createServerClient();
+  const { data, error } = await supabase.rpc("get_borme_person_roles", { p_person_name: personName });
+
+  if (error) {
+    // Table may not exist yet — don't crash
+    console.error("BORME roles error:", error);
+    return [];
+  }
+
+  return (data ?? []) as BormeRole[];
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { name } = await params;
   const personName = decodeURIComponent(name);
@@ -99,9 +123,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PersonProfilePage({ params }: Props) {
   const { name } = await params;
   const personName = decodeURIComponent(name);
-  const entities = await getPersonProfile(personName);
+  const [entities, bormeRoles] = await Promise.all([
+    getPersonProfile(personName),
+    getBormeRoles(personName),
+  ]);
 
-  if (entities.length === 0) {
+  if (entities.length === 0 && bormeRoles.length === 0) {
     notFound();
   }
 
@@ -244,11 +271,86 @@ export default async function PersonProfilePage({ params }: Props) {
               </table>
             </div>
 
+            {/* BORME roles */}
+            {bormeRoles.length > 0 && (
+              <div className="mt-8">
+                <h2 className="text-lg font-heading mb-4 flex items-center gap-2">
+                  Càrrecs al Registre Mercantil (BORME)
+                  <span className="text-xs font-normal px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                    {bormeRoles.length}
+                  </span>
+                </h2>
+                <div className="glass overflow-hidden">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="glass-subtle text-foreground-subtle uppercase tracking-[0.1em] text-left">
+                        <th className="px-4 py-3">Empresa</th>
+                        <th className="px-4 py-3">Càrrec</th>
+                        <th className="px-4 py-3 hidden sm:table-cell">Inici</th>
+                        <th className="px-4 py-3 hidden sm:table-cell">Fi</th>
+                        <th className="px-4 py-3 text-right hidden md:table-cell">Fons públics</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bormeRoles.map((role, idx) => (
+                        <tr
+                          key={`${role.company_nif}-${role.relation_type}-${idx}`}
+                          className="border-t border-white/20 hover:bg-white/30 transition-colors"
+                        >
+                          <td className="px-4 py-3">
+                            {role.entity_slug ? (
+                              <Link
+                                href={`/entitat/${encodeURIComponent(role.entity_slug)}`}
+                                className="text-primary hover:text-primary-light underline underline-offset-2 transition-colors font-medium"
+                              >
+                                {role.company_name}
+                              </Link>
+                            ) : (
+                              <span>{role.company_name}</span>
+                            )}
+                            <span className="text-foreground-subtle ml-2 text-[10px]">
+                              {role.company_nif}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-foreground-muted">
+                            <span className="flex items-center gap-1.5">
+                              {role.is_active && (
+                                <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
+                              )}
+                              {role.relation_type}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-foreground-muted tabular-nums hidden sm:table-cell">
+                            {role.date_start ? new Date(role.date_start).toLocaleDateString("ca-ES") : "—"}
+                          </td>
+                          <td className="px-4 py-3 text-foreground-muted tabular-nums hidden sm:table-cell">
+                            {role.date_end ? new Date(role.date_end).toLocaleDateString("ca-ES") : (
+                              <span className="text-green-600 text-[10px] uppercase tracking-wider">Actiu</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right tabular-nums text-foreground-muted hidden md:table-cell">
+                            {role.entity_total_public_funds && Number(role.entity_total_public_funds) > 0
+                              ? formatEuros(Number(role.entity_total_public_funds))
+                              : "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             {/* Disclaimers */}
             <div className="mt-6 space-y-2">
               <p className="text-[10px] text-foreground-subtle leading-relaxed">
                 Dades declarades per les entitats al portal de transparència de Catalunya (Llei 19/2014).
               </p>
+              {bormeRoles.length > 0 && (
+                <p className="text-[10px] text-foreground-subtle leading-relaxed">
+                  Dades BORME procedents del Butlletí Oficial del Registre Mercantil, publicació oficial del BOE.
+                </p>
+              )}
               <p className="text-[10px] text-foreground-subtle leading-relaxed">
                 Persones amb el mateix nom a diferents entitats poden no ser la mateixa persona si no comparteixen CIF d&apos;entitat.
               </p>
