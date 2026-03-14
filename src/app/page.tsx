@@ -117,22 +117,19 @@ export default async function HomePage() {
               {/* Text side */}
               <div className="flex-1">
                 <p className="text-xs uppercase tracking-[0.3em] text-primary mb-6 fade-up">
-                  Dades obertes · Anàlisi independent · Transparència
+                  Observatori independent de subvencions i contractes públics
                 </p>
 
                 <h1 className="text-5xl sm:text-7xl lg:text-8xl leading-[0.9] mb-8 font-heading fade-up fade-up-delay-1">
-                  On van els<br />
-                  <em className="italic">teus</em><br />
-                  <span className="text-primary" style={{ textShadow: "0 0 40px rgba(232,52,46,0.15)" }}>impostos?</span>
+                  Els diners públics<br />
+                  són <em className="italic">teus</em>.<br />
+                  <span className="text-primary" style={{ textShadow: "0 0 40px rgba(232,52,46,0.15)" }}>Fiscalitza&apos;ls.</span>
                 </h1>
 
                 <p className="text-foreground-muted text-base sm:text-lg mb-10 max-w-xl leading-relaxed fade-up fade-up-delay-2">
-                  {formatEuros(stats.totalAmount)} en subvencions públiques.{" "}
-                  {formatNumber(stats.entityCount)} entitats beneficiaries.{" "}
-                  Dades 2016–2026, obertes i auditables. Ajuda ciutadans i periodistes a fiscalitzar la despesa pública.
-                  {stats.personCount > 0 && (
-                    <> + {formatNumber(stats.personCount)} persones fisiques.</>
-                  )}
+                  Subvencions + contractes públics. El quadre complet.{" "}
+                  {formatNumber(stats.entityCount)} entitats. Un algorisme que detecta
+                  concentració, recurrència i opacitat.
                 </p>
 
                 {/* CTA */}
@@ -184,7 +181,7 @@ export default async function HomePage() {
                   {formatEuros(stats.totalAmount)}
                 </p>
                 <p className="text-xs uppercase tracking-[0.2em] text-foreground-subtle">
-                  Subvencions atorgades
+                  Fons públics analitzats
                 </p>
               </div>
               <div className="glass p-6 text-center glass-in" style={{ animationDelay: "0.1s" }}>
