@@ -310,7 +310,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
 
         {/* 3. Menjometriques (equivalencies — most shareable) */}
         <Menjometriques
-          totalAmount={entity.total_amount}
+          totalAmount={totalFunds}
           entityName={entity.name}
         />
 
