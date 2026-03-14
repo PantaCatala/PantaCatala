@@ -1,18 +1,24 @@
 # Menjometre
 
-Observatori independent de subvencions públiques a Catalunya. Rastreja entitats beneficiàries, imports, patrons de finançament i calcula una puntuació indicant anomalies de concentració i recurrència.
+Observatori independent de subvencions i contractes públics a Catalunya. Rastreja 336.000 entitats beneficiàries, 19,7M subvencions i 1,7M contractes, calcula una puntuació indicant anomalies de concentració i recurrència, i detecta patrons de risc en la contractació pública.
+
+Per a la metodologia completa, consulta [/metodologia](https://menjometre.cat/metodologia).
 
 ## Fonts de dades
 
-| Font | Registres | Descripció |
-|------|-----------|------------|
-| **RAISC** | ~19,5M | Registre Autoritzat d'Inscripció de Subvencions de Catalunya. Font primària i autoritativa. Inclou CIF, geografia, jerarquia de finalitats i tipus de beneficiari. |
-| **BDNS** | ~520K | Base de Datos Nacional de Subvenciones. Font secundària via API REST pública. Inclou CIF. Els registres duplicats amb RAISC es marquen com a `superseded`. |
-| **Contractes.cat** | ~1,7M | Contractes públics de Catalunya via SODA API (dataset `ybgg-dgi6`). Inclou CIF adjudicatari, tipus de contracte, procediment, i import (sense IVA). |
+| Font | Registres | Període | Descripció |
+|------|-----------|---------|------------|
+| **RAISC** | ~19,5M | 2016–2026 | Registre d'Ajuts i Subvencions de Catalunya. Font primària. CIF, geografia (comarca/província/vegueria), jerarquia de finalitats a 3 nivells, tipus de beneficiari. |
+| **BDNS** | ~300K actius | 2022–2026 | Base de Datos Nacional de Subvenciones. API REST pública. CIF, organisme atorgant. Finestra mòbil de 4 anys. |
+| **Contractes.cat** | ~1,7M | 2015–2026 | Contractes públics via SODA API (dataset `ybgg-dgi6`). CIF adjudicatari, tipus de contracte, procediment, import sense IVA. |
 
-La deduplicació creua RAISC i BDNS per evitar dobles comptabilitzacions de subvencions. Les dades de contractes es mantenen en una taula separada (`contracts`) i no afecten la puntuació Menjometre.
+### Reconciliació
 
-## Metodologia de puntuació
+- RAISC vs BDNS: els 141K registres BDNS que dupliquen RAISC (mateix `bdns_code` + `entity_slug`) es marquen `superseded`.
+- Les dades de contractes es mantenen a la taula `contracts` (model de dades diferent) i no afecten la puntuació Menjometre.
+- `total_public_funds` = subvencions + contractes combinats per entitat.
+
+## Puntuació Menjometre
 
 Cada entitat rep una puntuació (0–100) basada en cinc components amb igual ponderació:
 
@@ -21,27 +27,42 @@ Cada entitat rep una puntuació (0–100) basada en cinc components amb igual po
 | **Volum** | Percentil de l'import total rebut respecte totes les entitats |
 | **Concentració** | Índex Herfindahl-Hirschman (HHI) de la distribució per departaments |
 | **Recurrència** | Anys consecutius màxims amb subvencions / anys possibles totals |
-| **Dominància** | Quota màxima en qualsevol finalitat amb >100K€ totals |
-| **Rendició de comptes** | Presència al registre, comptes dipositats, dependència de subvencions |
+| **Dominància** | Quota màxima en qualsevol finalitat RAISC (`finalitat_rais`) amb >100K€ totals |
+| **Transparència** | Presència al registre, comptes dipositats, dependència de subvencions (opcional) |
 
-Quan hi ha dades de rendició de comptes: mitjana de 5 components (20% cadascun).
-Quan no n'hi ha: mitjana de 4 components (25% cadascun).
+Amb dades de transparència: mitjana de 5 (20% cadascun). Sense: mitjana de 4 (25% cadascun).
 
-**Llindars mínims:** 3 subvencions i 5.000€ totals per ser puntuada.
+**Llindars:** 3+ subvencions i 5.000€+ totals per ser puntuada.
+
+## Anàlisi de xarxa de contractes
+
+L'script `analyze-contract-network.ts` detecta patrons de risc en la contractació pública:
+
+- **Fragmentació:** Contractes en el rang 12K–15K€ (sota el llindar de licitació pública) amb 3+ contractes per òrgan = alerta de fraccionament.
+- **Finançadors compartits:** Identifica òrgans que atorguen tant subvencions com contractes a la mateixa entitat.
+- **Adjudicació directa:** Contractes amb un sol licitador (`num_bidders = 1`). Nota: el camp està buit al SODA actual.
+
+## Classificació d'entitats
+
+- **Persones físiques:** Codi RAISC `PFA` → separat del ranking principal.
+- **Tercer sector:** Creuament amb 3 registres oficials (empreses d'inserció, centres especials de treball, entitats jurídiques socials) + heurística CIF per a forma jurídica JSA.
+- **Premsa:** 82 patrons de nom d'entitat + 13 paraules clau de finalitat de subvenció.
+- **Fundacions / Observatoris:** Detecció per nom oficial.
 
 ## Stack tecnològic
 
-- **Framework:** Next.js 15 + React 19
+- **Framework:** Next.js 16 + React 19
 - **Estils:** Tailwind CSS 4
 - **Base de dades:** Supabase (PostgreSQL + PostgREST)
 - **Llenguatge:** TypeScript
 - **Pipelines de dades:** TypeScript via `npx tsx`
+- **Node.js:** 22 LTS (veure `.nvmrc`)
 
 ## Configuració local
 
 ### Requisits
 
-- Node.js 20+
+- Node.js 22 LTS (veure `.nvmrc`; Node 25 trenca el build de Next.js)
 - Docker (per Supabase local)
 - Supabase CLI
 
@@ -55,6 +76,7 @@ cp .env.local.example .env.local
 ### Instal·lació
 
 ```bash
+nvm use          # utilitza la versió de .nvmrc
 npm install
 npx supabase start
 npx supabase migration up
@@ -67,10 +89,14 @@ npm run dev
 |--------|----------|
 | `sync-raisc.ts` | Importa dades RAISC des de CSVs locals |
 | `sync-bdns.ts` | Importa dades BDNS via API REST |
+| `sync-contractes.ts` | Importa contractes públics via SODA API |
 | `reconcile-raisc-bdns.ts` | Marca duplicats BDNS com a `superseded` |
 | `seed-territorial-mapping.ts` | Inicialitza mapa de comarques i províncies |
+| `sync-tercer-sector.ts` | Classifica entitats del tercer sector |
+| `tag-premsa.ts` | Etiqueta entitats i subvencions de premsa |
 | `aggregate-stats.ts` | Agrega estadístiques per entitat |
 | `calculate-scores-fast.ts` | Calcula puntuacions Menjometre |
+| `analyze-contract-network.ts` | Anàlisi de xarxa de contractes (fragmentació, finançadors compartits) |
 | `verify-raisc.ts` | Verifica importació RAISC |
 | `verify-stats.ts` | Comprovació ràpida d'estadístiques |
 
@@ -81,8 +107,12 @@ npx tsx scripts/seed-territorial-mapping.ts
 npx tsx scripts/sync-raisc.ts --all --skip-aggregation
 npx tsx scripts/sync-bdns.ts --full --skip-aggregation
 npx tsx scripts/reconcile-raisc-bdns.ts
+npx tsx scripts/sync-contractes.ts --full --skip-aggregation
+npx tsx scripts/sync-tercer-sector.ts
+npx tsx scripts/tag-premsa.ts
 npx tsx scripts/aggregate-stats.ts
 npx tsx scripts/calculate-scores-fast.ts
+npx tsx scripts/analyze-contract-network.ts
 ```
 
 ## Com contribuir
@@ -94,4 +124,4 @@ npx tsx scripts/calculate-scores-fast.ts
 
 ## Llicència
 
-Pendent de definir.
+AGPL-3.0-or-later
