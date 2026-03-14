@@ -224,7 +224,7 @@ export default async function PersonProfilePage({ params }: Props) {
                 </thead>
                 <tbody>
                   {entitiesWithRoles.map((entity) => {
-                    const entityLink = `/entitat/${encodeURIComponent(entity.entity_slug)}`;
+                    const entityLink = `/entitat/${encodeURIComponent(entity.entity_cif || entity.entity_slug)}`;
 
                     return (
                       <tr
