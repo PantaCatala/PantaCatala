@@ -3,6 +3,7 @@ import { createServerClient } from "@/lib/supabase/server";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { SearchAutocomplete } from "@/components/SearchAutocomplete";
+import { AggregateYearlyChart } from "@/components/charts/AggregateYearlyChart";
 import { formatEuros, formatNumber, formatDate } from "@/lib/utils";
 import type { Entity } from "@/types";
 
@@ -18,6 +19,7 @@ async function getStats() {
     { data: topContractors },
     { data: topSoleSource },
     { data: lastSync },
+    { data: yearlyTotals },
   ] = await Promise.all([
     supabase.rpc("get_homepage_stats").single<{
       total_amount: number; entity_count: number; grant_count: number;
@@ -65,6 +67,7 @@ async function getStats() {
       .eq("status", "completed")
       .order("completed_at", { ascending: false })
       .limit(1),
+    supabase.rpc("get_yearly_totals"),
   ]);
 
   return {
@@ -83,6 +86,11 @@ async function getStats() {
     topScored: (topScored ?? []) as Entity[],
     topContractors: (topContractors ?? []) as Entity[],
     topFragmentation: (topSoleSource ?? []) as Entity[],
+    yearlyTotals: ((yearlyTotals ?? []) as { year: number; grant_amount: number; contract_amount: number }[]).map((r) => ({
+      year: Number(r.year),
+      grantAmount: Number(r.grant_amount),
+      contractAmount: Number(r.contract_amount),
+    })),
     lastUpdated: lastSync?.[0]?.completed_at ?? null,
   };
 }
@@ -351,6 +359,15 @@ export default async function HomePage() {
             </div>
           </div>
         </section>
+
+        {/* Aggregate Yearly Evolution */}
+        {stats.yearlyTotals.length > 0 && (
+          <section className="py-8 px-4 border-t border-border-subtle">
+            <div className="max-w-5xl mx-auto">
+              <AggregateYearlyChart data={stats.yearlyTotals} mode="stacked" />
+            </div>
+          </section>
+        )}
 
         {/* Last Updated */}
         {stats.lastUpdated && (

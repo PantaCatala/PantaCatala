@@ -124,7 +124,7 @@ async function exportContracts(
   while (true) {
     const { data, error } = await supabase
       .from("contracts")
-      .select("id, contract_year, amount, organ, contract_type, procedure_type, num_bidders, description")
+      .select("id, contract_year, amount, amount_with_vat, organ, contract_type, procedure_type, num_bidders, description")
       .eq("entity_slug", entitySlug)
       .order("id", { ascending: true })
       .gt("id", lastId)
@@ -139,6 +139,7 @@ async function exportContracts(
       allRows.push({
         year: row.contract_year,
         amount: row.amount,
+        amount_with_vat: row.amount_with_vat,
         organ: row.organ,
         contract_type: row.contract_type,
         procedure_type: row.procedure_type,
