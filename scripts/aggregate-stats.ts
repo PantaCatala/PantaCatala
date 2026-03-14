@@ -259,39 +259,27 @@ async function main() {
     console.warn("  Contract aggregation skipped (table may not exist yet):", e.stderr?.toString().trim().substring(0, 100) || e.message);
   }
 
-  // Step 6: Populate primary_organ and primary_contract_type
-  console.log("Step 6: Populating primary_organ and primary_contract_type...");
+  // Step 6: Populate primary organ and contract type
+  console.log("Step 6: Populating primary organ and contract type...");
   try {
     execSync(
-      `docker exec supabase_db_Menjometre psql -U postgres -c "
-        UPDATE entities e SET primary_organ = sub.organ FROM (
-          SELECT DISTINCT ON (entity_slug) entity_slug, organ, COUNT(*) AS cnt
-          FROM contracts WHERE superseded IS NOT TRUE AND organ IS NOT NULL
-          GROUP BY entity_slug, organ ORDER BY entity_slug, cnt DESC
-        ) sub WHERE e.slug = sub.entity_slug;
-      "`,
-      { stdio: "pipe" }
+      `docker exec supabase_db_Menjometre psql -U postgres -c "UPDATE entities e SET primary_organ = sub.organ FROM (SELECT DISTINCT ON (entity_slug) entity_slug, organ, COUNT(*) AS cnt FROM contracts WHERE superseded IS NOT TRUE AND organ IS NOT NULL GROUP BY entity_slug, organ ORDER BY entity_slug, cnt DESC) sub WHERE e.slug = sub.entity_slug;"`,
+      { stdio: "pipe", maxBuffer: 10 * 1024 * 1024 }
     );
-    console.log("  Done: primary_organ");
+    console.log("  Done: primary_organ updated");
   } catch (e: any) {
-    console.warn("  Warning: primary_organ:", e.stderr?.toString().trim() || e.message);
+    console.warn("  Warning: primary_organ update failed:", e.stderr?.toString().trim() || e.message);
   }
+
   try {
     execSync(
-      `docker exec supabase_db_Menjometre psql -U postgres -c "
-        UPDATE entities e SET primary_contract_type = sub.contract_type FROM (
-          SELECT DISTINCT ON (entity_slug) entity_slug, contract_type, COUNT(*) AS cnt
-          FROM contracts WHERE superseded IS NOT TRUE AND contract_type IS NOT NULL
-          GROUP BY entity_slug, contract_type ORDER BY entity_slug, cnt DESC
-        ) sub WHERE e.slug = sub.entity_slug;
-      "`,
-      { stdio: "pipe" }
+      `docker exec supabase_db_Menjometre psql -U postgres -c "UPDATE entities e SET primary_contract_type = sub.contract_type FROM (SELECT DISTINCT ON (entity_slug) entity_slug, contract_type, COUNT(*) AS cnt FROM contracts WHERE superseded IS NOT TRUE AND contract_type IS NOT NULL GROUP BY entity_slug, contract_type ORDER BY entity_slug, cnt DESC) sub WHERE e.slug = sub.entity_slug;"`,
+      { stdio: "pipe", maxBuffer: 10 * 1024 * 1024 }
     );
-    console.log("  Done: primary_contract_type");
+    console.log("  Done: primary_contract_type updated\n");
   } catch (e: any) {
-    console.warn("  Warning: primary_contract_type:", e.stderr?.toString().trim() || e.message);
+    console.warn("  Warning: primary_contract_type update failed:", e.stderr?.toString().trim() || e.message);
   }
-  console.log("");
 
   // Step 7: Refresh materialized views
   console.log("Step 7: Refreshing materialized views...");
