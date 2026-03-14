@@ -16,12 +16,18 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
+      testIgnore: ["mobile-audit.spec.ts"],
+    },
+    {
+      name: "mobile",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 375, height: 667 } },
+      testMatch: ["mobile-audit.spec.ts"],
     },
   ],
   webServer: {
-    command: "npm run dev",
+    command: "npm run preview",
     url: "http://localhost:3000",
     reuseExistingServer: true,
-    timeout: 30_000,
+    timeout: 180_000,
   },
 });

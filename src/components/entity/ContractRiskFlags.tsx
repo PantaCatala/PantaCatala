@@ -14,7 +14,7 @@ export function ContractRiskFlags({ entity }: ContractRiskFlagsProps) {
   return (
     <div className="glass-subtle p-6 glass-in">
       <h3 className="text-lg font-heading mb-4">
-        Indicadors de risc contractual
+        Indicadors
       </h3>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {hasSoleSource && (
@@ -47,14 +47,14 @@ export function ContractRiskFlags({ entity }: ContractRiskFlagsProps) {
                 entity.fragmentation_risk >= 15 ? "bg-orange-500" : "bg-yellow-500"
               }`} />
               <span className="text-xs uppercase tracking-[0.1em] text-foreground-subtle">
-                Risc de fraccionament
+                Fraccionament
               </span>
             </div>
             <p className="text-sm tabular-nums">
               {entity.fragmentation_count} contractes entre 14,9K-15K EUR
             </p>
             <p className="text-xs text-foreground-muted">
-              Risc: {entity.fragmentation_risk.toFixed(1)}%
+              {entity.fragmentation_risk.toFixed(1)}% dels contractes amb aquest òrgan
             </p>
             <p className="text-[11px] text-foreground-subtle">
               Contractes just per sota del llindar de 15.000 EUR que requereix licitació

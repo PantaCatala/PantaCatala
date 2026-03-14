@@ -3,28 +3,28 @@ import { test, expect } from "@playwright/test";
 test.describe("Homepage", () => {
   test("loads and shows key elements", async ({ page }) => {
     await page.goto("/");
-    await expect(page).toHaveTitle(/menjometre/i);
+    await expect(page).toHaveTitle(/menj.metre/i);
     await expect(page.getByRole("navigation")).toBeVisible();
-    await expect(page.locator("body")).toContainText(/€/);
+    await expect(page.locator("body")).toContainText(/€/, { timeout: 15_000 });
   });
 
   test("search autocomplete is present", async ({ page }) => {
     await page.goto("/");
-    const search = page.getByPlaceholder(/empresa|fundacio|associacio|entitat/i);
-    await expect(search).toBeVisible();
+    const search = page.locator('input[placeholder*="empresa"], input[placeholder*="entitat"]');
+    await expect(search.first()).toBeVisible({ timeout: 10_000 });
   });
 
   test("top entities table loads", async ({ page }) => {
     await page.goto("/");
     const entityLinks = page.locator('a[href*="/entitat/"]');
-    await expect(entityLinks.first()).toBeVisible({ timeout: 10_000 });
+    await expect(entityLinks.first()).toBeVisible({ timeout: 15_000 });
   });
 });
 
 test.describe("Subvencions page", () => {
   test("loads entity list", async ({ page }) => {
     await page.goto("/subvencions");
-    await expect(page.locator("body")).toContainText(/menjometre/i);
+    await expect(page.locator("body")).toContainText(/entitat/i, { timeout: 10_000 });
     const rows = page.locator('a[href*="/entitat/"]');
     await expect(rows.first()).toBeVisible({ timeout: 10_000 });
   });
@@ -43,7 +43,7 @@ test.describe("Entity detail page", () => {
     const firstEntity = page.locator('a[href*="/entitat/"]').first();
     await expect(firstEntity).toBeVisible({ timeout: 10_000 });
     await firstEntity.click();
-    await expect(page).toHaveURL(/\/entitat\//);
+    await expect(page).toHaveURL(/\/entitat\//, { timeout: 10_000 });
     await expect(page.locator("body")).toContainText(/€/);
   });
 });

@@ -69,6 +69,16 @@ export default function AvisLegalPage() {
                 <strong>BDNS</strong> — Base de Datos Nacional de Subvenciones
                 (Gobierno de España)
               </li>
+              <li>
+                <strong>Contractes.cat</strong> — Portal de contractació pública de Catalunya
+                (Generalitat de Catalunya)
+              </li>
+              <li>
+                <strong>BORME</strong> — Boletín Oficial del Registro Mercantil
+                (BOE / Ministerio de Justicia). Dades de govern corporatiu
+                (nomenaments, cessaments, càrrecs) publicades al registre mercantil
+                d&apos;acord amb el Codi de Comerç (Art. 16-24) i el RD 1784/1996 (Art. 12).
+              </li>
             </ul>
             <p className="mt-3">
               Aquestes fonts oficials <strong>poden contenir errors, omissions,

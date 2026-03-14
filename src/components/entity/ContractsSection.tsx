@@ -52,7 +52,7 @@ export function ContractsSection({ contracts, contractCount, contractPage, total
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-foreground-subtle uppercase tracking-[0.1em] border-b border-white/30">
-                  <th className="pb-2 pr-4">Any</th>
+                  <th className="pb-2 pr-4">Data</th>
                   <th className="pb-2 pr-4">Import (sense IVA)</th>
                   <th className="pb-2 pr-4">Organ contractant</th>
                   <th className="pb-2 pr-4">Tipus</th>
@@ -67,7 +67,7 @@ export function ContractsSection({ contracts, contractCount, contractPage, total
                     className="border-b border-white/20 last:border-0"
                   >
                     <td className="py-2.5 pr-4 text-foreground-muted tabular-nums">
-                      {c.contract_year ?? "-"}
+                      {c.contract_date ? new Date(c.contract_date).toLocaleDateString("ca-ES", { day: "2-digit", month: "2-digit", year: "numeric" }) : c.contract_year ?? "-"}
                     </td>
                     <td className="py-2.5 pr-4 tabular-nums">
                       {formatEurosExact(c.amount)}
@@ -82,9 +82,9 @@ export function ContractsSection({ contracts, contractCount, contractPage, total
                       {c.procedure_type ?? "-"}
                     </td>
                     <td className="py-2.5 text-center">
-                      {c.codi_expedient && (
+                      {(c.publication_url || c.codi_expedient) && (
                         <a
-                          href={`https://contractaciopublica.cat/ca/cerca?text=${encodeURIComponent(c.codi_expedient)}`}
+                          href={c.publication_url || `https://contractaciopublica.cat/ca/cerca?text=${encodeURIComponent(c.codi_expedient!)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-primary hover:text-primary-light text-[11px]"
@@ -105,12 +105,12 @@ export function ContractsSection({ contracts, contractCount, contractPage, total
             {contracts.map((c) => (
               <div key={c.id} className="glass-subtle p-3 space-y-1.5">
                 <div className="flex justify-between items-baseline">
-                  <span className="text-xs text-foreground-muted tabular-nums">{c.contract_year ?? "-"}</span>
+                  <span className="text-xs text-foreground-muted tabular-nums">{c.contract_date ? new Date(c.contract_date).toLocaleDateString("ca-ES", { day: "2-digit", month: "2-digit", year: "numeric" }) : c.contract_year ?? "-"}</span>
                   <span className="flex items-baseline gap-2">
                     <span className="text-sm tabular-nums font-medium">{formatEurosExact(c.amount)}</span>
-                    {c.codi_expedient && (
+                    {(c.publication_url || c.codi_expedient) && (
                       <a
-                        href={`https://contractaciopublica.cat/ca/cerca?text=${encodeURIComponent(c.codi_expedient)}`}
+                        href={c.publication_url || `https://contractaciopublica.cat/ca/cerca?text=${encodeURIComponent(c.codi_expedient!)}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-primary text-[11px]"

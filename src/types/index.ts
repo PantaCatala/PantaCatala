@@ -195,6 +195,8 @@ export interface Entity {
   score_contract_benford: number;
   score_contract_recurrence: number;
   score_contract_procedure: number;
+  has_borme_data: boolean;
+  borme_admin_count: number;
   slug_aliases: string[];
   created_at: string;
   updated_at: string;
@@ -275,6 +277,7 @@ export interface Contract {
   cpv_code: string | null;
   description: string | null;
   num_bidders: number | null;
+  publication_url: string | null;
   superseded: boolean;
   created_at: string;
 }
@@ -317,6 +320,17 @@ export interface ExecutiveCompensation {
   position: string;
   annual_compensation: number;
   grant_description: string | null;
+}
+
+export interface BormeAdminSpan {
+  person_name: string;
+  person_name_display: string | null;
+  relation_type: string;
+  date_start: string | null;
+  date_end: string | null;
+  source_borme_id: string | null;
+  source_borme_date: string | null;
+  is_active: boolean;
 }
 
 // ============================================================

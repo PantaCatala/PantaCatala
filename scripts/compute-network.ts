@@ -259,6 +259,74 @@ async function main() {
     console.log(`  Found ${clusterCount} supernode cluster pairs`);
   }
 
+  // --- Pass 4: BORME shared administrators ---
+  console.log("\nPass 4: BORME shared administrators...");
+  const bormeNameToEntities = new Map<string, { id: string; slug: string }[]>();
+
+  // Load all BORME admin spans joined with matched entities
+  let bormeLastId = 0;
+  let bormeTotal = 0;
+  while (true) {
+    const { data, error } = await supabase
+      .from("borme_admin_spans")
+      .select("id, person_name, company_nif, borme_companies!inner(matched_entity_id, matched_entity_slug)")
+      .not("borme_companies.matched_entity_id", "is", null)
+      .order("id", { ascending: true })
+      .gt("id", bormeLastId)
+      .limit(1000);
+
+    if (error) {
+      console.error(`  BORME load error: ${error.message}`);
+      break;
+    }
+    if (!data || data.length === 0) break;
+    bormeTotal += data.length;
+
+    for (const row of data) {
+      const entityId = (row as any).borme_companies?.matched_entity_id;
+      const entitySlug = (row as any).borme_companies?.matched_entity_slug;
+      if (!entityId) continue;
+
+      const normalized = normalizeName(row.person_name);
+      if (normalized.length < 5) continue;
+
+      const list = bormeNameToEntities.get(normalized) || [];
+      // Avoid duplicate entity entries for the same person
+      if (!list.some(e => e.id === entityId)) {
+        list.push({ id: entityId, slug: entitySlug });
+        bormeNameToEntities.set(normalized, list);
+      }
+    }
+
+    bormeLastId = data[data.length - 1].id;
+  }
+  console.log(`  Loaded ${bormeTotal} BORME admin spans`);
+
+  let bormeSharedCount = 0;
+  for (const [name, entityList] of bormeNameToEntities) {
+    if (entityList.length < 2 || entityList.length > 20) continue;
+    for (let i = 0; i < entityList.length; i++) {
+      for (let j = i + 1; j < entityList.length; j++) {
+        connections.push({
+          entity_id: entityList[i].id,
+          related_entity_id: entityList[j].id,
+          connection_type: "borme_shared_admin",
+          detail: name,
+          strength: entityList.length + 5, // Higher base strength than enriched data
+        });
+        connections.push({
+          entity_id: entityList[j].id,
+          related_entity_id: entityList[i].id,
+          connection_type: "borme_shared_admin",
+          detail: name,
+          strength: entityList.length + 5,
+        });
+        bormeSharedCount++;
+      }
+    }
+  }
+  console.log(`  Found ${bormeSharedCount} BORME shared admin pairs`);
+
   // Deduplicate connections (same entity pair + type + detail)
   const seen = new Set<string>();
   const deduped: Connection[] = [];
