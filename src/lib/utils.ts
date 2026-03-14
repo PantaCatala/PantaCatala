@@ -55,11 +55,9 @@ export function getScoreCategory(score: number): ScoreCategoryInfo {
 // ============================================================
 
 export function formatEuros(amount: number): string {
-  if (amount >= 1_000_000_000) {
-    return `${(amount / 1_000_000_000).toFixed(1).replace(/\.0$/, "")}B\u00A0\u20AC`;
-  }
   if (amount >= 1_000_000) {
-    return `${(amount / 1_000_000).toFixed(1).replace(/\.0$/, "")}M\u00A0\u20AC`;
+    const millions = Math.round(amount / 1_000_000);
+    return `${millions.toLocaleString("ca-ES")}\u00A0M\u00A0\u20AC`;
   }
   if (amount >= 1_000) {
     return `${(amount / 1_000).toFixed(1).replace(/\.0$/, "")}K\u00A0\u20AC`;

@@ -103,9 +103,7 @@ export default async function HomePage() {
     { label: "molt-alt", value: 5, color: "#E8342E" },
   ];
 
-  const totalAmountFormatted = stats.totalAmount >= 1_000_000_000
-    ? `${(stats.totalAmount / 1_000_000_000).toFixed(1).replace(/\.0$/, "")}B \u20AC`
-    : formatEuros(stats.totalAmount);
+  const totalAmountFormatted = formatEuros(stats.totalAmount);
 
   return (
     <div className="min-h-screen flex flex-col">

@@ -64,3 +64,4 @@ scripts/import-retribucions-matched.ts
 scripts/tag-*.ts
 supabase/migrations/20260311000000_*.sql
 supabase/migrations/20260312000000_*.sql
+supabase/migrations_archive/
