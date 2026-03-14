@@ -88,18 +88,27 @@ async function main() {
     totalFetched += rows.length;
     console.log(`  Fetched ${rows.length} (total: ${totalFetched.toLocaleString()})`);
 
-    // Build UPDATE statements using codi_expedient + entity_slug + lot_number as key
+    // Build UPDATE statements using codi_expedient + (CIF or entity_slug) + lot_number as key
     const updates: string[] = [];
     for (const row of rows) {
       const url = row.enllac_publicacio?.url;
-      if (!url || !row.codi_expedient || !row.denominacio_adjudicatari) continue;
+      if (!url || !row.codi_expedient) continue;
 
-      const slug = slugify(row.denominacio_adjudicatari.trim());
       const lot = row.numero_lot?.trim() || '';
+      const cif = row.identificacio_adjudicatari?.trim();
 
-      updates.push(
-        `UPDATE contracts SET publication_url = ${esc(url)} WHERE codi_expedient = ${esc(row.codi_expedient)} AND entity_slug = ${esc(slug)} AND lot_number = ${esc(lot)} AND publication_url IS NULL;`
-      );
+      if (cif) {
+        // Match by CIF (more reliable)
+        updates.push(
+          `UPDATE contracts SET publication_url = ${esc(url)} WHERE codi_expedient = ${esc(row.codi_expedient)} AND cif = ${esc(cif)} AND lot_number = ${esc(lot)} AND publication_url IS NULL;`
+        );
+      } else if (row.denominacio_adjudicatari) {
+        // Fallback to slug
+        const slug = slugify(row.denominacio_adjudicatari.trim());
+        updates.push(
+          `UPDATE contracts SET publication_url = ${esc(url)} WHERE codi_expedient = ${esc(row.codi_expedient)} AND entity_slug = ${esc(slug)} AND lot_number = ${esc(lot)} AND publication_url IS NULL;`
+        );
+      }
     }
 
     if (updates.length > 0) {
@@ -109,7 +118,7 @@ async function main() {
         runSQLFile(chunk.join("\n"));
       }
       totalUpdated += updates.length;
-      console.log(`  Sent ${updates.length} updates (total: ${totalUpdated.toLocaleString()})`);
+      console.log(`  Generated ${updates.length} update statements (total: ${totalUpdated.toLocaleString()})`);
     }
 
     offset += rows.length;
@@ -120,7 +129,7 @@ async function main() {
   }
 
   const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-  console.log(`\n=== Done: ${totalUpdated.toLocaleString()} updates sent in ${elapsed}s ===`);
+  console.log(`\n=== Done: ${totalUpdated.toLocaleString()} update statements generated in ${elapsed}s ===`);
 
   // Verify
   const result = execSync(

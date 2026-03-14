@@ -16,10 +16,11 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
+      testIgnore: ["mobile-audit.spec.ts"],
     },
     {
       name: "mobile",
-      use: { ...devices["iPhone 13"] },
+      use: { ...devices["Desktop Chrome"], viewport: { width: 375, height: 667 } },
       testMatch: ["mobile-audit.spec.ts"],
     },
   ],

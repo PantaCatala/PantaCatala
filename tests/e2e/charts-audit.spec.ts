@@ -60,8 +60,8 @@ test.describe("Charts audit", () => {
   test("entity yearly chart: bars visible on entity with both types", async ({ page }) => {
     await page.goto(`/entitat/${AJUNTAMENT_BARCELONA.cif}`);
     await expect(page.locator("h1")).toBeVisible({ timeout: 15_000 });
-    // Entity yearly chart: h3 "Evolucio anual" + svg[role="img"]
-    const chartHeading = page.locator("h3", { hasText: "Evolucio anual" });
+    // Entity yearly chart: h3 /Evoluci.* anual/ + svg[role="img"]
+    const chartHeading = page.locator("h3", { hasText: /Evoluci.* anual/ });
     await expect(chartHeading).toBeVisible({ timeout: 5_000 });
     const chartContainer = page.locator("div.glass", { has: chartHeading }).first();
     const svg = chartContainer.locator('svg[role="img"]');
@@ -74,7 +74,7 @@ test.describe("Charts audit", () => {
   test("entity chart legend: both Subvencions and Contractes", async ({ page }) => {
     await page.goto(`/entitat/${AJUNTAMENT_BARCELONA.cif}`);
     await expect(page.locator("h1")).toBeVisible({ timeout: 15_000 });
-    const chartHeading = page.locator("h3", { hasText: "Evolucio anual" });
+    const chartHeading = page.locator("h3", { hasText: /Evoluci.* anual/ });
     await expect(chartHeading).toBeVisible({ timeout: 5_000 });
     const chartContainer = page.locator("div.glass", { has: chartHeading }).first();
     await expect(chartContainer.locator("span", { hasText: "Subvencions" })).toBeVisible({ timeout: 5_000 });

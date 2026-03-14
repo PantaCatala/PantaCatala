@@ -23,7 +23,7 @@ async function fetchJson<T>(url: string): Promise<T> {
  */
 export async function getGrantTotalByCif(cif: string): Promise<AggregateResult> {
   const query = encodeURIComponent(
-    `SELECT SUM(import_subvenci_pr_stec_ajut) AS total, COUNT(*) AS count WHERE cif_beneficiari='${cif}'`
+    `SELECT SUM(import_subvenci_pr_stec_ajut::number) AS total, COUNT(*) AS count WHERE cif_beneficiari='${cif}'`
   );
   const url = `${RAISC_BASE}?$query=${query}`;
   const data = await fetchJson<Array<{ total: string; count: string }>>(url);
@@ -39,7 +39,7 @@ export async function getGrantTotalByCif(cif: string): Promise<AggregateResult> 
  */
 export async function getContractTotalByCif(cif: string): Promise<AggregateResult> {
   const query = encodeURIComponent(
-    `SELECT SUM(import_adjudicacio_sense) AS total, COUNT(*) AS count WHERE identificacio_adjudicatari='${cif}'`
+    `SELECT SUM(import_adjudicacio_sense::number) AS total, COUNT(*) AS count WHERE identificacio_adjudicatari='${cif}'`
   );
   const url = `${CONTRACTES_BASE}?$query=${query}`;
   const data = await fetchJson<Array<{ total: string; count: string }>>(url);
@@ -57,9 +57,9 @@ export async function getGrantsByYear(
   cif: string,
   year: number,
   limit = 10
-): Promise<Array<{ import_subvenci_pr_stec_ajut: string; any_concessio: string; organ_concedent: string }>> {
+): Promise<Array<{ import_subvenci_pr_stec_ajut: string; any_de_la_convocat_ria: string; departament_o_entitat_local_d_adscripci_: string }>> {
   const query = encodeURIComponent(
-    `SELECT import_subvenci_pr_stec_ajut, any_concessio, organ_concedent WHERE cif_beneficiari='${cif}' AND any_concessio='${year}' ORDER BY import_subvenci_pr_stec_ajut DESC LIMIT ${limit}`
+    `SELECT import_subvenci_pr_stec_ajut, any_de_la_convocat_ria, departament_o_entitat_local_d_adscripci_ WHERE cif_beneficiari='${cif}' AND any_de_la_convocat_ria='${year}' ORDER BY import_subvenci_pr_stec_ajut DESC LIMIT ${limit}`
   );
   return fetchJson(`${RAISC_BASE}?$query=${query}`);
 }
@@ -70,9 +70,9 @@ export async function getGrantsByYear(
 export async function getRecentGrants(
   cif: string,
   limit = 3
-): Promise<Array<{ import_subvenci_pr_stec_ajut: string; any_concessio: string; organ_concedent: string }>> {
+): Promise<Array<{ import_subvenci_pr_stec_ajut: string; any_de_la_convocat_ria: string; departament_o_entitat_local_d_adscripci_: string }>> {
   const query = encodeURIComponent(
-    `SELECT import_subvenci_pr_stec_ajut, any_concessio, organ_concedent WHERE cif_beneficiari='${cif}' ORDER BY any_concessio DESC, import_subvenci_pr_stec_ajut DESC LIMIT ${limit}`
+    `SELECT import_subvenci_pr_stec_ajut, any_de_la_convocat_ria, departament_o_entitat_local_d_adscripci_ WHERE cif_beneficiari='${cif}' ORDER BY any_de_la_convocat_ria DESC, import_subvenci_pr_stec_ajut DESC LIMIT ${limit}`
   );
   return fetchJson(`${RAISC_BASE}?$query=${query}`);
 }

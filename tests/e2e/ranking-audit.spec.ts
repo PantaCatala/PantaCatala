@@ -41,34 +41,30 @@ test.describe("Subvencions ranking audit", () => {
     const recentLink = page.locator("a", { hasText: /ltim any/i }).first();
     await expect(recentLink).toBeVisible();
     await recentLink.click();
-    await page.waitForURL("**/period=recent**", { timeout: 5_000 });
+    await expect(page).toHaveURL(/period=recent/, { timeout: 10_000 });
   });
 
   test("sort by score column changes URL", async ({ page }) => {
     await page.goto("/subvencions");
     await expect(page.locator("tbody tr").first()).toBeVisible({ timeout: 10_000 });
-    // Click on "Score" header to sort — uses client-side router.push
     const scoreHeader = page.locator("th", { hasText: "Score" }).first();
     await scoreHeader.click();
-    // URL should change to include sort param
-    await page.waitForURL("**/sort=**", { timeout: 5_000 });
+    await expect(page).toHaveURL(/sort=/, { timeout: 10_000 });
   });
 
   test("pagination: next page", async ({ page }) => {
     await page.goto("/subvencions");
     await expect(page.locator("tbody tr").first()).toBeVisible({ timeout: 10_000 });
-    // Pagination uses <button> elements
     const nextBtn = page.locator("button", { hasText: "Seguent" }).first();
     await expect(nextBtn).toBeVisible();
     await nextBtn.click();
-    await page.waitForURL("**/page=2**", { timeout: 5_000 });
+    await expect(page).toHaveURL(/page=2/, { timeout: 10_000 });
   });
 
   test("tax impact cards visible with equivalencies", async ({ page }) => {
     await page.goto("/subvencions");
     await expect(page.locator("h1")).toBeVisible({ timeout: 10_000 });
-    // TaxImpactCards shows "per contribuent" text
-    await expect(page.locator("text=/contribuent/i")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("per contribuent català / any").first()).toBeVisible({ timeout: 10_000 });
   });
 
   test("aggregate yearly chart visible", async ({ page }) => {
@@ -106,7 +102,7 @@ test.describe("Contractes ranking audit", () => {
     const importHeader = page.locator("th", { hasText: "Import" }).first();
     await importHeader.click();
     // Client-side navigation — URL should change
-    await page.waitForURL("**/sort=**", { timeout: 5_000 });
+    await expect(page).toHaveURL(/sort=/, { timeout: 10_000 });
   });
 
   test("pagination works", async ({ page }) => {
@@ -115,7 +111,7 @@ test.describe("Contractes ranking audit", () => {
     const nextBtn = page.locator("button", { hasText: "Seguent" }).first();
     await expect(nextBtn).toBeVisible();
     await nextBtn.click();
-    await page.waitForURL("**/page=2**", { timeout: 5_000 });
+    await expect(page).toHaveURL(/page=2/, { timeout: 10_000 });
   });
 
   test("entity link navigates to /entitat/", async ({ page }) => {

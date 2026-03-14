@@ -85,7 +85,7 @@ test.describe("Contracts integration", () => {
     await expect(chartHeading).toBeVisible();
 
     // Legend should show both "Subvencions" and "Contractes" labels
-    const chartSection = page.locator("div.glass", { hasText: "Evolucio anual" });
+    const chartSection = page.locator("div.glass", { hasText: /Evoluci.* anual/ });
     await expect(chartSection.locator("span", { hasText: "Subvencions" })).toBeVisible({ timeout: 5_000 });
     await expect(chartSection.locator("span", { hasText: "Contractes" })).toBeVisible();
   });
