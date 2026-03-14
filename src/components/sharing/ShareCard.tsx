@@ -69,7 +69,7 @@ export function ShareCard({ entityName, totalAmount, score, topEquivalence }: Sh
             {formatEuros(totalAmount)}
           </span>
           <span className="text-xs ml-2" style={{ color: "#94949E" }}>
-            en subvencions públiques
+            en fons públics
           </span>
         </div>
 

@@ -107,7 +107,7 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
   const isHeader = variant === "header";
 
   return (
-    <div ref={containerRef} className={`relative ${isHeader ? "w-full max-w-sm lg:max-w-md" : "max-w-lg"}`}>
+    <div ref={containerRef} className={`relative ${isHeader ? "w-full max-w-md lg:max-w-lg" : "max-w-lg"}`}>
       <div className="flex">
         <div className="relative flex-1">
           <svg
@@ -161,15 +161,15 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
         <ul
           id="search-results"
           role="listbox"
-          className="absolute z-50 top-full left-0 right-0 mt-1 glass rounded-xl overflow-hidden shadow-lg max-h-[400px] overflow-y-auto"
+          className={`absolute z-50 top-full mt-1 bg-white rounded-xl overflow-hidden shadow-lg ring-1 ring-black/5 max-h-[400px] overflow-y-auto ${isHeader ? "right-0 min-w-[420px]" : "left-0 right-0"}`}
         >
           {results.map((result, i) => (
             <li
               key={result.identifier}
               role="option"
               aria-selected={i === activeIndex}
-              className={`px-4 py-3 cursor-pointer transition-colors border-b border-white/10 last:border-0 ${
-                i === activeIndex ? "bg-primary/10" : "hover:bg-white/30"
+              className={`px-4 py-3 cursor-pointer transition-colors border-b border-gray-100 last:border-0 ${
+                i === activeIndex ? "bg-primary/10" : "hover:bg-gray-50"
               }`}
               onMouseEnter={() => setActiveIndex(i)}
               onMouseDown={(e) => {
