@@ -4,9 +4,10 @@
  * Imports parsed BORME (Boletín Oficial del Registro Mercantil) data
  * from JSON files into Postgres via direct SQL (psql) for performance.
  *
- * Input: JSON files in data/borme/ directory, one per province.
- * Each file contains an array of company entries with actos (nombramientos,
- * ceses/dimisiones) and their associated administrators.
+ * IMPORTANT: BORME Section A PDFs do NOT contain NIF/CIF.
+ * This script resolves NIF by matching BORME company names to entities
+ * via slug. Only companies that match an entity with CIF are imported.
+ * NIF is ALWAYS the UID for borme_companies.
  *
  * Usage: npx tsx scripts/sync-borme.ts [--full | --resume | --dry-run | --skip-aggregation]
  */
@@ -28,7 +29,7 @@ interface BormeActos {
 
 interface BormeEntry {
   empresa: string;
-  nif: string;
+  nif: string | null;
   provincia: string;
   actos: BormeActos;
   borme_id: string;
@@ -105,7 +106,7 @@ function runSQLFile(sql: string): string {
   }
 }
 
-/** Run SQL with a label and timing (aggregate-stats pattern) */
+/** Run SQL with a label and timing */
 function runSQLLabeled(label: string, sql: string): string {
   const start = Date.now();
   try {
@@ -144,89 +145,27 @@ function titleCase(word: string): string {
 }
 
 // ============================================================
-// Schema creation
+// Entity lookup: slug -> CIF mapping
 // ============================================================
 
-function ensureSchema() {
-  console.log("Ensuring BORME tables exist...");
-
-  runSQL(`
-    CREATE TABLE IF NOT EXISTS borme_companies (
-      id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-      nif TEXT NOT NULL UNIQUE,
-      name TEXT NOT NULL,
-      slug TEXT NOT NULL,
-      provincia TEXT,
-      matched_entity_id UUID REFERENCES entities(id),
-      matched_entity_slug TEXT,
-      last_borme_id TEXT,
-      last_borme_date DATE,
-      created_at TIMESTAMPTZ DEFAULT NOW(),
-      updated_at TIMESTAMPTZ DEFAULT NOW()
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_borme_companies_nif ON borme_companies(nif);
-    CREATE INDEX IF NOT EXISTS idx_borme_companies_slug ON borme_companies(slug);
-    CREATE INDEX IF NOT EXISTS idx_borme_companies_matched ON borme_companies(matched_entity_slug) WHERE matched_entity_slug IS NOT NULL;
+/** Load all entities with CIF into a slug->CIF+ID map */
+function loadEntityCifMap(): Map<string, { cif: string; id: string; slug: string }> {
+  console.log("  Loading entity CIF map...");
+  const raw = runSQL(`
+    SELECT slug, cif, id FROM entities
+    WHERE cif IS NOT NULL AND cif != ''
+    ORDER BY slug;
   `);
-
-  runSQL(`
-    CREATE TABLE IF NOT EXISTS borme_admin_spans (
-      id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-      company_nif TEXT NOT NULL REFERENCES borme_companies(nif),
-      person_name TEXT NOT NULL,
-      person_name_display TEXT NOT NULL,
-      role TEXT NOT NULL,
-      date_start DATE NOT NULL,
-      date_end DATE,
-      borme_id_start TEXT NOT NULL,
-      borme_id_end TEXT,
-      created_at TIMESTAMPTZ DEFAULT NOW(),
-      updated_at TIMESTAMPTZ DEFAULT NOW()
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_borme_spans_company ON borme_admin_spans(company_nif);
-    CREATE INDEX IF NOT EXISTS idx_borme_spans_person ON borme_admin_spans(person_name);
-    CREATE INDEX IF NOT EXISTS idx_borme_spans_open ON borme_admin_spans(company_nif, person_name, role) WHERE date_end IS NULL;
-  `);
-
-  runSQL(`
-    CREATE TABLE IF NOT EXISTS borme_person_summary (
-      id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-      person_name TEXT NOT NULL,
-      person_name_display TEXT NOT NULL,
-      total_companies INT DEFAULT 0,
-      active_companies INT DEFAULT 0,
-      total_roles INT DEFAULT 0,
-      active_roles INT DEFAULT 0,
-      first_seen DATE,
-      last_seen DATE,
-      created_at TIMESTAMPTZ DEFAULT NOW(),
-      updated_at TIMESTAMPTZ DEFAULT NOW(),
-      UNIQUE(person_name)
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_borme_person_name ON borme_person_summary(person_name);
-  `);
-
-  // Add BORME columns to entities if missing
-  runSQL(`
-    DO $$ BEGIN
-      ALTER TABLE entities ADD COLUMN IF NOT EXISTS has_borme_data BOOLEAN DEFAULT FALSE;
-      ALTER TABLE entities ADD COLUMN IF NOT EXISTS borme_admin_count INT DEFAULT 0;
-    END $$;
-  `);
-
-  // Track imported files
-  runSQL(`
-    CREATE TABLE IF NOT EXISTS borme_import_log (
-      file_name TEXT PRIMARY KEY,
-      entries_count INT,
-      imported_at TIMESTAMPTZ DEFAULT NOW()
-    );
-  `);
-
-  console.log("  Schema ready.\n");
+  const map = new Map<string, { cif: string; id: string; slug: string }>();
+  if (!raw) return map;
+  for (const line of raw.split("\n")) {
+    const [slug, cif, id] = line.split("|");
+    if (slug && cif && id) {
+      map.set(slug.trim(), { cif: cif.trim(), id: id.trim(), slug: slug.trim() });
+    }
+  }
+  console.log(`  Loaded ${map.size.toLocaleString()} entities with CIF`);
+  return map;
 }
 
 // ============================================================
@@ -267,30 +206,48 @@ function getImportedFiles(): Set<string> {
 }
 
 // ============================================================
-// Upsert companies
+// Upsert companies (by NIF, resolved from entity CIF)
 // ============================================================
 
-function upsertCompanies(entries: BormeEntry[]): number {
+function upsertCompanies(
+  entries: BormeEntry[],
+  entityCifMap: Map<string, { cif: string; id: string; slug: string }>
+): { upserted: number; skipped: number } {
   const companyMap = new Map<string, {
     nif: string;
-    name: string;
     slug: string;
+    name: string;
     provincia: string;
+    matched_entity_id: string;
+    matched_entity_slug: string;
     last_borme_id: string;
     last_borme_date: string;
   }>();
 
+  let skipped = 0;
+
   for (const entry of entries) {
-    if (!entry.nif || !entry.empresa) continue;
-    const nif = entry.nif.trim().toUpperCase();
+    if (!entry.empresa) continue;
+    const slug = slugify(entry.empresa);
+
+    // Resolve NIF from entity CIF map
+    const entity = entityCifMap.get(slug);
+    if (!entity) {
+      skipped++;
+      continue; // Skip companies we can't match to an entity with CIF
+    }
+
+    const nif = entity.cif;
     const existing = companyMap.get(nif);
     // Keep latest borme_date per company
     if (!existing || entry.borme_date > existing.last_borme_date) {
       companyMap.set(nif, {
         nif,
+        slug,
         name: entry.empresa.trim(),
-        slug: slugify(entry.empresa),
         provincia: entry.provincia || "",
+        matched_entity_id: entity.id,
+        matched_entity_slug: entity.slug,
         last_borme_id: entry.borme_id,
         last_borme_date: entry.borme_date,
       });
@@ -298,22 +255,25 @@ function upsertCompanies(entries: BormeEntry[]): number {
   }
 
   const companies = Array.from(companyMap.values());
-  if (companies.length === 0) return 0;
+  if (companies.length === 0) return { upserted: 0, skipped };
 
   for (let i = 0; i < companies.length; i += SQL_BATCH) {
     const chunk = companies.slice(i, i + SQL_BATCH);
     const values = chunk.map(c =>
-      `(${esc(c.nif)}, ${esc(c.name)}, ${esc(c.slug)}, ${esc(c.provincia)}, ` +
+      `(${esc(c.nif)}, ${esc(c.slug)}, ${esc(c.name)}, ${esc(c.provincia)}, ` +
+      `${esc(c.matched_entity_id)}::UUID, ${esc(c.matched_entity_slug)}, ` +
       `${esc(c.last_borme_id)}, ${esc(c.last_borme_date)})`
     ).join(",\n");
 
     const sql = `
-      INSERT INTO borme_companies (nif, name, slug, provincia, last_borme_id, last_borme_date)
+      INSERT INTO borme_companies (nif, slug, name, provincia, matched_entity_id, matched_entity_slug, last_borme_id, last_borme_date)
       VALUES ${values}
       ON CONFLICT (nif) DO UPDATE SET
         name = EXCLUDED.name,
         slug = EXCLUDED.slug,
         provincia = EXCLUDED.provincia,
+        matched_entity_id = EXCLUDED.matched_entity_id,
+        matched_entity_slug = EXCLUDED.matched_entity_slug,
         last_borme_id = CASE WHEN EXCLUDED.last_borme_date > borme_companies.last_borme_date
           THEN EXCLUDED.last_borme_id ELSE borme_companies.last_borme_id END,
         last_borme_date = GREATEST(borme_companies.last_borme_date, EXCLUDED.last_borme_date),
@@ -322,11 +282,11 @@ function upsertCompanies(entries: BormeEntry[]): number {
     runSQLFile(sql);
   }
 
-  return companies.length;
+  return { upserted: companies.length, skipped };
 }
 
 // ============================================================
-// Process admin spans (nombramientos + ceses)
+// Process admin spans (nombramientos + ceses/revocaciones)
 // ============================================================
 
 interface SpanInsert {
@@ -346,21 +306,37 @@ interface CeseUpdate {
   borme_id_end: string;
 }
 
-function processAdminSpans(entries: BormeEntry[]): { inserted: number; closed: number } {
+function processAdminSpans(
+  entries: BormeEntry[],
+  entityCifMap: Map<string, { cif: string; id: string; slug: string }>
+): { inserted: number; closed: number; skipped: number } {
   const nombramientos: SpanInsert[] = [];
   const ceses: CeseUpdate[] = [];
+  let skipped = 0;
 
   for (const entry of entries) {
-    if (!entry.nif || !entry.actos) continue;
-    const nif = entry.nif.trim().toUpperCase();
+    if (!entry.empresa || !entry.actos) continue;
+    const slug = slugify(entry.empresa);
+
+    // Resolve NIF from entity CIF map
+    const entity = entityCifMap.get(slug);
+    if (!entity) {
+      skipped++;
+      continue; // Skip companies without matched NIF
+    }
+
+    const nif = entity.cif;
 
     for (const [actoType, roles] of Object.entries(entry.actos)) {
-      const isNombramiento = /nombr/i.test(actoType);
-      const isCese = /ces|dimis/i.test(actoType);
+      const isNombramiento = /nombr/i.test(actoType) || /constituc/i.test(actoType);
+      const isCese = /ces|dimis|revocac|cancelac/i.test(actoType);
 
       if (!isNombramiento && !isCese) continue;
 
       for (const [role, persons] of Object.entries(roles)) {
+        // Skip meta keys
+        if (role.startsWith("_")) continue;
+
         for (const personRaw of persons) {
           const personName = personRaw.trim().toUpperCase();
           if (!personName) continue;
@@ -393,25 +369,41 @@ function processAdminSpans(entries: BormeEntry[]): { inserted: number; closed: n
 
   // Process ceses first: close the most recent open span
   let closedCount = 0;
-  for (const cese of ceses) {
-    const result = runSQL(`
-      UPDATE borme_admin_spans SET
-        date_end = ${esc(cese.date_end)},
-        borme_id_end = ${esc(cese.borme_id_end)},
-        updated_at = NOW()
-      WHERE id = (
-        SELECT id FROM borme_admin_spans
-        WHERE company_nif = ${esc(cese.company_nif)}
-          AND person_name = ${esc(cese.person_name)}
-          AND role = ${esc(cese.role)}
-          AND date_end IS NULL
-        ORDER BY date_start DESC
-        LIMIT 1
-      );
-    `);
-    // Check if row was updated (result contains "UPDATE N")
-    const match = result.match(/UPDATE (\d+)/);
-    if (match && parseInt(match[1]) > 0) closedCount++;
+  if (ceses.length > 0) {
+    for (let i = 0; i < ceses.length; i += SQL_BATCH) {
+      const chunk = ceses.slice(i, i + SQL_BATCH);
+      const values = chunk.map((c, idx) =>
+        `(${idx}, ${esc(c.company_nif)}, ${esc(c.person_name)}, ${esc(c.role)}, ${esc(c.date_end)}, ${esc(c.borme_id_end)})`
+      ).join(",\n");
+
+      const sql = `
+        WITH cese_data(idx, c_nif, p_name, p_role, d_end, b_end) AS (
+          VALUES ${values}
+        ),
+        targets AS (
+          SELECT DISTINCT ON (cd.idx) cd.idx, bas.id AS span_id, cd.d_end, cd.b_end
+          FROM cese_data cd
+          JOIN borme_admin_spans bas
+            ON bas.company_nif = cd.c_nif
+            AND bas.person_name = cd.p_name
+            AND bas.role = cd.p_role
+            AND bas.date_end IS NULL
+          ORDER BY cd.idx, bas.date_start DESC
+        ),
+        updated AS (
+          UPDATE borme_admin_spans bas SET
+            date_end = t.d_end::DATE,
+            borme_id_end = t.b_end,
+            updated_at = NOW()
+          FROM targets t
+          WHERE bas.id = t.span_id
+          RETURNING bas.id
+        )
+        SELECT COUNT(*) FROM updated;
+      `;
+      const result = runSQLFile(sql);
+      closedCount += parseInt(result) || 0;
+    }
   }
 
   // Insert nombramientos
@@ -434,25 +426,7 @@ function processAdminSpans(entries: BormeEntry[]): { inserted: number; closed: n
     }
   }
 
-  return { inserted: insertedCount, closed: closedCount };
-}
-
-// ============================================================
-// Entity matching
-// ============================================================
-
-function matchEntities(): number {
-  console.log("  Matching BORME companies to entities via CIF...");
-  const result = runSQL(`
-    UPDATE borme_companies bc SET
-      matched_entity_id = e.id,
-      matched_entity_slug = e.slug
-    FROM entities e
-    WHERE e.cif = bc.nif
-      AND bc.matched_entity_id IS NULL;
-  `);
-  const match = result.match(/UPDATE (\d+)/);
-  return match ? parseInt(match[1]) : 0;
+  return { inserted: insertedCount, closed: closedCount, skipped };
 }
 
 // ============================================================
@@ -537,7 +511,9 @@ async function main() {
   console.log("=== Menjometre BORME Data Sync (SQL mode) ===");
   console.log(`Source: JSON files in ${DATA_DIR}`);
   console.log(`Mode: ${isDryRun ? "dry-run" : isFull ? "full" : "resume"}`);
-  console.log(`SQL batch size: ${SQL_BATCH}`);
+
+  // Load entity CIF map (needed for NIF resolution)
+  const entityCifMap = loadEntityCifMap();
 
   // Load files
   const files = loadJsonFiles();
@@ -546,21 +522,21 @@ async function main() {
 
   if (isDryRun) {
     console.log("\n=== DRY RUN: Sample data ===");
+    let matchCount = 0;
+    let noMatchCount = 0;
     for (const { filename, entries } of files) {
-      console.log(`\n  File: ${filename} (${entries.length} entries)`);
-      for (const entry of entries.slice(0, 3)) {
-        const actoTypes = Object.keys(entry.actos || {}).join(", ");
-        const totalPersons = Object.values(entry.actos || {}).reduce((sum, roles) =>
-          sum + Object.values(roles).reduce((s, persons) => s + persons.length, 0), 0);
-        console.log(`    ${entry.borme_date} | ${entry.nif} | ${entry.empresa.substring(0, 40)} | ${actoTypes} (${totalPersons} persons)`);
+      for (const entry of entries) {
+        const slug = slugify(entry.empresa);
+        if (entityCifMap.has(slug)) matchCount++;
+        else noMatchCount++;
       }
+      console.log(`  ${filename}: ${entries.length} entries`);
     }
+    console.log(`\n  Matchable to entities: ${matchCount} (${(matchCount / totalEntries * 100).toFixed(1)}%)`);
+    console.log(`  Unmatched (will be skipped): ${noMatchCount}`);
     console.log("\nDry run complete. No data written.");
     return;
   }
-
-  // Ensure schema
-  ensureSchema();
 
   // Determine which files to process
   let filesToProcess = files;
@@ -584,6 +560,7 @@ async function main() {
 
   const startTime = Date.now();
   let totalCompanies = 0;
+  let totalSkipped = 0;
   let totalInserted = 0;
   let totalClosed = 0;
   let filesProcessed = 0;
@@ -593,13 +570,14 @@ async function main() {
     filesProcessed++;
     console.log(`\n[${filesProcessed}/${filesToProcess.length}] ${filename} (${entries.length} entries) [${elapsed}s]`);
 
-    // Upsert companies
-    const companyCount = upsertCompanies(entries);
-    totalCompanies += companyCount;
-    console.log(`  Upserted ${companyCount} companies`);
+    // Upsert companies (only those matching entities with CIF)
+    const { upserted, skipped: companySkipped } = upsertCompanies(entries, entityCifMap);
+    totalCompanies += upserted;
+    totalSkipped += companySkipped;
+    console.log(`  Companies: ${upserted} upserted, ${companySkipped} skipped (no entity match)`);
 
     // Process admin spans
-    const { inserted, closed } = processAdminSpans(entries);
+    const { inserted, closed, skipped: spanSkipped } = processAdminSpans(entries, entityCifMap);
     totalInserted += inserted;
     totalClosed += closed;
     console.log(`  Spans: ${inserted} created, ${closed} closed`);
@@ -614,11 +592,6 @@ async function main() {
     `);
   }
 
-  // Match entities
-  console.log("\n=== Matching entities ===");
-  const matched = matchEntities();
-  console.log(`  Matched ${matched} companies to entities`);
-
   // Aggregation
   if (!skipAggregation) {
     runAggregation();
@@ -631,17 +604,19 @@ async function main() {
   console.log("\n=== Sync Summary ===");
   console.log(`Files processed: ${filesProcessed}`);
   console.log(`Companies upserted: ${totalCompanies.toLocaleString()}`);
+  console.log(`Companies skipped (no entity match): ${totalSkipped.toLocaleString()}`);
   console.log(`Admin spans created: ${totalInserted.toLocaleString()}`);
   console.log(`Admin spans closed: ${totalClosed.toLocaleString()}`);
-  console.log(`Entities matched: ${matched}`);
   console.log(`Time: ${totalElapsed}s`);
   console.log("Status: COMPLETED");
 
   // Verify
   const finalCompanies = runSQL("SELECT COUNT(*) FROM borme_companies;");
   const finalSpans = runSQL("SELECT COUNT(*) FROM borme_admin_spans;");
+  const bormeEntities = runSQL("SELECT COUNT(*) FROM entities WHERE has_borme_data = TRUE;");
   console.log(`\nBORME companies in DB: ${parseInt(finalCompanies).toLocaleString()}`);
   console.log(`Admin spans in DB: ${parseInt(finalSpans).toLocaleString()}`);
+  console.log(`Entities with BORME data: ${parseInt(bormeEntities).toLocaleString()}`);
 }
 
 main();

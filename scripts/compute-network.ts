@@ -269,7 +269,7 @@ async function main() {
   while (true) {
     const { data, error } = await supabase
       .from("borme_admin_spans")
-      .select("id, person_name, company_id, borme_companies!inner(matched_entity_id, matched_entity_slug)")
+      .select("id, person_name, company_nif, borme_companies!inner(matched_entity_id, matched_entity_slug)")
       .not("borme_companies.matched_entity_id", "is", null)
       .order("id", { ascending: true })
       .gt("id", bormeLastId)

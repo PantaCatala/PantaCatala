@@ -42,6 +42,13 @@ next-env.d.ts
 backups/
 Grants_Database_Cat/
 
+# BORME data (generated locally, never committed)
+data/borme/
+
+# Internal: sensitive analyses, crawl outputs, HTML reports — NEVER push
+/internal/
+*_crawl_*.md
+
 # Dev artifacts
 docs/
 images/
