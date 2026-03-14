@@ -83,7 +83,7 @@ export function TransparencySection({ grantCount, entityCount }: TransparencySec
                     {formatCount(grantCount)} subvencions · {formatCount(entityCount)} entitats
                   </span>
                   <Link
-                    href="/methodology"
+                    href="/metodologia"
                     className="text-primary hover:text-primary-light text-[10px] uppercase tracking-[0.1em]"
                   >
                     Metodologia completa →

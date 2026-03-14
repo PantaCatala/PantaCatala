@@ -129,7 +129,7 @@ export function XarxaTable({ contacts, maxEntities }: XarxaTableProps) {
                     {contact.entity_slugs.map((slug, i) => (
                       <Link
                         key={slug}
-                        href={`/entity/${encodeURIComponent(slug)}`}
+                        href={`/entitat/${encodeURIComponent(slug)}`}
                         className="text-[11px] text-foreground-subtle hover:text-primary transition-colors truncate max-w-32"
                         title={contact.entity_names[i]}
                       >

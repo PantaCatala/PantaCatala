@@ -4,9 +4,10 @@ import { FeedbackForm } from "@/components/feedback/FeedbackForm";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Feedback | Menjòmetre",
+  title: "Feedback",
   description:
     "Envia suggeriments, reporta errors o proposa millores per a Menjòmetre.",
+  robots: { index: false, follow: false },
 };
 
 export default function FeedbackPage() {

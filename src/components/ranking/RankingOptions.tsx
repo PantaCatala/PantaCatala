@@ -29,7 +29,7 @@ export function RankingOptions({ activeType, params, showAccountability }: Ranki
     if (params.q) p.set("q", params.q);
     if (!showAccountability) p.set("accountability", "1");
     p.set("page", "1");
-    return `/ranking?${p.toString()}`;
+    return `/subvencions?${p.toString()}`;
   })();
 
   return (

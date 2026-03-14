@@ -556,7 +556,7 @@ function GraphCanvasInner(props: GraphCanvasProps) {
     (_: React.MouseEvent, node: Node) => {
       const d = node.data as Record<string, unknown>;
       if (node.type === "entityNode" && d.slug) {
-        router.push(`/entity/${d.slug}`);
+        router.push(`/entitat/${d.slug}`);
       }
       if (node.type === "personNode") {
         router.push(`/xarxa/persona/${encodeURIComponent(d.label as string)}`);

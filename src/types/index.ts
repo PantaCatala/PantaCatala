@@ -176,6 +176,25 @@ export interface Entity {
   exec_compensation_total: number | null;
   exec_comp_to_revenue_pct: number | null;
   exec_comp_to_grants_pct: number | null;
+  total_contracts: number;
+  total_contract_amount: number;
+  total_public_funds: number;
+  sole_source_count: number;
+  sole_source_amount: number;
+  sole_source_pct: number;
+  fragmentation_risk: number;
+  fragmentation_count: number;
+  first_contract_year: number | null;
+  last_contract_year: number | null;
+  primary_organ: string | null;
+  primary_contract_type: string | null;
+  contract_risk_score: number;
+  score_contract_sole_source: number;
+  score_contract_concentration: number;
+  score_contract_fragmentation: number;
+  score_contract_benford: number;
+  score_contract_recurrence: number;
+  score_contract_procedure: number;
   slug_aliases: string[];
   created_at: string;
   updated_at: string;
@@ -235,6 +254,28 @@ export interface EntityYearlyStats {
   grant_count: number;
   departments: string[];
   purposes: string[];
+  contract_count: number;
+  contract_amount: number;
+}
+
+export interface Contract {
+  id: string;
+  entity_id: string;
+  entity_slug: string | null;
+  cif: string | null;
+  codi_expedient: string | null;
+  amount: number;
+  amount_with_vat: number | null;
+  contract_year: number | null;
+  contract_date: string | null;
+  organ: string | null;
+  contract_type: string | null;
+  procedure_type: string | null;
+  cpv_code: string | null;
+  description: string | null;
+  num_bidders: number | null;
+  superseded: boolean;
+  created_at: string;
 }
 
 export interface WhistleblowerReport {

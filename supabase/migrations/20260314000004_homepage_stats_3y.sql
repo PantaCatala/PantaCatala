@@ -1,5 +1,6 @@
 -- Add 3-year recent totals to homepage stats for accurate "per contribuent / any" calculation
 -- Previously divided all-time total (~28.2B over 2016-2026) by single-year declarants, inflating ~10x
+-- Uses 3 complete years before the max year (e.g. 2023-2025, excluding incomplete 2026)
 
 DROP FUNCTION IF EXISTS get_homepage_stats();
 CREATE OR REPLACE FUNCTION get_homepage_stats()
@@ -16,7 +17,8 @@ RETURNS TABLE(
       MIN(ys.year) AS first_year,
       MAX(ys.year) AS last_year
     FROM entity_yearly_stats ys
-    WHERE ys.year >= (SELECT MAX(y2.year) - 2 FROM entity_yearly_stats y2)
+    WHERE ys.year >= (SELECT MAX(y2.year) - 3 FROM entity_yearly_stats y2)
+      AND ys.year < (SELECT MAX(y2.year) FROM entity_yearly_stats y2)
   )
   SELECT
     h.total_amount, h.entity_count, h.grant_count,

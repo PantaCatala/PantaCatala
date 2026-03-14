@@ -141,7 +141,7 @@ export function GrantsSection({ grants, grantCount, grantPage, totalGrantPages, 
               <div className="flex gap-2">
                 {grantPage > 1 && (
                   <Link
-                    href={`/entity/${entityIdentifier}${grantPage > 2 ? `?gp=${grantPage - 1}` : ""}`}
+                    href={`/entitat/${entityIdentifier}${grantPage > 2 ? `?gp=${grantPage - 1}` : ""}`}
                     className="glass-pill text-xs text-primary px-3 py-1"
                   >
                     Anterior
@@ -149,7 +149,7 @@ export function GrantsSection({ grants, grantCount, grantPage, totalGrantPages, 
                 )}
                 {grantPage < totalGrantPages && (
                   <Link
-                    href={`/entity/${entityIdentifier}?gp=${grantPage + 1}`}
+                    href={`/entitat/${entityIdentifier}?gp=${grantPage + 1}`}
                     className="glass-pill text-xs text-primary px-3 py-1"
                   >
                     Seguent

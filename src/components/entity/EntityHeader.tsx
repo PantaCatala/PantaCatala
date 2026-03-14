@@ -107,23 +107,48 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
         {score > 0 && (
           <div className="w-full md:w-64 lg:w-72 border-t md:border-t-0 md:border-l border-white/30 pt-4 md:pt-0 md:pl-6 mt-2 md:mt-0">
             <ScoreBreakdown entity={entity} />
+            {entity.total_contracts > 0 && (entity.sole_source_pct > 0 || entity.fragmentation_count > 0) && (
+              <div className="mt-3 pt-3 border-t border-white/20">
+                <span className={`inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.1em] px-2 py-1 rounded-full ${
+                  entity.sole_source_pct >= 50 ? "bg-red-500/10 text-red-700" :
+                  entity.sole_source_pct >= 25 ? "bg-orange-500/10 text-orange-700" :
+                  "bg-yellow-500/10 text-yellow-700"
+                }`}>
+                  <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                  Risc contractual
+                </span>
+              </div>
+            )}
           </div>
         )}
       </div>
 
       {/* Stats row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-white/30">
+      <div className={`grid grid-cols-2 ${entity.total_contracts > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
         {[
-          { value: formatEuros(entity.total_amount), label: "Total rebut" },
-          { value: formatNumber(entity.total_grants), label: "Subvencions" },
-          { value: String(entity.first_grant_year ?? "-"), label: "Primer any" },
-          { value: String(entity.last_grant_year ?? "-"), label: "Últim any" },
+          ...(entity.total_contracts > 0
+            ? [{ value: formatEuros(entity.total_public_funds || entity.total_amount), label: "Fons públics totals", source: null }]
+            : []),
+          { value: formatEuros(entity.total_amount), label: entity.total_contracts > 0 ? "Subvencions" : "Total rebut", source: "RAISC/BDNS" },
+          ...(entity.total_contracts > 0
+            ? [{ value: formatEuros(entity.total_contract_amount), label: "Contractes", source: "contractes.cat" }]
+            : []),
+          { value: formatNumber(entity.total_grants) + (entity.total_contracts > 0 ? ` + ${formatNumber(entity.total_contracts)}` : ""), label: entity.total_contracts > 0 ? "Subv. + Contr." : "Subvencions", source: null },
+          (() => {
+            const years = [entity.first_grant_year, entity.last_grant_year, entity.first_contract_year, entity.last_contract_year].filter((y): y is number => y != null);
+            const first = years.length > 0 ? Math.min(...years) : null;
+            const last = years.length > 0 ? Math.max(...years) : null;
+            return { value: `${first ?? "-"}–${last ?? "-"}`, label: "Període", source: null };
+          })(),
         ].map((stat) => (
           <div key={stat.label} className="glass-subtle p-3 text-center">
             <p className="text-lg tabular-nums font-heading">
               {stat.value}
             </p>
             <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5">{stat.label}</p>
+            {stat.source && (
+              <p className="text-[9px] text-foreground-subtle/60 mt-0.5">{stat.source}</p>
+            )}
           </div>
         ))}
       </div>
