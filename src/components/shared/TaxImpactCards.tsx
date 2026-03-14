@@ -20,7 +20,7 @@ interface TaxImpactCardsProps {
 export function TaxImpactCards({ totalAmount, calculationAmount, year, firstYear, lastYear, contextLabel, variant }: TaxImpactCardsProps) {
   if (totalAmount <= 0) return null;
 
-  const amountForCalc = calculationAmount ?? totalAmount;
+  const amountForCalc = calculationAmount && calculationAmount > 0 ? calculationAmount : totalAmount;
   const usePeriod = firstYear != null && lastYear != null && firstYear !== lastYear;
   const periodLabel = usePeriod ? `${firstYear}–${lastYear}` : String(year ?? firstYear ?? lastYear ?? "");
 
