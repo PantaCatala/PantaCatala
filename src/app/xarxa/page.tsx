@@ -72,7 +72,7 @@ export default async function XarxaPage() {
             </Link>
 
             {/* Summary stats */}
-            <div className="grid grid-cols-3 gap-4 mt-8 fade-up fade-up-delay-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-8 fade-up fade-up-delay-3">
               <div className="glass p-4">
                 <p className="text-2xl sm:text-3xl tabular-nums font-heading">
                   {totalPeople}

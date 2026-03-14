@@ -595,6 +595,7 @@ function GraphCanvasInner(props: GraphCanvasProps) {
             }}
             maskColor="rgba(0,0,0,0.6)"
             style={{ backgroundColor: "#F4F5F7", border: "1px solid #D1D5DB" }}
+            className="hidden sm:block"
           />
         </ReactFlow>
       </GraphContext.Provider>

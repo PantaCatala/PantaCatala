@@ -278,25 +278,27 @@ export default async function RankingPage({ searchParams }: Props) {
 
         {/* Single filter bar: Type tabs + scrollable year pills */}
         <div className="flex flex-wrap items-center gap-2 mb-4">
-          {TYPE_TABS.map((tab) => {
-            const isActive = activeType === tab.key;
-            const href = tab.key
-              ? `/ranking?type=${tab.key}`
-              : "/ranking";
-            return (
-              <a
-                key={tab.key}
-                href={href}
-                className={`glass-pill px-3 py-1.5 text-xs uppercase tracking-[0.1em] ${
-                  isActive
-                    ? "glass-pill-active"
-                    : "text-foreground-muted hover:text-foreground"
-                }`}
-              >
-                {tab.label}
-              </a>
-            );
-          })}
+          <div className="w-full sm:w-auto overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 sm:flex-wrap">
+            {TYPE_TABS.map((tab) => {
+              const isActive = activeType === tab.key;
+              const href = tab.key
+                ? `/ranking?type=${tab.key}`
+                : "/ranking";
+              return (
+                <a
+                  key={tab.key}
+                  href={href}
+                  className={`glass-pill px-3 py-1.5 text-xs uppercase tracking-[0.1em] whitespace-nowrap ${
+                    isActive
+                      ? "glass-pill-active"
+                      : "text-foreground-muted hover:text-foreground"
+                  }`}
+                >
+                  {tab.label}
+                </a>
+              );
+            })}
+          </div>
 
           <span className="w-px h-5 bg-border-subtle mx-1 hidden sm:block" />
 
