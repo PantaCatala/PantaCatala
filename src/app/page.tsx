@@ -214,7 +214,8 @@ export default async function HomePage() {
         <section className="py-8 px-4">
           <div className="max-w-5xl mx-auto">
             <TaxImpactCards
-              totalAmount={stats.recentAmount}
+              totalAmount={stats.totalAmount}
+              calculationAmount={stats.recentAmount}
               firstYear={stats.recentFirstYear ?? undefined}
               lastYear={stats.recentLastYear ?? undefined}
               contextLabel="subvencions públiques"
