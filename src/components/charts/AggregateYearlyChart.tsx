@@ -43,10 +43,10 @@ export function AggregateYearlyChart({ data, mode }: AggregateYearlyChartProps) 
   });
 
   const title = mode === "contracts-only"
-    ? "Contractes: evolucio anual"
+    ? "Contractes: evolució anual"
     : mode === "grants-only"
-    ? "Subvencions: evolucio anual"
-    : "Evolucio anual";
+    ? "Subvencions: evolució anual"
+    : "Evolució anual";
 
   const subtitle = mode === "contracts-only"
     ? "Import total adjudicat per any"

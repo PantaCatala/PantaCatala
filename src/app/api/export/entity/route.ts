@@ -126,15 +126,16 @@ async function exportContracts(
   let lastId = "00000000-0000-0000-0000-000000000000";
 
   while (true) {
-    const query = supabase
+    let q = supabase
       .from("contracts")
       .select("id, contract_year, amount, amount_with_vat, organ, contract_type, procedure_type, num_bidders, description")
+      .or("superseded.is.null,superseded.eq.false")
       .order("id", { ascending: true })
       .gt("id", lastId)
       .limit(1000);
-    if (entityCif) query.eq("cif", entityCif);
-    else query.eq("entity_slug", entitySlug);
-    const { data, error } = await query;
+    if (entityCif) q = q.eq("cif", entityCif);
+    else q = q.eq("entity_slug", entitySlug);
+    const { data, error } = await q;
 
     if (error) {
       return Response.json({ error: error.message }, { status: 500 });

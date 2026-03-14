@@ -234,8 +234,11 @@ export default async function EntityPage({ params, searchParams }: Props) {
 
   // Redirect old slug URLs to CIF-based URLs
   if (resolved.redirectTo && resolved.redirectTo !== identifier) {
-    const gpParam = grantPage > 1 ? `?gp=${grantPage}` : "";
-    redirect(`/entitat/${resolved.redirectTo}${gpParam}`);
+    const params = new URLSearchParams();
+    if (grantPage > 1) params.set("gp", String(grantPage));
+    if (contractPage > 1) params.set("cp", String(contractPage));
+    const qs = params.toString();
+    redirect(`/entitat/${resolved.redirectTo}${qs ? `?${qs}` : ""}`);
   }
 
   if (!resolved.entity) {
