@@ -79,6 +79,12 @@ async function resolveEntity(identifier: string) {
   return { entity: null, redirectTo: null };
 }
 
+interface GrantFilterParams {
+  gy?: string; // year
+  gq?: string; // search
+  gs?: string; // sort
+}
+
 interface ContractFilterParams {
   cy?: string; // year
   ct?: string; // type
@@ -90,6 +96,7 @@ async function getEntityData(
   entity: Entity,
   grantPage: number,
   contractPage: number,
+  grantFilters: GrantFilterParams,
   contractFilters: ContractFilterParams,
 ) {
   const supabase = createServerClient();
@@ -155,18 +162,37 @@ async function getEntityData(
     { data: organBreakdown },
     { data: rankData },
   ] = await Promise.all([
-    supabase
-      .from("grants")
-      .select("id", { count: "exact", head: true })
-      .eq("entity_id", entity.id)
-      .or("superseded.is.null,superseded.eq.false"),
-    supabase
-      .from("grants")
-      .select("*")
-      .eq("entity_id", entity.id)
-      .or("superseded.is.null,superseded.eq.false")
-      .order("grant_year", { ascending: false })
-      .range(grantOffset, grantOffset + GRANTS_PER_PAGE - 1),
+    (() => {
+      let q = supabase
+        .from("grants")
+        .select("id", { count: "exact", head: true })
+        .eq("entity_id", entity.id)
+        .or("superseded.is.null,superseded.eq.false");
+      if (grantFilters.gy) q = q.eq("grant_year", parseInt(grantFilters.gy, 10));
+      if (grantFilters.gq) q = q.or(`department.ilike.%${grantFilters.gq}%,purpose.ilike.%${grantFilters.gq}%`);
+      return q;
+    })(),
+    (() => {
+      let q = supabase
+        .from("grants")
+        .select("*")
+        .eq("entity_id", entity.id)
+        .or("superseded.is.null,superseded.eq.false");
+      if (grantFilters.gy) q = q.eq("grant_year", parseInt(grantFilters.gy, 10));
+      if (grantFilters.gq) q = q.or(`department.ilike.%${grantFilters.gq}%,purpose.ilike.%${grantFilters.gq}%`);
+      const sort = grantFilters.gs || "year_desc";
+      if (sort === "year_asc") {
+        q = q.order("grant_year", { ascending: true, nullsFirst: false });
+      } else if (sort === "amount_desc") {
+        q = q.order("amount", { ascending: false });
+      } else if (sort === "amount_asc") {
+        q = q.order("amount", { ascending: true });
+      } else {
+        q = q.order("grant_year", { ascending: false, nullsFirst: false });
+      }
+      q = q.range(grantOffset, grantOffset + GRANTS_PER_PAGE - 1);
+      return q;
+    })(),
     buildContractQuery(true),
     buildContractQuery(false),
     supabase
@@ -297,6 +323,13 @@ export default async function EntityPage({ params, searchParams }: Props) {
   const grantPage = Math.max(1, parseInt(String(sp.gp ?? "1"), 10) || 1);
   const contractPage = Math.max(1, parseInt(String(sp.cp ?? "1"), 10) || 1);
 
+  // Grant filter params
+  const grantFilters: GrantFilterParams = {
+    gy: sp.gy ? String(sp.gy) : undefined,
+    gq: sp.gq ? String(sp.gq) : undefined,
+    gs: sp.gs ? String(sp.gs) : undefined,
+  };
+
   // Contract filter params
   const contractFilters: ContractFilterParams = {
     cy: sp.cy ? String(sp.cy) : undefined,
@@ -320,7 +353,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
     notFound();
   }
 
-  const data = await getEntityData(resolved.entity, grantPage, contractPage, contractFilters);
+  const data = await getEntityData(resolved.entity, grantPage, contractPage, grantFilters, contractFilters);
 
   if (!data) {
     notFound();
@@ -432,7 +465,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
         {departments.length > 0 && grantCount > 0 && (
           <div className="glass-subtle p-6 glass-in">
             <h3 className="text-lg font-heading mb-4">
-              Departaments concedents
+              Departaments concedents subvencions
             </h3>
             <div className="space-y-3">
               {departments.map(([dept, amount]: [string, number]) => {
@@ -488,6 +521,9 @@ export default async function EntityPage({ params, searchParams }: Props) {
             grantPage={grantPage}
             totalGrantPages={totalGrantPages}
             entityIdentifier={entityIdentifier}
+            firstYear={entity.first_grant_year ?? 2016}
+            lastYear={entity.last_grant_year ?? 2026}
+            searchParams={spFlat}
           />
         )}
 

@@ -206,13 +206,8 @@ export default async function HomePage() {
               Cerca qualsevol entitat, empresa o organisme. Dades obertes i auditables.
             </p>
 
-            {/* Search — Primary CTA */}
-            <div className="max-w-lg mx-auto fade-up fade-up-delay-3">
-              <SearchAutocomplete />
-            </div>
-
             {/* Inline metrics */}
-            <div className="flex flex-wrap justify-center gap-x-8 gap-y-2 mt-10 fade-up fade-up-delay-3">
+            <div className="flex flex-wrap justify-center gap-x-8 gap-y-2 mb-10 fade-up fade-up-delay-3">
               <div className="text-center">
                 <p className="text-xl sm:text-2xl font-heading text-primary tabular-nums">
                   {formatEuros(totalPublicFunds)}
@@ -237,6 +232,11 @@ export default async function HomePage() {
                   Cobertura temporal
                 </p>
               </div>
+            </div>
+
+            {/* Search — Primary CTA */}
+            <div className="max-w-lg mx-auto relative z-10 fade-up fade-up-delay-3">
+              <SearchAutocomplete />
             </div>
           </div>
         </section>

@@ -1,4 +1,4 @@
-import { formatEuros } from "@/lib/utils";
+import { formatEurosChart } from "@/lib/utils";
 import type { EntityYearlyStats } from "@/types";
 
 interface YearlyChartProps {
@@ -25,6 +25,8 @@ export function YearlyChart({ yearlyStats }: YearlyChartProps) {
   const chartHeight = svgHeight - paddingTop - paddingBottom;
   const barGap = Math.max(4, Math.min(12, chartWidth / barCount * 0.2));
   const barWidth = (chartWidth - barGap * (barCount + 1)) / barCount;
+
+  const yearInterval = barCount > 20 ? 5 : barCount > 12 ? 2 : 1;
 
   return (
     <div className="glass p-6 glass-in">
@@ -107,19 +109,20 @@ export function YearlyChart({ yearlyStats }: YearlyChartProps) {
                 className="fill-foreground-muted"
                 style={{ fontSize: barCount > 6 ? "11px" : "12px", fontFamily: "var(--font-mono, monospace)" }}
               >
-                {formatEuros(totalAmount)}
+                {formatEurosChart(totalAmount)}
               </text>
               {/* Year label */}
-              <text
-                x={x + barWidth / 2}
-                y={paddingTop + chartHeight + 18}
-                textAnchor={barCount > 8 ? "end" : "middle"}
-                className="fill-foreground-subtle"
-                style={{ fontSize: "12px", fontFamily: "var(--font-mono, monospace)" }}
-                transform={barCount > 8 ? `rotate(-45, ${x + barWidth / 2}, ${paddingTop + chartHeight + 18})` : undefined}
-              >
-                {ys.year}
-              </text>
+              {(i % yearInterval === 0 || i === barCount - 1) && (
+                <text
+                  x={x + barWidth / 2}
+                  y={paddingTop + chartHeight + 18}
+                  textAnchor="middle"
+                  className="fill-foreground-subtle"
+                  style={{ fontSize: "11px", fontFamily: "var(--font-mono, monospace)" }}
+                >
+                  {ys.year}
+                </text>
+              )}
             </g>
           );
         })}

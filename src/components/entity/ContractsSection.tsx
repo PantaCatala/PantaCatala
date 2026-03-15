@@ -17,9 +17,12 @@ interface ContractsSectionProps {
 function buildPaginationHref(entityIdentifier: string, page: number, searchParams: Record<string, string>) {
   const params = new URLSearchParams();
   if (page > 1) params.set("cp", String(page));
-  // Preserve grant page
+  // Preserve grant page and filters
   if (searchParams.gp) params.set("gp", searchParams.gp);
-  // Preserve filters
+  for (const key of ["gy", "gq", "gs"]) {
+    if (searchParams[key]) params.set(key, searchParams[key]);
+  }
+  // Preserve contract filters
   for (const key of ["cy", "ct", "cq", "cs"]) {
     if (searchParams[key]) params.set(key, searchParams[key]);
   }

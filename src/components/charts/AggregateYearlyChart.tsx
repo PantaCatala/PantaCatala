@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatEurosChart } from "@/lib/utils";
 
 interface YearlyTotal {
   year: number;
@@ -11,25 +12,6 @@ interface YearlyTotal {
 interface AggregateYearlyChartProps {
   data: YearlyTotal[];
   mode: "stacked" | "grants-only" | "contracts-only";
-}
-
-/** Compact format for chart labels: 1,2B / 340M / 55K / 0 */
-function compactEuros(amount: number): string {
-  if (amount >= 1_000_000_000) {
-    const b = amount / 1_000_000_000;
-    return `${b.toFixed(1).replace(".", ",")}B`;
-  }
-  if (amount >= 1_000_000) {
-    const m = amount / 1_000_000;
-    return m >= 100
-      ? `${Math.round(m)}M`
-      : `${m.toFixed(1).replace(".", ",")}M`;
-  }
-  if (amount >= 1_000) {
-    return `${Math.round(amount / 1_000)}K`;
-  }
-  if (amount === 0) return "0";
-  return `${Math.round(amount)}`;
 }
 
 type Filter = "all" | "grants" | "contracts";
@@ -161,7 +143,7 @@ export function AggregateYearlyChart({ data, mode: initialMode }: AggregateYearl
               className="fill-foreground-subtle"
               style={{ fontSize: "8px", fontFamily: "var(--font-mono, monospace)" }}
             >
-              {compactEuros(val)}
+              {formatEurosChart(val)}
             </text>
           </g>
         ))}
@@ -202,7 +184,7 @@ export function AggregateYearlyChart({ data, mode: initialMode }: AggregateYearl
                     textAnchor="middle" className="fill-foreground-muted"
                     style={{ fontSize: "6px", fontFamily: "var(--font-mono, monospace)" }}
                   >
-                    {compactEuros(d.grantAmount + d.contractAmount)}
+                    {formatEurosChart(d.grantAmount + d.contractAmount)}
                   </text>
                 )}
                 {showYear && (
@@ -235,7 +217,7 @@ export function AggregateYearlyChart({ data, mode: initialMode }: AggregateYearl
                   textAnchor="middle" className="fill-foreground-muted"
                   style={{ fontSize: "6px", fontFamily: "var(--font-mono, monospace)" }}
                 >
-                  {compactEuros(barValue)}
+                  {formatEurosChart(barValue)}
                 </text>
               )}
               {showYear && (

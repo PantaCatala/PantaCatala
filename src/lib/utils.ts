@@ -74,6 +74,24 @@ export function formatEurosExact(amount: number): string {
   }).format(amount);
 }
 
+/** Chart-friendly format with 2 decimals: "819,45 M €", "12,3K €" */
+export function formatEurosChart(amount: number): string {
+  if (amount >= 1_000_000_000) {
+    const b = amount / 1_000_000_000;
+    return `${b.toFixed(2).replace(".", ",")}\u00A0B\u00A0\u20AC`;
+  }
+  if (amount >= 1_000_000) {
+    const m = amount / 1_000_000;
+    return `${m.toFixed(2).replace(".", ",")}\u00A0M\u00A0\u20AC`;
+  }
+  if (amount >= 1_000) {
+    const k = amount / 1_000;
+    return `${k.toFixed(1).replace(".", ",")}K\u00A0\u20AC`;
+  }
+  if (amount === 0) return "0 \u20AC";
+  return `${Math.round(amount)}\u00A0\u20AC`;
+}
+
 export function formatNumber(n: number): string {
   return new Intl.NumberFormat("ca-ES").format(n);
 }
