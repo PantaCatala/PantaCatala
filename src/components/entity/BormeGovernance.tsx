@@ -21,7 +21,7 @@ function formatDate(dateStr: string | null): string {
 }
 
 function personHref(name: string): string {
-  return `/xarxa/persona/${encodeURIComponent(name)}`;
+  return `/xarxa/persona/${encodeURIComponent(name.toUpperCase())}`;
 }
 
 function AdminTable({ admins, showActive }: { admins: BormeAdminSpan[]; showActive?: boolean }) {

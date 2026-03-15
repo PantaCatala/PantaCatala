@@ -63,7 +63,7 @@ export function DecisionMakers({ entity, compensations = [], connectedPersonName
                   <p className="text-foreground font-medium">
                     {connectedPersonNames?.has(normalizeForMatch(dm.name)) ? (
                       <Link
-                        href={`/xarxa/persona/${encodeURIComponent(dm.name)}`}
+                        href={`/xarxa/persona/${encodeURIComponent(dm.name.toUpperCase())}`}
                         className="hover:text-primary transition-colors"
                       >
                         {dm.name}
@@ -115,7 +115,7 @@ export function DecisionMakers({ entity, compensations = [], connectedPersonName
                   {comp.person_name ? (
                     connectedPersonNames?.has(normalizeForMatch(comp.person_name)) ? (
                       <Link
-                        href={`/xarxa/persona/${encodeURIComponent(comp.person_name)}`}
+                        href={`/xarxa/persona/${encodeURIComponent(comp.person_name.toUpperCase())}`}
                         className="hover:text-primary transition-colors"
                       >
                         {comp.person_name}
