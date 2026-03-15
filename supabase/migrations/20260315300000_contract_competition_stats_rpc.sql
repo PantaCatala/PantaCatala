@@ -27,6 +27,8 @@ LANGUAGE sql STABLE AS $$
       COUNT(*) FILTER (WHERE num_bidders = 1
         OR procedure_type = 'Contracte menor'
         OR procedure_type = 'Negociat sense publicitat') AS sole_source_count,
+      -- Contracts just below the €15K minor-contract threshold (Spanish LCSP art. 118)
+      -- suggest potential bid-splitting to avoid competitive procurement requirements
       COUNT(*) FILTER (WHERE amount BETWEEN 14900 AND 15000) AS fragmentation_count,
       MIN(contract_year) AS first_contract_year,
       MAX(contract_year) AS last_contract_year
@@ -44,3 +46,5 @@ LANGUAGE sql STABLE AS $$
     s.last_contract_year
   FROM stats s;
 $$;
+
+GRANT EXECUTE ON FUNCTION get_contract_competition_stats(TEXT, TEXT) TO anon, authenticated;
