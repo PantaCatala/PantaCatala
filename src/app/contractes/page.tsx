@@ -181,43 +181,20 @@ export default async function ContractesPage({ searchParams }: Props) {
 
   const [ranking, yearlyResult, contractsFilters] = await Promise.all([
     hasKeywordFilter ? getFilteredContractsRankingData(params) : getContractsRankingData(params),
-    hasKeywordFilter
-      ? supabase.rpc("search_contracts_yearly", {
-          p_organ: params.organ || null,
-          p_procedure: params.procedure || null,
-        })
-      : supabase.rpc("get_contract_yearly_totals", { p_contract_type: rpcType }),
+    // Chart always uses type-based data, never keyword-filtered
+    supabase.rpc("get_contract_yearly_totals", { p_contract_type: rpcType }),
     getContractsFilterOptions(),
   ]);
 
   const rankingData = ranking;
   const yearlyTotals = yearlyResult.data;
 
-  // Build chart data based on filter mode
-  let contractYearlyData: { year: number; grantAmount: number; contractAmount: number }[] = [];
-  let filteredYearlyData: { year: number; amount: number }[] = [];
-
-  if (hasKeywordFilter) {
-    filteredYearlyData = ((yearlyTotals ?? []) as { year: number; total_amount: number }[])
-      .map((r) => ({
-        year: Number(r.year),
-        amount: Number(r.total_amount),
-      }))
-      .filter((d) => d.year >= 2016 && d.year <= new Date().getFullYear())
-      .sort((a, b) => a.year - b.year);
-  } else {
-    contractYearlyData = ((yearlyTotals ?? []) as { year: number; contract_amount: number }[]).map((r) => ({
-      year: Number(r.year),
-      grantAmount: 0,
-      contractAmount: Number(r.contract_amount),
-    })).filter((d) => d.year >= 2016 && d.year <= new Date().getFullYear());
-  }
-
-  const filterLabel = params.organ
-    ? params.organ
-    : params.procedure
-      ? params.procedure
-      : "";
+  // Chart data: always global or by type
+  const contractYearlyData = ((yearlyTotals ?? []) as { year: number; contract_amount: number }[]).map((r) => ({
+    year: Number(r.year),
+    grantAmount: 0,
+    contractAmount: Number(r.contract_amount),
+  })).filter((d) => d.year >= 2016 && d.year <= new Date().getFullYear());
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -239,49 +216,7 @@ export default async function ContractesPage({ searchParams }: Props) {
           </p>
         </div>
 
-        {/* Filter bar */}
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          <div className="relative flex-1 sm:flex-none">
-            <div className="w-full sm:w-auto overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 sm:flex-wrap scrollbar-hide">
-              {CONTRACT_TYPE_TABS.map((tab) => {
-                const isActive = activeType === tab.key;
-                const href = tab.key
-                  ? `/contractes?type=${tab.key}`
-                  : "/contractes";
-                return (
-                  <a
-                    key={tab.key}
-                    href={href}
-                    className={`glass-pill px-3 py-1.5 text-xs uppercase tracking-[0.1em] whitespace-nowrap ${
-                      isActive
-                        ? "glass-pill-active"
-                        : "text-foreground-muted hover:text-foreground"
-                    }`}
-                  >
-                    {tab.label}
-                  </a>
-                );
-              })}
-            </div>
-            <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-background to-transparent pointer-events-none sm:hidden" />
-          </div>
-        </div>
-
-        {/* Keyword filters */}
-        <ContractsFilterBar
-          organs={contractsFilters.organs}
-          procedures={contractsFilters.procedures}
-        />
-
-        {/* Filtered Yearly Chart */}
-        {filteredYearlyData.length > 0 && (
-          <CategoryYearlyChart
-            data={filteredYearlyData}
-            label={filterLabel}
-          />
-        )}
-
-        {/* Aggregate Contracts Chart (no keyword filter) */}
+        {/* Contracts Yearly Chart (always global or by type) */}
         {contractYearlyData.length > 0 && (
           <AggregateYearlyChart data={contractYearlyData} mode="contracts-only" />
         )}
@@ -298,6 +233,13 @@ export default async function ContractesPage({ searchParams }: Props) {
             Subvencions →
           </Link>
         </div>
+
+        {/* Unified filter bar */}
+        <ContractsFilterBar
+          organs={contractsFilters.organs}
+          procedures={contractsFilters.procedures}
+          typeOptions={CONTRACT_TYPE_TABS}
+        />
 
         <ContractsRankingTable
           entities={rankingData.entities}

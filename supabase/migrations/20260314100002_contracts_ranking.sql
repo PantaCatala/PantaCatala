@@ -28,11 +28,11 @@ CREATE INDEX IF NOT EXISTS idx_entities_contract_risk
 DROP MATERIALIZED VIEW IF EXISTS homepage_stats_mv;
 CREATE MATERIALIZED VIEW homepage_stats_mv AS
 SELECT
-  COALESCE(SUM(total_amount) FILTER (WHERE is_anonymized = FALSE AND is_person = FALSE), 0)::NUMERIC AS total_amount,
+  COALESCE(SUM(total_amount), 0)::NUMERIC AS total_amount,
   COUNT(*) FILTER (WHERE is_anonymized = FALSE AND is_person = FALSE)::BIGINT AS entity_count,
   COALESCE(SUM(total_grants), 0)::BIGINT AS grant_count,
-  COALESCE(SUM(total_contract_amount) FILTER (WHERE is_anonymized = FALSE AND is_person = FALSE), 0)::NUMERIC AS contract_amount,
-  COALESCE(SUM(total_contracts) FILTER (WHERE is_anonymized = FALSE AND is_person = FALSE), 0)::BIGINT AS contract_count,
+  COALESCE(SUM(total_contract_amount), 0)::NUMERIC AS contract_amount,
+  COALESCE(SUM(total_contracts), 0)::BIGINT AS contract_count,
   COUNT(*) FILTER (WHERE is_anonymized = FALSE AND is_person = FALSE AND total_contracts > 0)::BIGINT AS contractor_count
 FROM entities
 WHERE total_grants > 0 OR total_contracts > 0;

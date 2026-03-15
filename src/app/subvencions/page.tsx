@@ -5,7 +5,6 @@ import { RankingTable } from "@/components/ranking/RankingTable";
 import { CategoryYearlyChart } from "@/components/ranking/CategoryYearlyChart";
 import { AggregateYearlyChart } from "@/components/charts/AggregateYearlyChart";
 import { TaxImpactCards } from "@/components/shared/TaxImpactCards";
-import { RankingOptions } from "@/components/ranking/RankingOptions";
 import { GrantsFilterBar } from "@/components/ranking/GrantsFilterBar";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -226,23 +225,6 @@ async function getCategoryYearlyData(type: string) {
     .sort((a, b) => a.year - b.year);
 }
 
-async function getFilteredYearlyData(params: Awaited<Props["searchParams"]>) {
-  const supabase = createServerClient();
-  const { data } = await supabase.rpc("search_grants_yearly", {
-    p_finalitat: params.finalitat || null,
-    p_department: params.department || null,
-  });
-  if (!data) return [];
-
-  return (data as { year: number; total_amount: number }[])
-    .map((r) => ({
-      year: Number(r.year),
-      amount: Number(r.total_amount),
-    }))
-    .filter((d) => d.year >= 2016 && d.year <= new Date().getFullYear())
-    .sort((a, b) => a.year - b.year);
-}
-
 const TYPE_TABS = [
   { key: "", label: "Totes" },
   { key: "fundacions", label: "Fundacions" },
@@ -270,13 +252,11 @@ export default async function RankingPage({ searchParams }: Props) {
     ? TYPE_LABELS[activeType]
     : "complet";
 
-  // Chart data: filtered or standard
+  // Chart data: always global or by type (never filtered by keywords)
   let categoryYearlyData: { year: number; amount: number }[] = [];
   let aggregateYearlyData: { year: number; grantAmount: number; contractAmount: number }[] = [];
 
-  if (hasKeywordFilter) {
-    categoryYearlyData = await getFilteredYearlyData(params);
-  } else if (activeType) {
+  if (activeType) {
     categoryYearlyData = await getCategoryYearlyData(activeType);
   } else {
     const supabase = createServerClient();
@@ -305,11 +285,7 @@ export default async function RankingPage({ searchParams }: Props) {
   }
 
   // Filter label for chart
-  const filterLabel = params.finalitat
-    ? params.finalitat
-    : params.department
-      ? params.department
-      : TYPE_LABELS[activeType] ?? activeType;
+  const filterLabel = TYPE_LABELS[activeType] ?? activeType;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -331,45 +307,50 @@ export default async function RankingPage({ searchParams }: Props) {
           </p>
         </div>
 
-        {/* Single filter bar: Type tabs */}
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          <div className="relative flex-1 sm:flex-none">
-            <div className="w-full sm:w-auto overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 sm:flex-wrap scrollbar-hide">
-              {TYPE_TABS.map((tab) => {
-                const isActive = activeType === tab.key;
-                const href = tab.key
-                  ? `/subvencions?type=${tab.key}`
-                  : "/subvencions";
-                return (
-                  <a
-                    key={tab.key}
-                    href={href}
-                    className={`glass-pill px-3 py-1.5 text-xs uppercase tracking-[0.1em] whitespace-nowrap ${
-                      isActive
-                        ? "glass-pill-active"
-                        : "text-foreground-muted hover:text-foreground"
-                    }`}
-                  >
-                    {tab.label}
-                  </a>
-                );
-              })}
-            </div>
-            <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-background to-transparent pointer-events-none sm:hidden" />
-          </div>
-
-          {/* Options dropdown */}
-          <RankingOptions
-            activeType={activeType}
-            params={params}
-            showAccountability={showAccountability}
+        {/* Category Yearly Chart (type filter) */}
+        {categoryYearlyData.length > 0 && (
+          <CategoryYearlyChart
+            data={categoryYearlyData}
+            label={filterLabel}
           />
+        )}
+
+        {/* Aggregate Yearly Chart for "Totes" (no type) */}
+        {aggregateYearlyData.length > 0 && (
+          <AggregateYearlyChart data={aggregateYearlyData} mode="grants-only" />
+        )}
+
+        {/* Tax Impact — last 3 complete years, excluding current year */}
+        {taxTotal > 0 && (
+          <div className="mb-6">
+            <TaxImpactCards
+              totalAmount={taxTotal}
+              firstYear={taxFirstYear}
+              lastYear={taxLastYear}
+              contextLabel={activeType && TYPE_LABELS[activeType] ? TYPE_LABELS[activeType].toLowerCase() : "subvencions públiques"}
+              variant="compact"
+            />
+          </div>
+        )}
+
+        {/* Cross-link to contracts */}
+        <div className="glass-subtle p-4 mb-6 flex items-center justify-between glass-in">
+          <p className="text-xs text-foreground-muted">
+            Vols veure els contractes públics?
+          </p>
+          <Link
+            href="/contractes"
+            className="text-xs uppercase tracking-[0.12em] text-primary hover:text-primary-light font-semibold transition-colors"
+          >
+            Contractes →
+          </Link>
         </div>
 
-        {/* Keyword filters */}
+        {/* Unified filter bar */}
         <GrantsFilterBar
           finalitats={grantsFilters.finalitats}
           departments={grantsFilters.departments}
+          typeOptions={TYPE_TABS}
         />
 
         {/* Accountability Explainer */}
@@ -421,45 +402,6 @@ export default async function RankingPage({ searchParams }: Props) {
             </p>
           </div>
         )}
-
-        {/* Category Yearly Chart (type filter or keyword filter) */}
-        {categoryYearlyData.length > 0 && (
-          <CategoryYearlyChart
-            data={categoryYearlyData}
-            label={filterLabel}
-          />
-        )}
-
-        {/* Aggregate Yearly Chart for "Totes" tab (no filters) */}
-        {aggregateYearlyData.length > 0 && (
-          <AggregateYearlyChart data={aggregateYearlyData} mode="grants-only" />
-        )}
-
-        {/* Tax Impact — last 3 complete years, excluding current year */}
-        {taxTotal > 0 && (
-          <div className="mb-6">
-            <TaxImpactCards
-              totalAmount={taxTotal}
-              firstYear={taxFirstYear}
-              lastYear={taxLastYear}
-              contextLabel={activeType && TYPE_LABELS[activeType] ? TYPE_LABELS[activeType].toLowerCase() : "subvencions públiques"}
-              variant="compact"
-            />
-          </div>
-        )}
-
-        {/* Cross-link to contracts */}
-        <div className="glass-subtle p-4 mb-6 flex items-center justify-between glass-in">
-          <p className="text-xs text-foreground-muted">
-            Vols veure els contractes públics?
-          </p>
-          <Link
-            href="/contractes"
-            className="text-xs uppercase tracking-[0.12em] text-primary hover:text-primary-light font-semibold transition-colors"
-          >
-            Contractes →
-          </Link>
-        </div>
 
         <RankingTable
           entities={ranking.entities}
