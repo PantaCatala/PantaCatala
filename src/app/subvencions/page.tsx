@@ -145,10 +145,13 @@ async function getCategoryYearlyData(type: string) {
   if (!data) return [];
 
   const key = TYPE_CATEGORY_KEY[type];
-  return (data as Record<string, unknown>[]).map((row) => ({
-    year: Number(row.year),
-    amount: Number(row[key] ?? 0),
-  }));
+  return (data as Record<string, unknown>[])
+    .map((row) => ({
+      year: Number(row.year),
+      amount: Number(row[key] ?? 0),
+    }))
+    .filter((d) => d.year >= 2016)
+    .sort((a, b) => a.year - b.year);
 }
 
 const TYPE_TABS = [

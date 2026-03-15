@@ -56,7 +56,7 @@ export function ContractsRankingTable({
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   async function shareEntity(entity: Entity) {
-    const url = `https://menjometre.cat/entitat/${entity.cif || entity.slug}`;
+    const url = `https://menjometre.cat/entitat/${entity.slug}`;
     const text = `${entity.name} ha rebut ${formatEuros(entity.total_contract_amount)} en contractes públics. ${entity.sole_source_pct > 0 ? `${entity.sole_source_pct.toFixed(0)}% sense competència.` : ""} → ${url}`;
     try {
       await navigator.clipboard.writeText(text);
@@ -116,7 +116,7 @@ export function ContractsRankingTable({
                 </td>
                 <td className="px-3 py-2.5">
                   <Link
-                    href={`/entitat/${entity.cif || entity.slug}`}
+                    href={`/entitat/${entity.slug}`}
                     className="text-primary hover:text-primary-light"
                   >
                     {entity.name}
@@ -172,7 +172,7 @@ export function ContractsRankingTable({
         {entities.map((entity, index) => (
           <Link
             key={entity.id}
-            href={`/entitat/${entity.cif || entity.slug}`}
+            href={`/entitat/${entity.slug}`}
             className="glass glass-hover block p-4"
           >
             <div className="flex items-start gap-3">

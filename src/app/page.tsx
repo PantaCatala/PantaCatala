@@ -98,7 +98,7 @@ async function getStats() {
 function GrantEntityRow({ entity, index, showScore }: { entity: Entity; index: number; showScore?: boolean }) {
   return (
     <Link
-      href={`/entitat/${entity.cif || entity.slug}`}
+      href={`/entitat/${entity.slug}`}
       className="glass glass-hover flex items-center gap-4 p-4 group"
     >
       <span className="text-2xl text-foreground-subtle w-10 text-right tabular-nums font-heading">
@@ -135,7 +135,7 @@ function GrantEntityRow({ entity, index, showScore }: { entity: Entity; index: n
 function ContractEntityRow({ entity, index, showFragmentation }: { entity: Entity; index: number; showFragmentation?: boolean }) {
   return (
     <Link
-      href={`/entitat/${entity.cif || entity.slug}`}
+      href={`/entitat/${entity.slug}`}
       className="glass glass-hover flex items-center gap-4 p-4 group"
     >
       <span className="text-2xl text-foreground-subtle w-10 text-right tabular-nums font-heading">

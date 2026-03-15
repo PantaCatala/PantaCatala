@@ -64,7 +64,7 @@ export default async function sitemap({ id }: { id: number }): Promise<MetadataR
     .range(entityOffset, entityOffset + entityLimit - 1);
 
   for (const entity of entities ?? []) {
-    const identifier = entity.cif || entity.slug;
+    const identifier = entity.slug;
     entries.push({
       url: `https://menjometre.cat/entitat/${identifier}`,
       lastModified,
