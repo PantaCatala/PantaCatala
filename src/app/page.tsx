@@ -7,7 +7,7 @@ import { AggregateYearlyChart } from "@/components/charts/AggregateYearlyChart";
 import { formatEuros, formatNumber, formatDate } from "@/lib/utils";
 import type { Entity } from "@/types";
 
-export const revalidate = 3600; // Cache homepage for 1 hour
+export const revalidate = 60; // Cache homepage for 1 minute (self-heal from failed renders)
 
 async function getStats() {
   const supabase = createServerClient();

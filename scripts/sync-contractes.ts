@@ -34,7 +34,7 @@ interface SodaContract {
   procediment?: string;
   codi_cpv?: string;
   objecte_contracte?: string;
-  nombre_ofertants?: string;
+  ofertes_rebudes?: string;
   numero_lot?: string;
   enllac_publicacio?: { url?: string };
 }
@@ -309,7 +309,7 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
       procedure_type: record.procediment || null,
       cpv_code: record.codi_cpv || null,
       description: record.objecte_contracte || null,
-      num_bidders: record.nombre_ofertants ? parseInt(record.nombre_ofertants, 10) || null : null,
+      num_bidders: record.ofertes_rebudes ? parseInt(record.ofertes_rebudes, 10) || null : null,
       publication_url: record.enllac_publicacio?.url || null,
     });
   }

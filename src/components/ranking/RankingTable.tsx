@@ -448,7 +448,7 @@ export function RankingTable({
                       "molt-alt": "bg-red-500/15 text-red-700",
                     };
                     return (
-                      <span className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-full flex-shrink-0 ${colorMap[cat.key] ?? ""}`}>
+                      <span className={`text-[11px] font-semibold uppercase px-1.5 py-0.5 rounded-full flex-shrink-0 ${colorMap[cat.key] ?? ""}`}>
                         {entity.menjometre_score.toFixed(0)}
                       </span>
                     );
@@ -458,11 +458,11 @@ export function RankingTable({
                   <span className="text-xs tabular-nums font-medium">
                     {formatEuros(entity.total_amount)}
                   </span>
-                  <span className="text-[10px] text-foreground-subtle">
+                  <span className="text-[11px] text-foreground-subtle">
                     {entity.total_grants} subv.
                   </span>
                   {entity.municipality && (
-                    <span className="text-[10px] text-foreground-subtle truncate">
+                    <span className="text-[11px] text-foreground-subtle truncate">
                       {entity.municipality}
                     </span>
                   )}
@@ -552,7 +552,7 @@ export function RankingTable({
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between mt-6">
+        <div className="flex flex-col sm:flex-row items-center sm:justify-between gap-2 mt-6">
           <p className="text-xs text-foreground-subtle uppercase tracking-[0.1em]">
             {startRank + 1}–{Math.min(startRank + PAGE_SIZE, totalCount)} de{" "}
             {totalCount}

@@ -81,7 +81,7 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
           <p className="text-xs uppercase tracking-[0.2em] text-foreground-subtle mb-2">
             Fitxa pública
           </p>
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-heading leading-tight">
+          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-heading leading-tight break-words">
             {entity.name}
             {entity.is_supernode && (
               <span className="ml-2 align-middle inline-block">
@@ -115,7 +115,7 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
                   "bg-yellow-500/10 text-yellow-700"
                 }`}>
                   <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                  Risc contractual
+                  Perfil contractual
                 </span>
               </div>
             )}

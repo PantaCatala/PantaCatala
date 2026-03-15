@@ -189,11 +189,11 @@ export function ContractsRankingTable({
                   <span className="text-xs tabular-nums font-medium">
                     {formatEuros(entity.total_contract_amount)}
                   </span>
-                  <span className="text-[10px] text-foreground-subtle">
+                  <span className="text-[11px] text-foreground-subtle">
                     {entity.total_contracts} contr.
                   </span>
                   {entity.primary_contract_type && (
-                    <span className="text-[10px] text-foreground-subtle">
+                    <span className="text-[11px] text-foreground-subtle">
                       {entity.primary_contract_type}
                     </span>
                   )}
@@ -214,7 +214,7 @@ export function ContractsRankingTable({
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between mt-6">
+        <div className="flex flex-col sm:flex-row items-center sm:justify-between gap-2 mt-6">
           <p className="text-xs text-foreground-subtle uppercase tracking-[0.1em]">
             {startRank + 1}–{Math.min(startRank + PAGE_SIZE, totalCount)} de{" "}
             {totalCount}

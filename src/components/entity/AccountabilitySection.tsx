@@ -101,7 +101,7 @@ export function AccountabilitySection({ entity, financials }: AccountabilitySect
             {avgDep != null && (
               <div>
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="text-foreground-muted">Grau dependència (mitjana)</span>
+                  <span className="text-foreground-muted">Grau dependència de subvencions (mitjana)</span>
                   <span className={`tabular-nums font-medium ${pctTextColor(avgDep, depThresholds)}`}>
                     {formatPct(avgDep)}
                   </span>

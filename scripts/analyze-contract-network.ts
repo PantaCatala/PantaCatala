@@ -2,7 +2,7 @@
  * Contract Network Analysis
  *
  * Analyzes contracts for:
- * 1. Sole-source detection (nombre_ofertants = 1)
+ * 1. Sole-source detection (num_bidders = 1, Contracte menor, Negociat sense publicitat)
  * 2. Contract fragmentation (amounts clustering just below 15K threshold)
  * 3. Shared funder connections (same org gives grants AND contracts to entity)
  *
@@ -50,7 +50,7 @@ async function main() {
   console.log(`  Analyzing ${parseInt(count).toLocaleString()} contracts\n`);
 
   // 1. Sole-source analysis
-  console.log("Step 1: Sole-source analysis (num_bidders = 1)...");
+  console.log("Step 1: Sole-source analysis (num_bidders = 1 OR Contracte menor OR Negociat sense publicitat)...");
 
   if (!isDryRun) {
     // Ensure columns exist
@@ -63,11 +63,11 @@ async function main() {
     runSQL("Update sole-source stats", `
       WITH ss AS (
         SELECT entity_slug,
-          COUNT(*) FILTER (WHERE num_bidders = 1) AS ss_count,
-          COALESCE(SUM(amount) FILTER (WHERE num_bidders = 1), 0) AS ss_amount,
+          COUNT(*) FILTER (WHERE num_bidders = 1 OR procedure_type = 'Contracte menor' OR procedure_type = 'Negociat sense publicitat') AS ss_count,
+          COALESCE(SUM(amount) FILTER (WHERE num_bidders = 1 OR procedure_type = 'Contracte menor' OR procedure_type = 'Negociat sense publicitat'), 0) AS ss_amount,
           COUNT(*) AS total_contracts
         FROM contracts
-        WHERE superseded IS NOT TRUE AND num_bidders IS NOT NULL
+        WHERE superseded IS NOT TRUE
         GROUP BY entity_slug
       )
       UPDATE entities e SET

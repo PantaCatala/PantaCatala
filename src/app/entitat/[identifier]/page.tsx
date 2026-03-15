@@ -113,7 +113,7 @@ async function getEntityData(
   // Build contract query with filters
   const buildContractQuery = (countOnly: boolean) => {
     let query = countOnly
-      ? supabase.from("contracts").select("id", { count: "exact", head: true })
+      ? supabase.from("contracts").select("id", { count: "planned", head: true })
       : supabase.from("contracts").select("*");
 
     // Entity match
@@ -171,7 +171,7 @@ async function getEntityData(
     (() => {
       let q = supabase
         .from("grants")
-        .select("id", { count: "exact", head: true })
+        .select("id", { count: "planned", head: true })
         .eq("entity_id", entity.id)
         .or("superseded.is.null,superseded.eq.false");
       if (grantFilters.gy) q = q.eq("grant_year", parseInt(grantFilters.gy, 10));

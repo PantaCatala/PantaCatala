@@ -30,7 +30,7 @@ export function ContractHighlights({ entity, topOrgan }: ContractHighlightsProps
   if (entity.sole_source_pct > 15) {
     cards.push({
       value: `${entity.sole_source_pct.toFixed(0)}%`,
-      label: `dels contractes sense competència (${entity.sole_source_count.toLocaleString("ca-ES")} amb un únic ofertant)`,
+      label: `dels contractes sense competència (${entity.sole_source_count.toLocaleString("ca-ES")} per adjudicació directa o amb un únic ofertant)`,
       severity: entity.sole_source_pct >= 50 ? "red" : "orange",
     });
   }

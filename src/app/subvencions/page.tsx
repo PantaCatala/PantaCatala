@@ -55,7 +55,7 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
 
   let dbQuery = supabase
     .from("entities")
-    .select(RANKING_COLUMNS, { count: "exact" })
+    .select(RANKING_COLUMNS, { count: "planned" })
     .gt("total_grants", 0)
     .gt("total_amount", 0)
     .eq("is_anonymized", false);
@@ -208,9 +208,9 @@ export default async function RankingPage({ searchParams }: Props) {
     <div className="min-h-screen flex flex-col">
       <Header />
 
-      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 overflow-x-hidden">
         <div className="mb-6">
-          <h1 className="font-heading text-3xl font-bold">
+          <h1 className="font-heading text-2xl sm:text-3xl font-bold">
             Registre d&apos;entitats <em className="italic">{typeLabel}</em>
           </h1>
           <p className="text-foreground-muted text-sm mt-1">
@@ -220,26 +220,29 @@ export default async function RankingPage({ searchParams }: Props) {
 
         {/* Single filter bar: Type tabs */}
         <div className="flex flex-wrap items-center gap-2 mb-4">
-          <div className="w-full sm:w-auto overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 sm:flex-wrap">
-            {TYPE_TABS.map((tab) => {
-              const isActive = activeType === tab.key;
-              const href = tab.key
-                ? `/subvencions?type=${tab.key}`
-                : "/subvencions";
-              return (
-                <a
-                  key={tab.key}
-                  href={href}
-                  className={`glass-pill px-3 py-1.5 text-xs uppercase tracking-[0.1em] whitespace-nowrap ${
-                    isActive
-                      ? "glass-pill-active"
-                      : "text-foreground-muted hover:text-foreground"
-                  }`}
-                >
-                  {tab.label}
-                </a>
-              );
-            })}
+          <div className="relative flex-1 sm:flex-none">
+            <div className="w-full sm:w-auto overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 sm:flex-wrap scrollbar-hide">
+              {TYPE_TABS.map((tab) => {
+                const isActive = activeType === tab.key;
+                const href = tab.key
+                  ? `/subvencions?type=${tab.key}`
+                  : "/subvencions";
+                return (
+                  <a
+                    key={tab.key}
+                    href={href}
+                    className={`glass-pill px-3 py-1.5 text-xs uppercase tracking-[0.1em] whitespace-nowrap ${
+                      isActive
+                        ? "glass-pill-active"
+                        : "text-foreground-muted hover:text-foreground"
+                    }`}
+                  >
+                    {tab.label}
+                  </a>
+                );
+              })}
+            </div>
+            <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-background to-transparent pointer-events-none sm:hidden" />
           </div>
 
           {/* Options dropdown */}

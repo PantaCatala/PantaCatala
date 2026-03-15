@@ -258,6 +258,10 @@ section + section {
   border-top-color: rgba(255, 255, 255, 0.95);
 }
 
+/* Hide scrollbars on horizontal scroll containers */
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+.scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
 /* Reduce GPU-intensive blur on mobile */
 @media (max-width: 640px) {
   .glass, .glass-subtle, .glass-input, .glass-pill, .card-dossier {

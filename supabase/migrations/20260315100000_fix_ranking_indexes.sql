@@ -38,6 +38,11 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_contracts_yearly_type_agg
 ON contracts (contract_type, contract_year) INCLUDE (amount)
 WHERE superseded IS NOT TRUE AND contract_year IS NOT NULL;
 
+-- Contract type filter on ranking page (/contractes?type=obres etc.)
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_entities_contract_type_ranking
+ON entities (primary_contract_type, total_contract_amount DESC)
+WHERE total_contracts > 0 AND is_anonymized = false;
+
 -- Drop old indexes that don't match actual queries
 DROP INDEX IF EXISTS idx_entities_ranking;
 DROP INDEX IF EXISTS idx_entities_contract_amount;

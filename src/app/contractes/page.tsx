@@ -46,7 +46,7 @@ async function getContractsRankingData(params: Awaited<Props["searchParams"]>) {
 
   let dbQuery = supabase
     .from("entities")
-    .select(COLUMNS, { count: "exact" })
+    .select(COLUMNS, { count: "planned" })
     .gt("total_contracts", 0)
     .eq("is_anonymized", false);
 
@@ -118,9 +118,9 @@ export default async function ContractesPage({ searchParams }: Props) {
     <div className="min-h-screen flex flex-col">
       <Header />
 
-      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 overflow-x-hidden">
         <div className="mb-6">
-          <h1 className="font-heading text-3xl font-bold">
+          <h1 className="font-heading text-2xl sm:text-3xl font-bold">
             Contractes públics
           </h1>
           <p className="text-foreground-muted text-sm mt-1">
@@ -130,26 +130,29 @@ export default async function ContractesPage({ searchParams }: Props) {
 
         {/* Filter bar */}
         <div className="flex flex-wrap items-center gap-2 mb-4">
-          <div className="w-full sm:w-auto overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 sm:flex-wrap">
-            {CONTRACT_TYPE_TABS.map((tab) => {
-              const isActive = activeType === tab.key;
-              const href = tab.key
-                ? `/contractes?type=${tab.key}`
-                : "/contractes";
-              return (
-                <a
-                  key={tab.key}
-                  href={href}
-                  className={`glass-pill px-3 py-1.5 text-xs uppercase tracking-[0.1em] whitespace-nowrap ${
-                    isActive
-                      ? "glass-pill-active"
-                      : "text-foreground-muted hover:text-foreground"
-                  }`}
-                >
-                  {tab.label}
-                </a>
-              );
-            })}
+          <div className="relative flex-1 sm:flex-none">
+            <div className="w-full sm:w-auto overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 sm:flex-wrap scrollbar-hide">
+              {CONTRACT_TYPE_TABS.map((tab) => {
+                const isActive = activeType === tab.key;
+                const href = tab.key
+                  ? `/contractes?type=${tab.key}`
+                  : "/contractes";
+                return (
+                  <a
+                    key={tab.key}
+                    href={href}
+                    className={`glass-pill px-3 py-1.5 text-xs uppercase tracking-[0.1em] whitespace-nowrap ${
+                      isActive
+                        ? "glass-pill-active"
+                        : "text-foreground-muted hover:text-foreground"
+                    }`}
+                  >
+                    {tab.label}
+                  </a>
+                );
+              })}
+            </div>
+            <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-background to-transparent pointer-events-none sm:hidden" />
           </div>
         </div>
 
