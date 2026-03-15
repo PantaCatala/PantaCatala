@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(
       (data ?? []).map((e) => ({
-        identifier: e.cif || e.slug,
+        identifier: e.slug,
         name: e.name,
         cif: e.cif,
         total_amount: e.total_amount,

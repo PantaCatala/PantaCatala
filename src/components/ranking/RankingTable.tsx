@@ -86,7 +86,7 @@ export function RankingTable({
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   async function shareEntity(entity: Entity) {
-    const url = `https://menjometre.cat/entitat/${entity.cif || entity.slug}`;
+    const url = `https://menjometre.cat/entitat/${entity.slug}`;
     const score = entity.menjometre_score > 0 ? ` Menjòmetre score: ${entity.menjometre_score.toFixed(1)}` : "";
     const text = `${entity.name} ha rebut ${formatEuros(entity.total_amount)} en subvencions (${entity.first_grant_year ?? ""}–${entity.last_grant_year ?? ""}).${score} → ${url}`;
     try {
@@ -246,7 +246,7 @@ export function RankingTable({
                 </td>
                 <td className="px-3 py-2.5">
                   <Link
-                    href={`/entitat/${entity.cif || entity.slug}`}
+                    href={`/entitat/${entity.slug}`}
                     className="text-primary hover:text-primary-light"
                   >
                     {entity.name}
@@ -427,7 +427,7 @@ export function RankingTable({
         {entities.map((entity, index) => (
           <Link
             key={entity.id}
-            href={`/entitat/${entity.cif || entity.slug}`}
+            href={`/entitat/${entity.slug}`}
             className="glass glass-hover block p-4"
           >
             <div className="flex items-start gap-3">
