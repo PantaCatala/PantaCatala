@@ -2,17 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-
-export interface BormeAdminSpan {
-  person_name: string;
-  person_name_display: string | null;
-  relation_type: string;
-  date_start: string | null;
-  date_end: string | null;
-  source_borme_id: string | null;
-  source_borme_date: string | null;
-  is_active: boolean;
-}
+import type { BormeAdminSpan } from "@/types";
 
 interface BormeGovernanceProps {
   admins: BormeAdminSpan[];
