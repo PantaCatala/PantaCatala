@@ -193,10 +193,6 @@ export default async function HomePage() {
         {/* Hero — Search First */}
         <section className="py-20 sm:py-32 px-4 relative">
           <div className="max-w-3xl mx-auto relative text-center">
-            <p className="text-xs uppercase tracking-[0.3em] text-primary mb-6 fade-up">
-              Observatori independent de subvencions i contractes públics
-            </p>
-
             <h1 className="text-4xl sm:text-6xl lg:text-7xl leading-[0.9] mb-6 font-heading fade-up fade-up-delay-1">
               On van els teus<br />
               <span className="text-primary" style={{ textShadow: "0 0 40px rgba(232,52,46,0.15)" }}>impostos?</span>
