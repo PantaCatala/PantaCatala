@@ -1,6 +1,6 @@
 # Menjometre
 
-Observatori independent de subvencions i contractes públics a Catalunya. Rastreja 336.000 entitats beneficiàries, 19,7M subvencions i 1,5M contractes (desglossats per lot), calcula una puntuació indicant anomalies de concentració i recurrència, i detecta patrons de risc en la contractació pública.
+Observatori independent de subvencions i contractes públics a Catalunya. Rastreja 336.000 entitats beneficiàries, 19,7M subvencions i 1,7M contractes (desglossats per lot), calcula una puntuació indicant anomalies de concentració i recurrència, i detecta patrons de risc en la contractació pública.
 
 Per a la metodologia completa, consulta [/metodologia](https://menjometre.cat/metodologia).
 
@@ -10,7 +10,7 @@ Per a la metodologia completa, consulta [/metodologia](https://menjometre.cat/me
 |------|-----------|---------|------------|
 | **RAISC** | ~19,5M | 2016–2026 | Registre d'Ajuts i Subvencions de Catalunya. Font primària. CIF, geografia (comarca/província/vegueria), jerarquia de finalitats a 3 nivells, tipus de beneficiari. |
 | **BDNS** | ~300K actius | 2022–2026 | Base de Datos Nacional de Subvenciones. API REST pública. CIF, organisme atorgant. Finestra mòbil de 4 anys. |
-| **Contractes.cat** | ~1,5M | 2015–2026 | Contractes públics via SODA API (dataset `ybgg-dgi6`). CIF adjudicatari, tipus de contracte, procediment, número de lot, import sense IVA. Dedup per lot: quan un expedient té lots específics, el registre resum s'elimina. |
+| **Contractes.cat** | ~1,7M | 2015–2026 | Contractes públics via SODA API (dataset `ybgg-dgi6`). CIF adjudicatari, tipus de contracte, procediment, número de lot, import sense IVA. Dedup per lot: quan un expedient té lots específics, el registre resum s'elimina. |
 
 ### Reconciliació
 
@@ -40,7 +40,7 @@ L'script `analyze-contract-network.ts` detecta patrons de risc en la contractaci
 
 - **Fragmentació:** Contractes en el rang 14,9K–15K€ (just sota el llindar de licitació pública de 15K€ sense IVA) amb 3+ contractes per òrgan = alerta de fraccionament.
 - **Finançadors compartits:** Identifica òrgans que atorguen tant subvencions com contractes a la mateixa entitat.
-- **Adjudicació directa:** Contractes amb un sol licitador (`num_bidders = 1`). Nota: el camp està buit al SODA actual.
+- **Adjudicació directa:** Contractes amb un sol licitador (`num_bidders = 1`, disponible per ~388K contractes) o amb procediment de tipus *Contracte menor* / *Negociat sense publicitat*.
 
 ## Classificació d'entitats
 
@@ -121,6 +121,12 @@ npx tsx scripts/analyze-contract-network.ts
 2. Crea una branca per la teva funcionalitat (`git checkout -b feat/la-meva-funcionalitat`)
 3. Assegura't que `npm run build` passa sense errors
 4. Envia un Pull Request amb descripció detallada
+
+## Tests
+
+```bash
+npm run test:e2e    # 23 tests E2E (data accuracy, UI, navigation, contracts, search)
+```
 
 ## Llicència
 

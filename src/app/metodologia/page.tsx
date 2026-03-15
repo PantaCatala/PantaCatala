@@ -54,7 +54,7 @@ export default function MethodologyPage() {
                   3. Contractes.cat — Contractes públics
                 </h3>
                 <p className="text-foreground-muted leading-relaxed">
-                  ~1,5 milions de contractes públics (2015–2026) importats via SODA API
+                  ~1,7 milions de contractes públics (2015–2026) importats via SODA API
                   (dataset <code className="text-xs glass-subtle px-1 py-0.5 rounded">ybgg-dgi6</code>,
                   la mateixa font que{" "}
                   <a href="https://contractes.cat" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">contractes.cat</a>).
@@ -110,11 +110,11 @@ export default function MethodologyPage() {
             </p>
             <ol className="list-decimal list-inside space-y-2 mt-3 ml-2 text-foreground-muted leading-relaxed">
               <li>
-                <strong>Subvencions:</strong> SUM/COUNT agrupat per <code className="text-xs glass-subtle px-1 py-0.5 rounded">entity_slug</code>,
+                <strong>Subvencions:</strong> SUM/COUNT agrupat per <code className="text-xs glass-subtle px-1 py-0.5 rounded">entity_id</code> (clau canònica),
                 excloent registres <code className="text-xs glass-subtle px-1 py-0.5 rounded">superseded = true</code>.
               </li>
               <li>
-                <strong>Contractes:</strong> SUM/COUNT agrupat per <code className="text-xs glass-subtle px-1 py-0.5 rounded">entity_slug</code> des
+                <strong>Contractes:</strong> SUM/COUNT agrupat per <code className="text-xs glass-subtle px-1 py-0.5 rounded">entity_id</code> des
                 de la taula <code className="text-xs glass-subtle px-1 py-0.5 rounded">contracts</code>.
               </li>
               <li>
@@ -126,6 +126,155 @@ export default function MethodologyPage() {
                 refresca per servir estadístiques de la pàgina principal en &lt;100ms.
               </li>
             </ol>
+          </section>
+
+          {/* Entity Normalization */}
+          <section>
+            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
+              Normalització d&apos;entitats
+            </h2>
+            <p className="text-foreground-muted leading-relaxed">
+              Les entitats s&apos;identifiquen mitjançant un procés de normalització en múltiples passos:
+            </p>
+
+            <div className="space-y-3 mt-4 text-foreground-muted leading-relaxed">
+              <div>
+                <strong className="text-foreground">Generació del slug:</strong>{" "}
+                El nom de l&apos;entitat es converteix a majúscules, s&apos;eliminen diacrítics
+                (descomposició NFD), s&apos;estandarditzen sufixos corporatius (S.A.→SA, S.L.→SL,
+                S.C.C.L.→SCCL), i es reemplacen caràcters no alfanumèrics per guions.
+              </div>
+              <div>
+                <strong className="text-foreground">Resolució d&apos;identitat:</strong>{" "}
+                CIF com a identificador primari (estable entre variacions de nom); slug com a
+                fallback quan no hi ha CIF disponible. Les joins internes utilitzen{" "}
+                <code className="text-xs glass-subtle px-1 py-0.5 rounded">entity_id</code> com a clau canònica.
+              </div>
+              <div>
+                <strong className="text-foreground">Beneficiaris no publicables:</strong>{" "}
+                Entitats anonimitzades creades per departament amb{" "}
+                <code className="text-xs glass-subtle px-1 py-0.5 rounded">is_anonymized = true</code>.
+              </div>
+              <div>
+                <strong className="text-foreground">Parsing del BDNS:</strong>{" "}
+                El camp <code className="text-xs glass-subtle px-1 py-0.5 rounded">beneficiario</code> del BDNS
+                conté &quot;NIF/CIF NOM ENTITAT&quot; concatenat. Es separa via regex i el CIF
+                es valida contra patrons espanyols (CIF:{" "}
+                <code className="text-xs glass-subtle px-1 py-0.5 rounded">[A-Z]\d&#123;7,8&#125;[A-Z0-9]?</code>,
+                NIF: <code className="text-xs glass-subtle px-1 py-0.5 rounded">\d&#123;8&#125;[A-Z]</code>).
+              </div>
+            </div>
+          </section>
+
+          {/* Deduplication */}
+          <section>
+            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
+              Deduplicació
+            </h2>
+            <p className="text-foreground-muted leading-relaxed">
+              Cada font de dades té la seva pròpia estratègia de deduplicació, organitzada
+              jeràrquicament:
+            </p>
+
+            <div className="space-y-3 mt-4 text-foreground-muted leading-relaxed">
+              <div>
+                <strong className="text-foreground">RAISC:</strong>{" "}
+                Unicitat per <code className="text-xs glass-subtle px-1 py-0.5 rounded">raisc_clau</code> — prevé
+                la reimportació del mateix registre SODA.
+              </div>
+              <div>
+                <strong className="text-foreground">BDNS:</strong>{" "}
+                Deduplicació en memòria sobre la combinació{" "}
+                <code className="text-xs glass-subtle px-1 py-0.5 rounded">entity_slug|bdns_code|amount|department</code>.
+              </div>
+              <div>
+                <strong className="text-foreground">RAISC↔BDNS:</strong>{" "}
+                La reconciliació marca els registres BDNS com a{" "}
+                <code className="text-xs glass-subtle px-1 py-0.5 rounded">superseded</code> quan el
+                mateix <code className="text-xs glass-subtle px-1 py-0.5 rounded">bdns_code</code> +{" "}
+                <code className="text-xs glass-subtle px-1 py-0.5 rounded">entity_id</code> existeix al RAISC.
+              </div>
+              <div>
+                <strong className="text-foreground">Contractes:</strong>{" "}
+                Deduplicació a dos nivells — primer per CIF:{" "}
+                <code className="text-xs glass-subtle px-1 py-0.5 rounded">(codi_expedient, cif, lot_number)</code> quan
+                el CIF és disponible; fallback per slug:{" "}
+                <code className="text-xs glass-subtle px-1 py-0.5 rounded">(codi_expedient, entity_slug, lot_number)</code>.
+                A més, els registres resum (sense número de lot) s&apos;eliminen quan el
+                mateix expedient té registres específics per lot.
+              </div>
+              <div>
+                <strong className="text-foreground">Entitats:</strong>{" "}
+                Constraint UNIQUE sobre CIF (primari) i sobre slug (secundari).
+              </div>
+            </div>
+          </section>
+
+          {/* Data Validation */}
+          <section>
+            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
+              Validació de dades
+            </h2>
+            <p className="text-foreground-muted leading-relaxed">
+              Regles de validació aplicades durant la importació:
+            </p>
+            <ul className="list-disc list-inside space-y-2 mt-3 ml-2 text-foreground-muted leading-relaxed">
+              <li>Imports ≤ 0 EUR → registre descartat</li>
+              <li>RAISC: anys &lt; 2016 o &gt; 2030 → subvenció descartada</li>
+              <li>CIF amb menys de 6 caràcters → tractat com a nul</li>
+              <li>Contractes: han de tenir almenys un camp d&apos;import (sense IVA o amb IVA)</li>
+            </ul>
+          </section>
+
+          {/* Purpose Hierarchy */}
+          <section>
+            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
+              Jerarquia de finalitats
+            </h2>
+            <p className="text-foreground-muted leading-relaxed">
+              Les subvencions es classifiquen segons una jerarquia de finalitats a 3 nivells:
+            </p>
+            <ul className="list-disc list-inside space-y-2 mt-3 ml-2 text-foreground-muted leading-relaxed">
+              <li>
+                <strong>L0</strong> — <code className="text-xs glass-subtle px-1 py-0.5 rounded">finalitat_publica</code>:{" "}
+                Resultat públic (p.ex. &quot;Educació&quot;)
+              </li>
+              <li>
+                <strong>L1</strong> — <code className="text-xs glass-subtle px-1 py-0.5 rounded">finalitat_rais</code>:{" "}
+                16 categories netes del RAISC — <strong>utilitzada per al càlcul de dominància</strong>
+              </li>
+              <li>
+                <strong>L2</strong> — <code className="text-xs glass-subtle px-1 py-0.5 rounded">subfinalitat</code>:{" "}
+                Sub-categoria específica
+              </li>
+            </ul>
+            <p className="text-foreground-muted leading-relaxed mt-3">
+              El BDNS utilitza <code className="text-xs glass-subtle px-1 py-0.5 rounded">convocatoria</code> (nom
+              de la convocatòria) com a finalitat. Quan{" "}
+              <code className="text-xs glass-subtle px-1 py-0.5 rounded">finalitat_rais</code> no està disponible,
+              s&apos;utilitza el camp genèric <code className="text-xs glass-subtle px-1 py-0.5 rounded">purpose</code>.
+            </p>
+          </section>
+
+          {/* Geographic Data */}
+          <section>
+            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
+              Dades geogràfiques
+            </h2>
+            <div className="space-y-3 text-foreground-muted leading-relaxed">
+              <div>
+                <strong className="text-foreground">Font:</strong>{" "}
+                El RAISC proveeix el camp <code className="text-xs glass-subtle px-1 py-0.5 rounded">codi_territorial</code> (p.ex.
+                &quot;13_08&quot;), mapejat a comarca, província i vegueria via la
+                taula <code className="text-xs glass-subtle px-1 py-0.5 rounded">territorial_mapping</code> (42
+                comarques + 4 províncies).
+              </div>
+              <div>
+                <strong className="text-foreground">Cobertura:</strong>{" "}
+                El BDNS no té geografia; els contractes tampoc. Les entitats hereten
+                la geografia dels seus registres RAISC.
+              </div>
+            </div>
           </section>
 
           {/* Entity vs Person */}
@@ -159,10 +308,26 @@ export default function MethodologyPage() {
             <div className="space-y-3 text-foreground-muted leading-relaxed">
               <div>
                 <strong className="text-foreground">Tercer Sector:</strong>{" "}
-                Classificació en 3 capes: (1) creuament amb 3 registres oficials de la
-                Generalitat — empreses d&apos;inserció, centres especials de treball, entitats
-                jurídiques socials; (2) heurística per CIF per a entitats amb forma jurídica JSA
-                (associacions); (3) detecció per paraules clau al nom de l&apos;entitat.
+                Classificació en 3 capes amb prioritat decreixent:
+                <ol className="list-decimal list-inside mt-2 ml-4 space-y-1 text-sm">
+                  <li>
+                    <strong>Registres oficials</strong> (creuament per CIF): empreses d&apos;inserció
+                    (dataset <code className="text-xs glass-subtle px-1 py-0.5 rounded">d9jt-yqkn</code>),
+                    centres especials de treball (<code className="text-xs glass-subtle px-1 py-0.5 rounded">pr46-nkms</code>),
+                    entitats jurídiques socials (<code className="text-xs glass-subtle px-1 py-0.5 rounded">y6fz-g3ff</code>,
+                    filtrat per classificació + tipus d&apos;entitat).
+                  </li>
+                  <li>
+                    <strong>Heurística CIF:</strong>{" "}
+                    <code className="text-xs glass-subtle px-1 py-0.5 rounded">beneficiary_type = &quot;JSA&quot;</code> (associacions),
+                    excloent entitats públiques (CIF prefix P/Q/S, nom conté AJUNTAMENT,
+                    DIPUTACIÓ, etc.).
+                  </li>
+                  <li>
+                    <strong>Detecció per paraules clau</strong> al nom de l&apos;entitat.
+                  </li>
+                </ol>
+                La capa 1 mai és sobreescrita per la 2 o la 3.
               </div>
               <div>
                 <strong className="text-foreground">Premsa:</strong>{" "}
@@ -185,7 +350,7 @@ export default function MethodologyPage() {
           {/* Contracts Risk Analysis */}
           <section>
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              Indicadors de risc contractual
+              Patrons contractuals
             </h2>
             <p className="text-foreground-muted leading-relaxed">
               A partir de les dades de Contractes.cat, es calculen indicadors de risc
@@ -195,18 +360,22 @@ export default function MethodologyPage() {
 
             <div className="space-y-3 mt-4 text-foreground-muted leading-relaxed">
               <div>
-                <strong className="text-foreground">Fragmentació (fraccionament):</strong>{" "}
-                Contractes en el rang 14.900–15.000 EUR (just sota el llindar de
-                licitació pública obligatòria de 15.000 EUR sense IVA). Quan un òrgan
-                contractant adjudica 3 o més contractes en aquest rang a la mateixa
-                entitat, es marca com a risc de fraccionament. L&apos;indicador es calculat,
-                no prové directament del SODA.
+                <strong className="text-foreground">Adjudicació directa (sole-source):</strong>{" "}
+                Contractes amb un sol licitador (<code className="text-xs glass-subtle px-1 py-0.5 rounded">num_bidders = 1</code>),
+                disponible per ~388.000 contractes. També s&apos;identifiquen mitjançant el tipus
+                de procediment: <em>Contracte menor</em> i <em>Negociat sense publicitat</em>.
+                Quan la mateixa entitat + òrgan acumula 3 o més contractes amb un sol
+                licitador, es nota com a patró de repetició.
               </div>
               <div>
-                <strong className="text-foreground">Adjudicació directa (sole-source):</strong>{" "}
-                Contractes amb un sol licitador. Nota: el camp <code className="text-xs glass-subtle px-1 py-0.5 rounded">num_bidders</code> del
-                SODA està actualment buit per a la majoria de registres, de manera que
-                aquest indicador té cobertura limitada.
+                <strong className="text-foreground">Fragmentació (fraccionament):</strong>{" "}
+                Contractes en el rang 14.900–15.000 EUR (just sota el llindar de
+                licitació pública obligatòria de 15.000 EUR sense IVA, segons l&apos;article
+                118.1 de la LCSP — Llei 9/2017). Quan un òrgan contractant adjudica
+                3 o més contractes en aquest rang a la mateixa entitat, es marca com a
+                risc de fraccionament. Les entitats s&apos;ordenen per nombre absolut de
+                contractes propers al llindar. L&apos;indicador es calculat, no prové
+                directament del SODA.
               </div>
               <div>
                 <strong className="text-foreground">Finançadors compartits:</strong>{" "}
@@ -215,6 +384,15 @@ export default function MethodologyPage() {
                 financera completa entre administració i beneficiari.
               </div>
             </div>
+
+            <p className="text-foreground-muted leading-relaxed mt-4 text-sm">
+              <strong className="text-foreground">Mètriques dinàmiques:</strong>{" "}
+              Les mètriques de competència contractual (<code className="text-xs glass-subtle px-1 py-0.5 rounded">sole_source_pct</code>,{" "}
+              <code className="text-xs glass-subtle px-1 py-0.5 rounded">fragmentation_count</code>, etc.) es calculen
+              dinàmicament via la funció RPC <code className="text-xs glass-subtle px-1 py-0.5 rounded">get_contract_competition_stats</code> en
+              temps de lectura a les fitxes d&apos;entitat, garantint valors sempre actuals
+              sense necessitat de re-executar scripts d&apos;anàlisi.
+            </p>
           </section>
 
           {/* Network / Xarxa */}
