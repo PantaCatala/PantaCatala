@@ -1,8 +1,6 @@
-"use client";
-
-import { useState } from "react";
 import Link from "next/link";
 import { formatEurosExact } from "@/lib/utils";
+import { ContractFilters } from "@/components/entity/ContractFilters";
 import type { Contract } from "@/types";
 
 interface ContractsSectionProps {
@@ -11,52 +9,76 @@ interface ContractsSectionProps {
   contractPage: number;
   totalContractPages: number;
   entityIdentifier: string;
+  firstYear: number;
+  lastYear: number;
+  searchParams: Record<string, string>;
 }
 
-export function ContractsSection({ contracts, contractCount, contractPage, totalContractPages, entityIdentifier }: ContractsSectionProps) {
-  const [expanded, setExpanded] = useState(false);
+function buildPaginationHref(entityIdentifier: string, page: number, searchParams: Record<string, string>) {
+  const params = new URLSearchParams();
+  if (page > 1) params.set("cp", String(page));
+  // Preserve grant page
+  if (searchParams.gp) params.set("gp", searchParams.gp);
+  // Preserve filters
+  for (const key of ["cy", "ct", "cq", "cs"]) {
+    if (searchParams[key]) params.set(key, searchParams[key]);
+  }
+  const qs = params.toString();
+  return `/entitat/${entityIdentifier}${qs ? `?${qs}` : ""}`;
+}
 
-  if (contractCount === 0) return null;
+export function ContractsSection({
+  contracts,
+  contractCount,
+  contractPage,
+  totalContractPages,
+  entityIdentifier,
+  firstYear,
+  lastYear,
+  searchParams,
+}: ContractsSectionProps) {
+  if (contractCount === 0 && contracts.length === 0) return null;
 
   return (
-    <div className="glass p-6 glass-in">
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center justify-between"
-      >
+    <div className="glass p-6 glass-in" id="contractes">
+      <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-heading">
           Registre de contractes
           <span className="text-xs text-foreground-subtle ml-2 font-normal">
             ({contractCount.toLocaleString("ca-ES")} total)
           </span>
         </h3>
-        <span className="text-xs text-primary">
-          {expanded ? "Amaga" : "Mostra"}
-        </span>
-      </button>
+        <a
+          href={`/api/export/entity?id=${entityIdentifier}&type=contracts&format=csv`}
+          className="glass-pill px-2 py-1 text-foreground-muted hover:text-foreground text-[11px]"
+          download
+        >
+          CSV
+        </a>
+      </div>
 
-      {expanded && (
+      <ContractFilters
+        entityIdentifier={entityIdentifier}
+        firstYear={firstYear}
+        lastYear={lastYear}
+      />
+
+      {contracts.length === 0 ? (
+        <p className="text-xs text-foreground-subtle mt-4 py-8 text-center">
+          Cap contracte trobat amb aquests filtres
+        </p>
+      ) : (
         <>
-          <div className="flex justify-end gap-1 mt-2">
-            <a
-              href={`/api/export/entity?id=${entityIdentifier}&type=contracts&format=csv`}
-              className="glass-pill px-2 py-1 text-foreground-muted hover:text-foreground text-[11px]"
-              download
-            >
-              CSV
-            </a>
-          </div>
-
           {/* Desktop table */}
           <div className="hidden sm:block overflow-x-auto mt-4">
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-foreground-subtle uppercase tracking-[0.1em] border-b border-white/30">
+                  <th className="pb-2 pr-4">Descripció</th>
                   <th className="pb-2 pr-4">Data</th>
                   <th className="pb-2 pr-4">Import (sense IVA)</th>
                   <th className="pb-2 pr-4">Organ contractant</th>
                   <th className="pb-2 pr-4">Tipus</th>
-                  <th className="pb-2 pr-4">Procediment</th>
                   <th className="pb-2 w-8"></th>
                 </tr>
               </thead>
@@ -66,25 +88,25 @@ export function ContractsSection({ contracts, contractCount, contractPage, total
                     key={c.id}
                     className="border-b border-white/20 last:border-0"
                   >
-                    <td className="py-2.5 pr-4 text-foreground-muted tabular-nums">
+                    <td className="py-2.5 pr-4 text-foreground-muted max-w-56 truncate" title={c.description ?? undefined}>
+                      {c.description ?? "-"}
+                    </td>
+                    <td className="py-2.5 pr-4 text-foreground-muted tabular-nums whitespace-nowrap">
                       {c.contract_date ? new Date(c.contract_date).toLocaleDateString("ca-ES", { day: "2-digit", month: "2-digit", year: "numeric" }) : c.contract_year ?? "-"}
                     </td>
-                    <td className="py-2.5 pr-4 tabular-nums">
+                    <td className="py-2.5 pr-4 tabular-nums whitespace-nowrap">
                       {formatEurosExact(c.amount)}
                     </td>
-                    <td className="py-2.5 pr-4 text-foreground-muted truncate max-w-48">
+                    <td className="py-2.5 pr-4 text-foreground-muted truncate max-w-40">
                       {c.organ ?? "-"}
                     </td>
-                    <td className="py-2.5 pr-4 text-foreground-muted">
+                    <td className="py-2.5 pr-4 text-foreground-muted whitespace-nowrap">
                       {c.contract_type ?? "-"}
                     </td>
-                    <td className="py-2.5 pr-4 text-foreground-muted truncate max-w-32">
-                      {c.procedure_type ?? "-"}
-                    </td>
                     <td className="py-2.5 text-center">
-                      {c.codi_expedient && (
+                      {c.publication_url && (
                         <a
-                          href={`https://contractaciopublica.cat/ca/cerca?text=${encodeURIComponent(c.codi_expedient)}`}
+                          href={c.publication_url}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-primary hover:text-primary-light text-[11px]"
@@ -104,13 +126,18 @@ export function ContractsSection({ contracts, contractCount, contractPage, total
           <div className="sm:hidden space-y-3 mt-4">
             {contracts.map((c) => (
               <div key={c.id} className="glass-subtle p-3 space-y-1.5">
+                {c.description && (
+                  <p className="text-xs font-medium truncate">{c.description}</p>
+                )}
                 <div className="flex justify-between items-baseline">
-                  <span className="text-xs text-foreground-muted tabular-nums">{c.contract_date ? new Date(c.contract_date).toLocaleDateString("ca-ES", { day: "2-digit", month: "2-digit", year: "numeric" }) : c.contract_year ?? "-"}</span>
+                  <span className="text-xs text-foreground-muted tabular-nums">
+                    {c.contract_date ? new Date(c.contract_date).toLocaleDateString("ca-ES", { day: "2-digit", month: "2-digit", year: "numeric" }) : c.contract_year ?? "-"}
+                  </span>
                   <span className="flex items-baseline gap-2">
                     <span className="text-sm tabular-nums font-medium">{formatEurosExact(c.amount)}</span>
-                    {c.codi_expedient && (
+                    {c.publication_url && (
                       <a
-                        href={`https://contractaciopublica.cat/ca/cerca?text=${encodeURIComponent(c.codi_expedient)}`}
+                        href={c.publication_url}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-primary text-[11px]"
@@ -124,9 +151,6 @@ export function ContractsSection({ contracts, contractCount, contractPage, total
                 {c.contract_type && (
                   <p className="text-[11px] text-foreground-subtle">{c.contract_type}</p>
                 )}
-                {c.description && (
-                  <p className="text-[11px] text-foreground-subtle truncate">{c.description}</p>
-                )}
               </div>
             ))}
           </div>
@@ -135,12 +159,12 @@ export function ContractsSection({ contracts, contractCount, contractPage, total
           {totalContractPages > 1 && (
             <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/20">
               <p className="text-xs text-foreground-subtle uppercase tracking-[0.1em]">
-                Pagina {contractPage} de {totalContractPages}
+                Pàgina {contractPage} de {totalContractPages}
               </p>
               <div className="flex gap-2">
                 {contractPage > 1 && (
                   <Link
-                    href={`/entitat/${entityIdentifier}?cp=${contractPage - 1}`}
+                    href={buildPaginationHref(entityIdentifier, contractPage - 1, searchParams)}
                     className="glass-pill text-xs text-primary px-3 py-1"
                   >
                     Anterior
@@ -148,10 +172,10 @@ export function ContractsSection({ contracts, contractCount, contractPage, total
                 )}
                 {contractPage < totalContractPages && (
                   <Link
-                    href={`/entitat/${entityIdentifier}?cp=${contractPage + 1}`}
+                    href={buildPaginationHref(entityIdentifier, contractPage + 1, searchParams)}
                     className="glass-pill text-xs text-primary px-3 py-1"
                   >
-                    Seguent
+                    Següent
                   </Link>
                 )}
               </div>

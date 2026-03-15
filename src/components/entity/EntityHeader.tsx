@@ -129,11 +129,16 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
           ...(entity.total_contracts > 0
             ? [{ value: formatEuros(entity.total_public_funds || entity.total_amount), label: "Fons públics totals", source: null }]
             : []),
-          { value: formatEuros(entity.total_amount), label: entity.total_contracts > 0 ? "Subvencions" : "Total rebut", source: "RAISC/BDNS" },
+          { value: formatEuros(entity.total_amount), label: entity.total_contracts > 0 ? "Subvencions" : "Total rebut", source: null },
           ...(entity.total_contracts > 0
-            ? [{ value: formatEuros(entity.total_contract_amount), label: "Contractes", source: "contractes.cat" }]
+            ? [{ value: formatEuros(entity.total_contract_amount), label: "Contractes", source: null }]
             : []),
-          { value: formatNumber(entity.total_grants) + (entity.total_contracts > 0 ? ` + ${formatNumber(entity.total_contracts)}` : ""), label: entity.total_contracts > 0 ? "Subv. + Contr." : "Subvencions", source: null },
+          { value: entity.total_grants > 0 && entity.total_contracts > 0
+            ? `${formatNumber(entity.total_grants)} + ${formatNumber(entity.total_contracts)}`
+            : entity.total_contracts > 0
+            ? formatNumber(entity.total_contracts)
+            : formatNumber(entity.total_grants),
+            label: entity.total_grants > 0 && entity.total_contracts > 0 ? "Subv. + Contr." : entity.total_contracts > 0 ? "Contractes" : "Subvencions", source: null },
           (() => {
             const years = [entity.first_grant_year, entity.last_grant_year, entity.first_contract_year, entity.last_contract_year].filter((y): y is number => y != null);
             const first = years.length > 0 ? Math.min(...years) : null;

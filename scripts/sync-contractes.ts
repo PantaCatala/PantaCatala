@@ -27,6 +27,8 @@ interface SodaContract {
   import_adjudicacio_sense?: string;
   import_adjudicacio_amb_iva?: string;
   data_adjudicacio_contracte?: string;
+  data_formalitzacio_contracte?: string;
+  data_publicacio_contracte?: string;
   nom_organ?: string;
   tipus_contracte?: string;
   procediment?: string;
@@ -62,6 +64,14 @@ function slugify(name: string): string {
     .toUpperCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
+    // Normalize corporate suffixes before slug generation
+    .replace(/\bS\.\s*A\.\s*U\b\.?/g, "SAU")
+    .replace(/\bS\.\s*A\b\.?/g, "SA")
+    .replace(/\bS\.\s*L\.\s*U\b\.?/g, "SLU")
+    .replace(/\bS\.\s*L\b\.?/g, "SL")
+    .replace(/\bS\.\s*C\.\s*C\.\s*L\b\.?/g, "SCCL")
+    .replace(/\bS\.\s*C\.\s*P\b\.?/g, "SCP")
+    .replace(/\bS\.\s*C\b\.?/g, "SC")
     .replace(/[^A-Z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 }
@@ -153,8 +163,8 @@ async function fetchSodaPage(offset: number): Promise<SodaContract[]> {
   const params = new URLSearchParams({
     $limit: String(BATCH_SIZE),
     $offset: String(offset),
-    $where: "(import_adjudicacio_sense is not null OR import_adjudicacio_amb_iva is not null) AND data_adjudicacio_contracte is not null",
-    $order: "data_adjudicacio_contracte ASC",
+    $where: "(import_adjudicacio_sense is not null OR import_adjudicacio_amb_iva is not null)",
+    $order: "codi_expedient ASC",
   });
 
   const url = `${SODA_BASE}?${params}`;
@@ -205,41 +215,45 @@ function upsertEntitiesSQL(records: SodaContract[]): number {
     const cif = parseCif(record.identificacio_adjudicatari);
     const slug = slugify(name);
 
-    if (!entityMap.has(slug)) {
-      entityMap.set(slug, { slug, name, cif });
-    } else if (cif && !entityMap.get(slug)!.cif) {
-      entityMap.get(slug)!.cif = cif;
+    // CIF-first: if we have a CIF, use it as key to deduplicate name variants
+    const key = cif || slug;
+    if (!entityMap.has(key)) {
+      entityMap.set(key, { slug, name, cif });
+    } else if (cif && !entityMap.get(key)!.cif) {
+      entityMap.get(key)!.cif = cif;
     }
   }
 
   const entities = Array.from(entityMap.values());
   if (entities.length === 0) return 0;
 
-  // Batch INSERT ON CONFLICT
-  for (let i = 0; i < entities.length; i += SQL_BATCH) {
-    const chunk = entities.slice(i, i + SQL_BATCH);
-    const values = chunk.map(e =>
-      `(${esc(e.slug)}, ${esc(e.name)}, ${esc(e.cif)})`
-    ).join(",\n");
+  const withCif = entities.filter(e => e.cif);
+  const withoutCif = entities.filter(e => !e.cif);
 
-    // Insert without CIF to avoid unique constraint violations on idx_entities_cif_unique
-    // CIF is backfilled separately where entities.cif IS NULL
-    const valuesNoCif = chunk.map(e =>
+  // Pass 1: Entities WITH CIF — CIF is the identity
+  for (let i = 0; i < withCif.length; i += SQL_BATCH) {
+    const chunk = withCif.slice(i, i + SQL_BATCH);
+
+    // Try insert with slug, then update by CIF for existing entities
+    const insertSql = chunk.map(e =>
+      `INSERT INTO entities (slug, name, cif) VALUES (${esc(e.slug)}, ${esc(e.name)}, ${esc(e.cif)}) ON CONFLICT ON CONSTRAINT idx_entities_cif_unique DO UPDATE SET name = EXCLUDED.name;`
+    ).join("\n");
+    runSQLFile(insertSql);
+  }
+
+  // Pass 2: Entities WITHOUT CIF — slug is the identity
+  for (let i = 0; i < withoutCif.length; i += SQL_BATCH) {
+    const chunk = withoutCif.slice(i, i + SQL_BATCH);
+    const values = chunk.map(e =>
       `(${esc(e.slug)}, ${esc(e.name)})`
     ).join(",\n");
 
     const sql = `
       INSERT INTO entities (slug, name)
-      VALUES ${valuesNoCif}
+      VALUES ${values}
       ON CONFLICT (slug) DO NOTHING;
     `;
     runSQLFile(sql);
-
-    // Backfill CIF where null
-    const cifUpdates = chunk.filter(e => e.cif).map(e =>
-      `UPDATE entities SET cif = ${esc(e.cif)} WHERE slug = ${esc(e.slug)} AND cif IS NULL AND NOT EXISTS (SELECT 1 FROM entities WHERE cif = ${esc(e.cif)} AND slug != ${esc(e.slug)});`
-    ).join("\n");
-    if (cifUpdates) runSQLFile(cifUpdates);
   }
 
   return entities.length;
@@ -276,6 +290,11 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
     const cif = parseCif(record.identificacio_adjudicatari);
     const slug = slugify(name);
 
+    // Use fallback dates: adjudicació > formalització > publicació
+    const contractDateStr = record.data_adjudicacio_contracte
+      || record.data_formalitzacio_contracte
+      || record.data_publicacio_contracte;
+
     contracts.push({
       entity_slug: slug,
       cif,
@@ -283,8 +302,8 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
       lot_number: record.numero_lot?.trim() || '',
       amount,
       amount_with_vat: parseAmount(record.import_adjudicacio_amb_iva),
-      contract_year: parseYear(record.data_adjudicacio_contracte),
-      contract_date: parseDate(record.data_adjudicacio_contracte),
+      contract_year: parseYear(contractDateStr),
+      contract_date: parseDate(contractDateStr),
       organ: record.nom_organ || null,
       contract_type: record.tipus_contracte || null,
       procedure_type: record.procediment || null,
@@ -375,7 +394,7 @@ function aggregateContractStats() {
   runSQL(`
     WITH contract_agg AS (
       SELECT cif,
-        SUM(COALESCE(amount_with_vat, amount)) AS total_contract_amount,
+        SUM(amount) AS total_contract_amount,
         COUNT(*) AS total_contracts
       FROM contracts
       WHERE superseded IS NOT TRUE AND cif IS NOT NULL AND cif != ''
@@ -392,7 +411,7 @@ function aggregateContractStats() {
   runSQL(`
     WITH contract_agg_nocif AS (
       SELECT entity_slug,
-        SUM(COALESCE(amount_with_vat, amount)) AS total_contract_amount,
+        SUM(amount) AS total_contract_amount,
         COUNT(*) AS total_contracts
       FROM contracts
       WHERE superseded IS NOT TRUE AND (cif IS NULL OR cif = '')
@@ -418,7 +437,7 @@ function aggregateContractStats() {
   runSQL(`
     WITH yearly_contracts AS (
       SELECT e.id AS entity_id, c.contract_year AS year,
-        SUM(COALESCE(c.amount_with_vat, c.amount)) AS amount, COUNT(*) AS cnt
+        SUM(c.amount) AS amount, COUNT(*) AS cnt
       FROM contracts c
       JOIN entities e ON (c.cif IS NOT NULL AND c.cif != '' AND e.cif = c.cif)
                       OR ((c.cif IS NULL OR c.cif = '') AND e.slug = c.entity_slug AND (e.cif IS NULL OR e.cif = ''))
@@ -472,7 +491,7 @@ async function main() {
       console.log(`  ${record.data_adjudicacio_contracte?.substring(0, 10)} | ${cif || "NO-CIF"} | ${record.denominacio_adjudicatari?.substring(0, 40)} | EUR${record.import_adjudicacio_sense} | ${record.nom_organ?.substring(0, 30)}`);
     }
 
-    const countUrl = `${SODA_BASE}?$select=count(*) as cnt&$where=(import_adjudicacio_sense is not null OR import_adjudicacio_amb_iva is not null) AND data_adjudicacio_contracte is not null`;
+    const countUrl = `${SODA_BASE}?$select=count(*) as cnt&$where=(import_adjudicacio_sense is not null OR import_adjudicacio_amb_iva is not null)`;
     const countResp = await fetch(countUrl);
     const countData = await countResp.json();
     console.log(`\nTotal matching records: ${Number(countData[0]?.cnt ?? 0).toLocaleString()}`);

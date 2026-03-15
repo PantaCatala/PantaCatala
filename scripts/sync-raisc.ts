@@ -149,10 +149,15 @@ async function main() {
         const row = record as unknown as RaiscRow;
 
         const entity = mapToEntity(row);
-        const existing = entityMap.get(entity.slug);
+
+        // CIF-first: use CIF as primary key when available, slug as fallback
+        const entityKey = entity.cif || entity.slug;
+        const existing = entityMap.get(entityKey);
+
         if (!existing) {
-          entityMap.set(entity.slug, entity);
+          entityMap.set(entityKey, entity);
         } else {
+          // Merge: enrich existing entity with missing data
           if (entity.cif && !existing.cif) existing.cif = entity.cif;
           if (entity.comarca && !existing.comarca) {
             existing.comarca = entity.comarca;
@@ -161,7 +166,9 @@ async function main() {
           }
         }
 
-        const grant = mapToGrant(row, entity.slug);
+        // Grant uses the canonical entity's slug (may differ from this row's slug)
+        const canonicalSlug = entityMap.get(entityKey)!.slug;
+        const grant = mapToGrant(row, canonicalSlug);
         if (grant) {
           grants.push(grant);
         } else {

@@ -191,7 +191,7 @@ export default async function HomePage() {
 
       <main className="flex-1">
         {/* Hero — Search First */}
-        <section className="py-20 sm:py-32 px-4 relative overflow-hidden">
+        <section className="py-20 sm:py-32 px-4 relative">
           <div className="max-w-3xl mx-auto relative text-center">
             <p className="text-xs uppercase tracking-[0.3em] text-primary mb-6 fade-up">
               Observatori independent de subvencions i contractes públics

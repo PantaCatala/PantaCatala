@@ -1,6 +1,7 @@
 import { ImageResponse } from "@vercel/og";
 import { createServerClient } from "@/lib/supabase/server";
 import { formatEuros } from "@/lib/utils";
+import { getBestEquivalence } from "@/lib/equivalences";
 
 export const runtime = "edge";
 
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
   }
 
   const supabase = createServerClient();
-  const cols = "name, total_amount, total_grants, menjometre_score, municipality, first_grant_year, last_grant_year";
+  const cols = "name, total_amount, total_grants, menjometre_score, municipality, first_grant_year, last_grant_year, total_contracts, total_contract_amount, total_public_funds";
 
   // Try CIF first, then slug
   let { data: entity } = await supabase
@@ -154,32 +155,46 @@ export async function GET(request: Request) {
         </div>
 
         {/* Stats */}
-        <div style={{ display: "flex", gap: "60px", marginTop: "auto", marginBottom: "20px" }}>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <span style={{ fontSize: "36px", color: scoreColor, fontFamily: "Fraunces" }}>
-              {formatEuros(entity.total_amount)}
-            </span>
-            <span style={{ fontSize: "11px", color: "#8A8580", letterSpacing: "0.2em", textTransform: "uppercase" as const, marginTop: "4px" }}>
-              Total rebut
-            </span>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <span style={{ fontSize: "36px", fontFamily: "Fraunces" }}>
-              {entity.total_grants}
-            </span>
-            <span style={{ fontSize: "11px", color: "#8A8580", letterSpacing: "0.2em", textTransform: "uppercase" as const, marginTop: "4px" }}>
-              Subvencions
-            </span>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <span style={{ fontSize: "36px", fontFamily: "Fraunces" }}>
-              {entity.first_grant_year}–{entity.last_grant_year}
-            </span>
-            <span style={{ fontSize: "11px", color: "#8A8580", letterSpacing: "0.2em", textTransform: "uppercase" as const, marginTop: "4px" }}>
-              Periode
-            </span>
-          </div>
-        </div>
+        {(() => {
+          const hasContracts = (entity.total_contracts ?? 0) > 0;
+          const totalFunds = hasContracts ? (entity.total_public_funds || entity.total_amount) : entity.total_amount;
+          const bestEq = getBestEquivalence(totalFunds);
+          return (
+            <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginTop: "auto", marginBottom: "20px" }}>
+              <div style={{ display: "flex", gap: "60px" }}>
+                <div style={{ display: "flex", flexDirection: "column" }}>
+                  <span style={{ fontSize: "36px", color: scoreColor, fontFamily: "Fraunces" }}>
+                    {formatEuros(totalFunds)}
+                  </span>
+                  <span style={{ fontSize: "11px", color: "#8A8580", letterSpacing: "0.2em", textTransform: "uppercase" as const, marginTop: "4px" }}>
+                    {hasContracts ? "Fons públics" : "Total rebut"}
+                  </span>
+                </div>
+                <div style={{ display: "flex", flexDirection: "column" }}>
+                  <span style={{ fontSize: "36px", fontFamily: "Fraunces" }}>
+                    {entity.total_grants}{hasContracts ? ` + ${entity.total_contracts}` : ""}
+                  </span>
+                  <span style={{ fontSize: "11px", color: "#8A8580", letterSpacing: "0.2em", textTransform: "uppercase" as const, marginTop: "4px" }}>
+                    {hasContracts ? "Subv. + Contr." : "Subvencions"}
+                  </span>
+                </div>
+                <div style={{ display: "flex", flexDirection: "column" }}>
+                  <span style={{ fontSize: "36px", fontFamily: "Fraunces" }}>
+                    {entity.first_grant_year}–{entity.last_grant_year}
+                  </span>
+                  <span style={{ fontSize: "11px", color: "#8A8580", letterSpacing: "0.2em", textTransform: "uppercase" as const, marginTop: "4px" }}>
+                    Periode
+                  </span>
+                </div>
+              </div>
+              {bestEq && (
+                <span style={{ fontSize: "16px", color: "#8A8580", fontStyle: "italic" }}>
+                  Equivalent a {bestEq.count.toLocaleString("ca-ES")} {bestEq.equivalence.label.toLowerCase()}
+                </span>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Bottom tagline */}
         <div style={{

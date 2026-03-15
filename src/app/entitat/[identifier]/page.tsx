@@ -3,9 +3,11 @@ import { createServerClient } from "@/lib/supabase/server";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { EntityHeader } from "@/components/entity/EntityHeader";
+import { HighlightStrip } from "@/components/entity/HighlightStrip";
 import { Menjometriques } from "@/components/entity/Menjometriques";
+import { ContractHighlights } from "@/components/entity/ContractHighlights";
+import { ContractOrganBreakdown } from "@/components/entity/ContractOrganBreakdown";
 import { AccountabilitySection } from "@/components/entity/AccountabilitySection";
-// EntityContact removed — data now shown in RegistryProfile
 import { RegistryProfile } from "@/components/entity/RegistryProfile";
 import { DecisionMakers } from "@/components/entity/DecisionMakers";
 import BormeGovernance from "@/components/entity/BormeGovernance";
@@ -17,10 +19,9 @@ import { ShareCard } from "@/components/sharing/ShareCard";
 import { FloatingShareButton } from "@/components/sharing/FloatingShareButton";
 import { GrantsSection } from "@/components/entity/GrantsSection";
 import { ContractsSection } from "@/components/entity/ContractsSection";
-import { ContractRiskFlags } from "@/components/entity/ContractRiskFlags";
 import { formatEuros, formatEurosExact } from "@/lib/utils";
 import { getBestEquivalence } from "@/lib/equivalences";
-import type { Entity, Grant, Contract, EntityYearlyStats, EntityFinancialYearly, ExecutiveCompensation, BormeAdminSpan } from "@/types";
+import type { Entity, Grant, Contract, EntityYearlyStats, EntityFinancialYearly, ExecutiveCompensation, BormeAdminSpan, ContractOrganBreakdown as ContractOrganBreakdownType, EntityRank } from "@/types";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -78,12 +79,67 @@ async function resolveEntity(identifier: string) {
   return { entity: null, redirectTo: null };
 }
 
-async function getEntityData(entity: Entity, grantPage: number, contractPage: number) {
+interface ContractFilterParams {
+  cy?: string; // year
+  ct?: string; // type
+  cq?: string; // search
+  cs?: string; // sort
+}
+
+async function getEntityData(
+  entity: Entity,
+  grantPage: number,
+  contractPage: number,
+  contractFilters: ContractFilterParams,
+) {
   const supabase = createServerClient();
 
   const grantOffset = (grantPage - 1) * GRANTS_PER_PAGE;
   const contractOffset = (contractPage - 1) * CONTRACTS_PER_PAGE;
   const entityIdentifier = entity.cif || entity.slug;
+
+  // Build contract query with filters
+  const buildContractQuery = (countOnly: boolean) => {
+    let query = countOnly
+      ? supabase.from("contracts").select("id", { count: "exact", head: true })
+      : supabase.from("contracts").select("*");
+
+    // Entity match
+    if (entity.cif) {
+      query = query.eq("cif", entity.cif);
+    } else {
+      query = query.eq("entity_slug", entity.slug);
+    }
+    query = query.or("superseded.is.null,superseded.eq.false");
+
+    // Apply filters
+    if (contractFilters.cy) {
+      query = query.eq("contract_year", parseInt(contractFilters.cy, 10));
+    }
+    if (contractFilters.ct) {
+      query = query.ilike("contract_type", `%${contractFilters.ct}%`);
+    }
+    if (contractFilters.cq) {
+      query = query.or(`description.ilike.%${contractFilters.cq}%,organ.ilike.%${contractFilters.cq}%`);
+    }
+
+    if (!countOnly) {
+      // Sorting
+      const sort = contractFilters.cs || "date_desc";
+      if (sort === "date_asc") {
+        query = query.order("contract_date", { ascending: true, nullsFirst: false });
+      } else if (sort === "amount_desc") {
+        query = query.order("amount", { ascending: false });
+      } else if (sort === "amount_asc") {
+        query = query.order("amount", { ascending: true });
+      } else {
+        query = query.order("contract_date", { ascending: false, nullsFirst: false });
+      }
+      query = query.range(contractOffset, contractOffset + CONTRACTS_PER_PAGE - 1);
+    }
+
+    return query;
+  };
 
   const [
     { count: grantCount },
@@ -96,6 +152,8 @@ async function getEntityData(entity: Entity, grantPage: number, contractPage: nu
     { data: financials },
     { data: compensations },
     { data: bormeAdmins },
+    { data: organBreakdown },
+    { data: rankData },
   ] = await Promise.all([
     supabase
       .from("grants")
@@ -109,20 +167,8 @@ async function getEntityData(entity: Entity, grantPage: number, contractPage: nu
       .or("superseded.is.null,superseded.eq.false")
       .order("grant_year", { ascending: false })
       .range(grantOffset, grantOffset + GRANTS_PER_PAGE - 1),
-    entity.cif
-      ? supabase.from("contracts").select("id", { count: "exact", head: true })
-          .eq("cif", entity.cif).or("superseded.is.null,superseded.eq.false")
-      : supabase.from("contracts").select("id", { count: "exact", head: true })
-          .eq("entity_slug", entity.slug).or("superseded.is.null,superseded.eq.false"),
-    entity.cif
-      ? supabase.from("contracts").select("*")
-          .eq("cif", entity.cif).or("superseded.is.null,superseded.eq.false")
-          .order("contract_year", { ascending: false })
-          .range(contractOffset, contractOffset + CONTRACTS_PER_PAGE - 1)
-      : supabase.from("contracts").select("*")
-          .eq("entity_slug", entity.slug).or("superseded.is.null,superseded.eq.false")
-          .order("contract_year", { ascending: false })
-          .range(contractOffset, contractOffset + CONTRACTS_PER_PAGE - 1),
+    buildContractQuery(true),
+    buildContractQuery(false),
     supabase
       .from("entity_yearly_stats")
       .select("*")
@@ -142,6 +188,13 @@ async function getEntityData(entity: Entity, grantPage: number, contractPage: nu
       .order("year", { ascending: true }),
     supabase.rpc("get_executive_compensations", { p_entity_id: entity.id }),
     supabase.rpc("get_borme_governance", { p_entity_id: entity.id }),
+    supabase.rpc("get_contract_organ_breakdown", {
+      p_cif: entity.cif || null,
+      p_slug: entity.cif ? null : entity.slug,
+    }),
+    supabase.rpc("get_entity_rank", {
+      p_total_public_funds: entity.total_public_funds || entity.total_amount,
+    }),
   ]);
 
   // Resolve related entity names for connections
@@ -174,6 +227,14 @@ async function getEntityData(entity: Entity, grantPage: number, contractPage: nu
       .filter(Boolean) as NetworkConnection[];
   }
 
+  // Parse rank data (RPC returns an array with one row)
+  const rankRow = Array.isArray(rankData) && rankData.length > 0 ? rankData[0] : rankData;
+  const entityRank: EntityRank | null = rankRow ? {
+    rank: Number(rankRow.rank),
+    total_entities: Number(rankRow.total_entities),
+    percentile: Number(rankRow.percentile),
+  } : null;
+
   return {
     entity: entity as Entity,
     entityIdentifier,
@@ -191,6 +252,8 @@ async function getEntityData(entity: Entity, grantPage: number, contractPage: nu
     financials: (financials ?? []) as EntityFinancialYearly[],
     compensations: (compensations ?? []) as ExecutiveCompensation[],
     bormeAdmins: (bormeAdmins ?? []) as BormeAdminSpan[],
+    organBreakdown: (organBreakdown ?? []) as ContractOrganBreakdownType[],
+    entityRank,
   };
 }
 
@@ -234,6 +297,14 @@ export default async function EntityPage({ params, searchParams }: Props) {
   const grantPage = Math.max(1, parseInt(String(sp.gp ?? "1"), 10) || 1);
   const contractPage = Math.max(1, parseInt(String(sp.cp ?? "1"), 10) || 1);
 
+  // Contract filter params
+  const contractFilters: ContractFilterParams = {
+    cy: sp.cy ? String(sp.cy) : undefined,
+    ct: sp.ct ? String(sp.ct) : undefined,
+    cq: sp.cq ? String(sp.cq) : undefined,
+    cs: sp.cs ? String(sp.cs) : undefined,
+  };
+
   const resolved = await resolveEntity(identifier);
 
   // Redirect old slug URLs to CIF-based URLs
@@ -249,13 +320,13 @@ export default async function EntityPage({ params, searchParams }: Props) {
     notFound();
   }
 
-  const data = await getEntityData(resolved.entity, grantPage, contractPage);
+  const data = await getEntityData(resolved.entity, grantPage, contractPage, contractFilters);
 
   if (!data) {
     notFound();
   }
 
-  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins } = data;
+  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank } = data;
   const totalGrantPages = Math.ceil(grantCount / GRANTS_PER_PAGE);
   const totalContractPages = Math.ceil(contractCount / CONTRACTS_PER_PAGE);
 
@@ -294,6 +365,19 @@ export default async function EntityPage({ params, searchParams }: Props) {
     ? { count: best.count, label: best.equivalence.label }
     : undefined;
 
+  // Top organ for ContractHighlights
+  const topOrgan = organBreakdown.length > 0 ? organBreakdown[0] : undefined;
+
+  // Contract year range for filters
+  const contractFirstYear = entity.first_contract_year ?? entity.first_grant_year ?? 2016;
+  const contractLastYear = entity.last_contract_year ?? entity.last_grant_year ?? 2026;
+
+  // Flatten searchParams for ContractsSection
+  const spFlat: Record<string, string> = {};
+  for (const [k, v] of Object.entries(sp)) {
+    if (typeof v === "string") spFlat[k] = v;
+  }
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Organization",
@@ -311,30 +395,41 @@ export default async function EntityPage({ params, searchParams }: Props) {
       />
 
       <main className="flex-1 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        {/* === TIER 1: Primary content — full glass cards === */}
-
         {/* 1. Entity Header */}
         <EntityHeader entity={entity} />
 
-        {/* 2. Share Buttons (above the fold) */}
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-foreground-subtle uppercase tracking-[0.1em]">Comparteix:</span>
-          <ShareButtons url={shareUrl} text={shareText} ogImageUrl={`/api/og?id=${entityIdentifier}`} />
-        </div>
+        {/* 2. HighlightStrip — sole-source alert */}
+        <HighlightStrip entity={entity} />
 
-        {/* 3. Menjometriques (equivalencies — most shareable) */}
+        {/* 3. Menjometriques (equivalencies) */}
         <Menjometriques
           totalAmount={totalFunds}
           entityName={entity.name}
         />
 
-        {/* === TIER 2: Secondary content — glass-subtle === */}
+        {/* 4. ShareButtons — after emotional peak */}
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-foreground-subtle uppercase tracking-[0.1em]">Comparteix:</span>
+          <ShareButtons url={shareUrl} text={shareText} ogImageUrl={`/api/og?id=${entityIdentifier}`} />
+        </div>
 
-        {/* 6. Yearly Evolution */}
+        {/* 5. ContractHighlights — stat callouts */}
+        <ContractHighlights entity={entity} topOrgan={topOrgan} />
+
+        {/* 6. ContractOrganBreakdown — donut + table */}
+        {organBreakdown.length > 0 && (
+          <ContractOrganBreakdown
+            organs={organBreakdown}
+            totalContractAmount={entity.total_contract_amount}
+            totalContracts={entity.total_contracts}
+          />
+        )}
+
+        {/* 7. Yearly Evolution */}
         <YearlyChart yearlyStats={yearlyStats} />
 
-        {/* 7. Department Breakdown */}
-        {departments.length > 0 && (
+        {/* 8. Department Breakdown (only for grant recipients) */}
+        {departments.length > 0 && grantCount > 0 && (
           <div className="glass-subtle p-6 glass-in">
             <h3 className="text-lg font-heading mb-4">
               Departaments concedents
@@ -368,45 +463,48 @@ export default async function EntityPage({ params, searchParams }: Props) {
           </div>
         )}
 
-        {/* 8. Accountability */}
-        <AccountabilitySection entity={entity} financials={financials} />
+        {/* 9. Accountability (only for grant recipients) */}
+        {grantCount > 0 && (
+          <AccountabilitySection entity={entity} financials={financials} />
+        )}
 
-        {/* === TIER 3: Tertiary content — minimal borders, collapsed === */}
-
-        {/* 9a. BORME Governance (official registry data) */}
+        {/* 10. BORME Governance */}
         <BormeGovernance admins={bormeAdmins} entityIdentifier={entityIdentifier} />
 
-        {/* 9b. Decision Makers (enriched data) */}
+        {/* 11. Decision Makers */}
         <DecisionMakers entity={entity} compensations={compensations} connectedPersonNames={connectedPersonNames} />
 
-        {/* 10. Network Connections */}
+        {/* 12. Network Connections */}
         <NetworkConnections connections={connections} />
 
-        {/* 11. Registry Profile (official Generalitat data) */}
+        {/* 13. Registry Profile */}
         <RegistryProfile entity={entity} />
 
-        {/* 12. Grants Register */}
-        <GrantsSection
-          grants={grants}
-          grantCount={grantCount}
-          grantPage={grantPage}
-          totalGrantPages={totalGrantPages}
-          entityIdentifier={entityIdentifier}
-        />
+        {/* 14. Grants Register (only if grants exist) */}
+        {grantCount > 0 && (
+          <GrantsSection
+            grants={grants}
+            grantCount={grantCount}
+            grantPage={grantPage}
+            totalGrantPages={totalGrantPages}
+            entityIdentifier={entityIdentifier}
+          />
+        )}
 
-        {/* 13. Contract Risk Flags */}
-        <ContractRiskFlags entity={entity} />
-
-        {/* 14. Contracts Register */}
+        {/* 15. Contracts Register — always open with filters */}
         <ContractsSection
           contracts={contracts}
           contractCount={contractCount}
           contractPage={contractPage}
           totalContractPages={totalContractPages}
           entityIdentifier={entityIdentifier}
+          firstYear={contractFirstYear}
+          lastYear={contractLastYear}
+          searchParams={spFlat}
         />
 
-        {/* 15. Share Card (visual preview at bottom) */}
+
+        {/* 17. Share Card */}
         <div className="glass-subtle p-8 glass-in">
           <div className="text-center space-y-6">
             <p className="text-lg font-heading">

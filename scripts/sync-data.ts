@@ -35,6 +35,14 @@ function slugify(name: string): string {
     .toUpperCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "") // strip diacritics
+    // Normalize corporate suffixes before slug generation
+    .replace(/\bS\.\s*A\.\s*U\b\.?/g, "SAU")
+    .replace(/\bS\.\s*A\b\.?/g, "SA")
+    .replace(/\bS\.\s*L\.\s*U\b\.?/g, "SLU")
+    .replace(/\bS\.\s*L\b\.?/g, "SL")
+    .replace(/\bS\.\s*C\.\s*C\.\s*L\b\.?/g, "SCCL")
+    .replace(/\bS\.\s*C\.\s*P\b\.?/g, "SCP")
+    .replace(/\bS\.\s*C\b\.?/g, "SC")
     .replace(/[^A-Z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 }
