@@ -348,7 +348,7 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
         cpv_code, description, num_bidders, publication_url)
       VALUES ${values}
       ON CONFLICT (codi_expedient, entity_slug, lot_number) WHERE codi_expedient IS NOT NULL
-      DO NOTHING;
+      DO UPDATE SET num_bidders = EXCLUDED.num_bidders;
     `;
     runSQLFile(sql);
     processed += chunk.length;
