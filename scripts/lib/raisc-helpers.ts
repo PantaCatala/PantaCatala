@@ -110,6 +110,14 @@ export function slugify(name: string): string {
     .toUpperCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "") // strip diacritics
+    // Normalize corporate suffixes before slug generation
+    .replace(/\bS\.\s*A\.\s*U\b\.?/g, "SAU")
+    .replace(/\bS\.\s*A\b\.?/g, "SA")
+    .replace(/\bS\.\s*L\.\s*U\b\.?/g, "SLU")
+    .replace(/\bS\.\s*L\b\.?/g, "SL")
+    .replace(/\bS\.\s*C\.\s*C\.\s*L\b\.?/g, "SCCL")
+    .replace(/\bS\.\s*C\.\s*P\b\.?/g, "SCP")
+    .replace(/\bS\.\s*C\b\.?/g, "SC")
     .replace(/[^A-Z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 }
@@ -385,7 +393,7 @@ export async function upsertEntitiesBatch(
 
   const uniqueByCif = Array.from(cifMap.values());
 
-  // Upsert entities WITH CIF — use CIF as primary key
+  // Upsert entities WITH CIF — CIF is the identity
   for (let i = 0; i < uniqueByCif.length; i += 500) {
     const chunk = uniqueByCif.slice(i, i + 500);
     const result = await withRetry(async () => {
@@ -399,31 +407,45 @@ export async function upsertEntitiesBatch(
           ...(e.comarca ? { comarca: e.comarca } : {}),
           ...(e.beneficiary_type ? { beneficiary_type: e.beneficiary_type } : {}),
         })),
-        { onConflict: "slug", ignoreDuplicates: false }
+        { onConflict: "idx_entities_cif_unique", ignoreDuplicates: false }
       );
     }, 3, "entity-upsert-withCif");
 
     if (result.error) {
-      // On CIF conflict, upsert one-by-one without CIF to avoid blocking
+      // Slug conflict: entity exists with different slug but we matched by CIF
+      // Update individually, keeping existing slug
       if (
-        result.error.message.includes("idx_entities_cif_unique") ||
+        result.error.message.includes("entities_slug_key") ||
         result.error.message.includes("duplicate key")
       ) {
         for (const e of chunk) {
           await withRetry(async () => {
-            const { error: singleErr } = await supabase.from("entities").upsert(
-              {
-                slug: e.slug,
+            // Look up existing entity by CIF, update fields (keep existing slug)
+            const { error: updateErr } = await supabase.from("entities")
+              .update({
                 name: e.name,
-                cif: e.cif,
                 ...(e.comarca_code ? { comarca_code: e.comarca_code } : {}),
                 ...(e.province_code ? { province_code: e.province_code } : {}),
                 ...(e.comarca ? { comarca: e.comarca } : {}),
                 ...(e.beneficiary_type ? { beneficiary_type: e.beneficiary_type } : {}),
-              },
-              { onConflict: "slug", ignoreDuplicates: false }
-            );
-            if (singleErr) console.error(`  Entity upsert single error:`, singleErr.message);
+              })
+              .eq("cif", e.cif!);
+            if (updateErr) {
+              // CIF not found — try inserting with slug conflict handling
+              const { error: upsertErr } = await supabase.from("entities").upsert(
+                {
+                  slug: e.slug,
+                  name: e.name,
+                  cif: e.cif,
+                  ...(e.comarca_code ? { comarca_code: e.comarca_code } : {}),
+                  ...(e.province_code ? { province_code: e.province_code } : {}),
+                  ...(e.comarca ? { comarca: e.comarca } : {}),
+                  ...(e.beneficiary_type ? { beneficiary_type: e.beneficiary_type } : {}),
+                },
+                { onConflict: "slug", ignoreDuplicates: false }
+              );
+              if (upsertErr) console.error(`  Entity upsert single error:`, upsertErr.message);
+            }
           }, 3, "entity-upsert-single");
         }
       } else {
@@ -443,11 +465,30 @@ export async function insertGrantsBatch(
   supabase: SupabaseClient,
   grants: MappedGrant[]
 ) {
-  // Resolve entity_id for each grant
-  const slugSet = new Set(grants.map((g) => g.entity_slug));
+  // Resolve entity_id: CIF-first, slug fallback
+  const cifSet = new Set(grants.map((g) => g.cif).filter(Boolean) as string[]);
+  const slugsWithoutCif = new Set(grants.filter((g) => !g.cif).map((g) => g.entity_slug));
+
+  const cifToEntity = new Map<string, { id: string; slug: string }>();
   const slugToId = new Map<string, string>();
 
-  const slugs = Array.from(slugSet);
+  // CIF lookup
+  const cifs = Array.from(cifSet);
+  for (let i = 0; i < cifs.length; i += 200) {
+    const chunk = cifs.slice(i, i + 200);
+    await withRetry(async () => {
+      const { data } = await supabase
+        .from("entities")
+        .select("id, slug, cif")
+        .in("cif", chunk);
+      for (const e of data ?? []) {
+        if (e.cif) cifToEntity.set(e.cif, { id: e.id, slug: e.slug });
+      }
+    }, 3, "entity-lookup-cif");
+  }
+
+  // Slug fallback lookup (only for grants without CIF)
+  const slugs = Array.from(slugsWithoutCif);
   for (let i = 0; i < slugs.length; i += 200) {
     const chunk = slugs.slice(i, i + 200);
     await withRetry(async () => {
@@ -458,13 +499,17 @@ export async function insertGrantsBatch(
       for (const e of data ?? []) {
         slugToId.set(e.slug, e.id);
       }
-    }, 3, "entity-lookup");
+    }, 3, "entity-lookup-slug");
   }
 
-  const enriched = grants.map((g) => ({
-    ...g,
-    entity_id: slugToId.get(g.entity_slug) || null,
-  }));
+  const enriched = grants.map((g) => {
+    const byCif = g.cif ? cifToEntity.get(g.cif) : null;
+    return {
+      ...g,
+      entity_id: byCif?.id || slugToId.get(g.entity_slug) || null,
+      entity_slug: byCif?.slug || g.entity_slug, // Use canonical slug
+    };
+  });
 
   let processed = 0;
   let skipped = 0;

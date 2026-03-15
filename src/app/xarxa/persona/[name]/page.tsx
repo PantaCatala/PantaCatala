@@ -3,7 +3,7 @@ import Link from "next/link";
 import { createServerClient } from "@/lib/supabase/server";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
-import { formatEuros } from "@/lib/utils";
+import { formatEuros, formatEurosChart } from "@/lib/utils";
 import { parseDecisionMakers } from "@/lib/parse-decision-makers";
 import type { Metadata } from "next";
 
@@ -165,7 +165,7 @@ export default async function PersonProfilePage({ params }: Props) {
               {displayName}
             </h1>
             <p className="text-foreground-muted text-sm max-w-xl leading-relaxed fade-up fade-up-delay-2">
-              Persona vinculada a {entities.length} entitat{entities.length > 1 ? "s" : ""} receptora{entities.length > 1 ? "es" : ""} de fons públics.
+              Persona vinculada a {entities.length} entitat{entities.length > 1 ? "s" : ""} receptora{entities.length > 1 ? "es" : ""} de subvencions i contractes públics.
             </p>
 
             {/* Summary stats */}
@@ -180,7 +180,7 @@ export default async function PersonProfilePage({ params }: Props) {
               </div>
               <div className="glass p-4">
                 <p className="text-2xl sm:text-3xl tabular-nums font-heading">
-                  {formatEuros(totalAmount)}
+                  {formatEurosChart(totalAmount)}
                 </p>
                 <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-1">
                   Subvencions
@@ -189,7 +189,7 @@ export default async function PersonProfilePage({ params }: Props) {
               {hasContracts && (
                 <div className="glass p-4">
                   <p className="text-2xl sm:text-3xl tabular-nums font-heading">
-                    {formatEuros(totalContractAmount)}
+                    {formatEurosChart(totalContractAmount)}
                   </p>
                   <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-1">
                     Contractes
@@ -198,7 +198,7 @@ export default async function PersonProfilePage({ params }: Props) {
               )}
               <div className="glass p-4">
                 <p className="text-2xl sm:text-3xl tabular-nums text-primary font-heading">
-                  {hasContracts ? formatEuros(totalPublicFunds) : totalGrants.toLocaleString("ca-ES")}
+                  {hasContracts ? formatEurosChart(totalPublicFunds) : totalGrants.toLocaleString("ca-ES")}
                 </p>
                 <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-1">
                   {hasContracts ? "Fons públics totals" : "Ajuts totals"}
@@ -248,11 +248,11 @@ export default async function PersonProfilePage({ params }: Props) {
                           {entity.personRole ?? "—"}
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums text-foreground-muted">
-                          {formatEuros(entity.total_amount)}
+                          {formatEurosChart(entity.total_amount)}
                         </td>
                         {hasContracts && (
                           <td className="px-4 py-3 text-right tabular-nums text-foreground-muted hidden sm:table-cell">
-                            {Number(entity.total_contract_amount) > 0 ? formatEuros(Number(entity.total_contract_amount)) : "—"}
+                            {Number(entity.total_contract_amount) > 0 ? formatEurosChart(Number(entity.total_contract_amount)) : "—"}
                           </td>
                         )}
                         <td className="px-4 py-3 text-right tabular-nums hidden md:table-cell">
@@ -330,7 +330,7 @@ export default async function PersonProfilePage({ params }: Props) {
                           </td>
                           <td className="px-4 py-3 text-right tabular-nums text-foreground-muted hidden md:table-cell">
                             {role.entity_total_public_funds && Number(role.entity_total_public_funds) > 0
-                              ? formatEuros(Number(role.entity_total_public_funds))
+                              ? formatEurosChart(Number(role.entity_total_public_funds))
                               : "—"}
                           </td>
                         </tr>

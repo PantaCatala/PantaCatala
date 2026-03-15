@@ -25,7 +25,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run preview",
+    command: "npx next dev",
     url: "http://localhost:3000",
     reuseExistingServer: true,
     timeout: 180_000,

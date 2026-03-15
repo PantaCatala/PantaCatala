@@ -111,7 +111,7 @@ function main() {
   runSQL("CIF-based contract totals", `
     WITH contract_agg AS (
       SELECT cif,
-        SUM(COALESCE(amount_with_vat, amount)) AS total_contract_amount,
+        SUM(amount) AS total_contract_amount,
         COUNT(*) AS total_contracts
       FROM contracts
       WHERE superseded IS NOT TRUE AND cif IS NOT NULL AND cif != ''
@@ -127,7 +127,7 @@ function main() {
   runSQL("Slug-fallback contract totals", `
     WITH contract_agg_nocif AS (
       SELECT entity_slug,
-        SUM(COALESCE(amount_with_vat, amount)) AS total_contract_amount,
+        SUM(amount) AS total_contract_amount,
         COUNT(*) AS total_contracts
       FROM contracts
       WHERE superseded IS NOT TRUE AND (cif IS NULL OR cif = '')
@@ -158,7 +158,7 @@ function main() {
   runSQL("Insert contract-only yearly rows", `
     WITH yearly_contracts AS (
       SELECT e.id AS entity_id, c.contract_year AS year,
-        SUM(COALESCE(c.amount_with_vat, c.amount)) AS amount, COUNT(*) AS cnt
+        SUM(c.amount) AS amount, COUNT(*) AS cnt
       FROM contracts c
       JOIN entities e ON (c.cif IS NOT NULL AND c.cif != '' AND e.cif = c.cif)
                       OR ((c.cif IS NULL OR c.cif = '') AND e.slug = c.entity_slug AND (e.cif IS NULL OR e.cif = ''))
@@ -177,7 +177,7 @@ function main() {
   runSQL("Update yearly contract stats", `
     WITH yearly_contracts AS (
       SELECT e.id AS entity_id, c.contract_year AS year,
-        SUM(COALESCE(c.amount_with_vat, c.amount)) AS amount, COUNT(*) AS cnt
+        SUM(c.amount) AS amount, COUNT(*) AS cnt
       FROM contracts c
       JOIN entities e ON (c.cif IS NOT NULL AND c.cif != '' AND e.cif = c.cif)
                       OR ((c.cif IS NULL OR c.cif = '') AND e.slug = c.entity_slug AND (e.cif IS NULL OR e.cif = ''))

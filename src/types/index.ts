@@ -334,6 +334,23 @@ export interface BormeAdminSpan {
 }
 
 // ============================================================
+// Contract breakdown types
+// ============================================================
+
+export interface ContractOrganBreakdown {
+  organ: string;
+  total_amount: number;
+  contract_count: number;
+  pct: number;
+}
+
+export interface EntityRank {
+  rank: number;
+  total_entities: number;
+  percentile: number;
+}
+
+// ============================================================
 // Scoring types
 // ============================================================
 

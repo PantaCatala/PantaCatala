@@ -1,4 +1,4 @@
-import { formatEuros } from "@/lib/utils";
+import { formatEurosChart } from "@/lib/utils";
 
 interface YearlyData {
   year: number;
@@ -26,6 +26,9 @@ export function CategoryYearlyChart({ data, label }: CategoryYearlyChartProps) {
   const barCount = data.length;
   const barGap = Math.max(6, Math.min(16, chartWidth / barCount * 0.25));
   const barWidth = (chartWidth - barGap * (barCount + 1)) / barCount;
+
+  // Only show year labels every N years to avoid overlap
+  const yearInterval = barCount > 20 ? 5 : barCount > 12 ? 2 : 1;
 
   // Y axis grid (4 steps)
   const ySteps = 4;
@@ -75,7 +78,7 @@ export function CategoryYearlyChart({ data, label }: CategoryYearlyChartProps) {
               className="fill-foreground-subtle"
               style={{ fontSize: "9px", fontFamily: "var(--font-mono, monospace)" }}
             >
-              {formatEuros(val)}
+              {formatEurosChart(val)}
             </text>
           </g>
         ))}
@@ -106,18 +109,20 @@ export function CategoryYearlyChart({ data, label }: CategoryYearlyChartProps) {
                 className="fill-foreground-muted"
                 style={{ fontSize: barCount > 6 ? "8px" : "10px", fontFamily: "var(--font-mono, monospace)" }}
               >
-                {formatEuros(d.amount)}
+                {formatEurosChart(d.amount)}
               </text>
               {/* Year label */}
-              <text
-                x={x + barWidth / 2}
-                y={paddingTop + chartHeight + 18}
-                textAnchor="middle"
-                className="fill-foreground-muted"
-                style={{ fontSize: "11px", fontFamily: "var(--font-mono, monospace)" }}
-              >
-                {d.year}
-              </text>
+              {(i % yearInterval === 0 || i === barCount - 1) && (
+                <text
+                  x={x + barWidth / 2}
+                  y={paddingTop + chartHeight + 18}
+                  textAnchor="middle"
+                  className="fill-foreground-muted"
+                  style={{ fontSize: "11px", fontFamily: "var(--font-mono, monospace)" }}
+                >
+                  {d.year}
+                </text>
+              )}
             </g>
           );
         })}
