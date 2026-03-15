@@ -55,13 +55,12 @@ export function getScoreCategory(score: number): ScoreCategoryInfo {
 // ============================================================
 
 export function formatEuros(amount: number): string {
-  if (amount >= 1_000_000_000) {
-    const b = amount / 1_000_000_000;
-    return `${b.toFixed(2).replace(".", ",")}\u00A0B\u00A0\u20AC`;
-  }
   if (amount >= 1_000_000) {
     const m = amount / 1_000_000;
-    return `${m.toFixed(2).replace(".", ",")}\u00A0M\u00A0\u20AC`;
+    const formatted = m >= 1_000
+      ? Math.round(m).toLocaleString("ca-ES")
+      : m.toFixed(2).replace(".", ",");
+    return `${formatted}\u00A0M\u00A0\u20AC`;
   }
   if (amount >= 1_000) {
     return `${(amount / 1_000).toFixed(2).replace(".", ",")}K\u00A0\u20AC`;
@@ -80,13 +79,12 @@ export function formatEurosExact(amount: number): string {
 
 /** Chart-friendly format with 2 decimals: "819,45 M €", "12,3K €" */
 export function formatEurosChart(amount: number): string {
-  if (amount >= 1_000_000_000) {
-    const b = amount / 1_000_000_000;
-    return `${b.toFixed(2).replace(".", ",")}\u00A0B\u00A0\u20AC`;
-  }
   if (amount >= 1_000_000) {
     const m = amount / 1_000_000;
-    return `${m.toFixed(2).replace(".", ",")}\u00A0M\u00A0\u20AC`;
+    const formatted = m >= 1_000
+      ? Math.round(m).toLocaleString("ca-ES")
+      : m.toFixed(2).replace(".", ",");
+    return `${formatted}\u00A0M\u00A0\u20AC`;
   }
   if (amount >= 1_000) {
     const k = amount / 1_000;

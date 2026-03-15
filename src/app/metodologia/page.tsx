@@ -710,7 +710,17 @@ export default function MethodologyPage() {
               Codi font
             </h2>
             <p className="text-foreground-muted leading-relaxed">
-              Projecte open source. Aquesta web ha estat creada al 100% amb IA a instrucció de{" "}
+              Projecte open source. Inspirat per la feina de{" "}
+              <a href="https://subvencions.cat" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">subvencions.cat</a>
+              {" "}i{" "}
+              <a href="https://contractes.cat" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">contractes.cat</a>
+              {" "}de{" "}
+              <a href="https://github.com/gerardcl" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">Gerard Castillo</a>,
+              que va obrir el camí fent accessibles les dades obertes de subvencions i
+              contractes públics a Catalunya.
+            </p>
+            <p className="text-foreground-muted leading-relaxed mt-2">
+              Aquesta web ha estat creada al 100% amb IA a instrucció de{" "}
               <a href="https://segellfosc.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light">Segell Fosc</a>
               {" "}&mdash; &ldquo;Vanitas delenda est&rdquo;.
             </p>

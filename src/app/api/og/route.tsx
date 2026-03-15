@@ -124,7 +124,7 @@ export async function GET(request: Request) {
                 Menjòmetre
               </span>
               <span style={{ fontSize: "12px", color: "#8A8580", letterSpacing: "0.2em", textTransform: "uppercase" as const, marginTop: "2px" }}>
-                Observatori de subvencions públiques
+                El cercador de menjadores
               </span>
             </div>
           </div>

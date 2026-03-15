@@ -28,7 +28,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL("https://menjometre.cat"),
   title: {
-    default: "Menjòmetre — Observatori de subvencions públiques de Catalunya",
+    default: "Menjòmetre — El cercador de menjadores",
     template: "%s | Menjòmetre",
   },
   description:
@@ -43,13 +43,13 @@ export const metadata: Metadata = {
     type: "website",
     locale: "ca_ES",
     siteName: "Menjòmetre",
-    images: [{ url: "/og-default.png", width: 1200, height: 630 }],
+    images: [{ url: "/opengraph-image", width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
     site: "@menjometre",
     creator: "@menjometre",
-    images: ["/og-default.png"],
+    images: ["/opengraph-image"],
   },
 };
 
