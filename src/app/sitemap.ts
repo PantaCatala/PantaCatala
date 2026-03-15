@@ -58,7 +58,7 @@ export default async function sitemap({ id }: { id: number }): Promise<MetadataR
 
   const { data: entities } = await supabase
     .from("entities")
-    .select("slug, cif")
+    .select("slug")
     .gt("total_grants", 0)
     .order("id", { ascending: true })
     .range(entityOffset, entityOffset + entityLimit - 1);
