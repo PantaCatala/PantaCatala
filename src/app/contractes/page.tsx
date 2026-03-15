@@ -2,8 +2,11 @@ import { createServerClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import { ContractsRankingTable } from "@/components/ranking/ContractsRankingTable";
 import { AggregateYearlyChart } from "@/components/charts/AggregateYearlyChart";
+import { CategoryYearlyChart } from "@/components/ranking/CategoryYearlyChart";
+import { ContractsFilterBar } from "@/components/ranking/ContractsFilterBar";
 import type { Entity } from "@/types";
 import type { Metadata } from "next";
 
@@ -32,6 +35,8 @@ interface Props {
     q?: string;
     period?: string;
     type?: string;
+    organ?: string;
+    procedure?: string;
   }>;
 }
 
@@ -92,10 +97,80 @@ async function getContractsRankingData(params: Awaited<Props["searchParams"]>) {
   };
 }
 
+async function getFilteredContractsRankingData(params: Awaited<Props["searchParams"]>) {
+  const supabase = createServerClient();
+  const page = parseInt(params.page ?? "1", 10);
+  const sort = params.sort ?? "total_contract_amount";
+  const order = params.order ?? "desc";
+  const ascending = order === "asc";
+  const offset = (page - 1) * PAGE_SIZE;
+
+  const rpcSort = sort === "total_contracts" ? "total_contracts" : sort === "name" ? "name" : "total_amount";
+
+  const { data, error } = await supabase.rpc("search_contracts_entities", {
+    p_organ: params.organ || null,
+    p_procedure: params.procedure || null,
+    p_sort: rpcSort,
+    p_ascending: ascending,
+    p_limit: PAGE_SIZE,
+    p_offset: offset,
+  });
+
+  if (error) {
+    console.error("Filtered contracts ranking error:", error);
+    return { entities: [], totalCount: 0, page, totalPages: 0 };
+  }
+
+  const rows = data ?? [];
+  const totalCount = rows.length > 0 ? Number(rows[0].total_count) : 0;
+
+  const entities = rows.map((r: Record<string, unknown>) => ({
+    id: r.entity_id,
+    slug: r.slug,
+    name: r.name,
+    cif: r.cif,
+    total_contract_amount: Number(r.matched_amount),
+    total_contracts: Number(r.matched_contracts),
+    municipality: r.municipality,
+    primary_contract_type: r.primary_contract_type,
+  })) as unknown as Entity[];
+
+  return {
+    entities,
+    totalCount,
+    page,
+    totalPages: Math.ceil(totalCount / PAGE_SIZE),
+  };
+}
+
+async function getContractsFilterOptions() {
+  const supabase = createServerClient();
+
+  const [{ data: organs }, { data: procedures }] = await Promise.all([
+    supabase.rpc("get_contract_organ_options"),
+    supabase.rpc("get_contract_procedure_options"),
+  ]);
+
+  return {
+    organs: (organs ?? []).map((o: { organ: string; contract_count: number }) => ({
+      value: o.organ,
+      label: o.organ,
+      count: Number(o.contract_count),
+    })),
+    procedures: (procedures ?? []).map((p: { procedure_type: string; contract_count: number }) => ({
+      value: p.procedure_type,
+      label: p.procedure_type,
+      count: Number(p.contract_count),
+    })),
+  };
+}
+
 export default async function ContractesPage({ searchParams }: Props) {
   const params = await searchParams;
   const activeType = params.type ?? "";
+  const hasKeywordFilter = !!(params.organ || params.procedure);
   const supabase = createServerClient();
+
   // Map tab key to DB contract_type value
   const contractTypeMap: Record<string, string> = {
     serveis: "Serveis",
@@ -104,30 +179,63 @@ export default async function ContractesPage({ searchParams }: Props) {
   };
   const rpcType = contractTypeMap[activeType] ?? null;
 
-  const [ranking, yearlyResult] = await Promise.allSettled([
-    getContractsRankingData(params),
-    supabase.rpc("get_contract_yearly_totals", { p_contract_type: rpcType }),
+  const [ranking, yearlyResult, contractsFilters] = await Promise.all([
+    hasKeywordFilter ? getFilteredContractsRankingData(params) : getContractsRankingData(params),
+    hasKeywordFilter
+      ? supabase.rpc("search_contracts_yearly", {
+          p_organ: params.organ || null,
+          p_procedure: params.procedure || null,
+        })
+      : supabase.rpc("get_contract_yearly_totals", { p_contract_type: rpcType }),
+    getContractsFilterOptions(),
   ]);
-  if (ranking.status === "rejected") throw ranking.reason;
-  const rankingData = ranking.value;
-  const yearlyTotals = yearlyResult.status === "fulfilled" ? yearlyResult.value.data : null;
-  const contractYearlyData = ((yearlyTotals ?? []) as { year: number; contract_amount: number }[]).map((r) => ({
-    year: Number(r.year),
-    grantAmount: 0,
-    contractAmount: Number(r.contract_amount),
-  })).filter((d) => d.year >= 2016 && d.year <= new Date().getFullYear());
+
+  const rankingData = ranking;
+  const yearlyTotals = yearlyResult.data;
+
+  // Build chart data based on filter mode
+  let contractYearlyData: { year: number; grantAmount: number; contractAmount: number }[] = [];
+  let filteredYearlyData: { year: number; amount: number }[] = [];
+
+  if (hasKeywordFilter) {
+    filteredYearlyData = ((yearlyTotals ?? []) as { year: number; total_amount: number }[])
+      .map((r) => ({
+        year: Number(r.year),
+        amount: Number(r.total_amount),
+      }))
+      .filter((d) => d.year >= 2016 && d.year <= new Date().getFullYear())
+      .sort((a, b) => a.year - b.year);
+  } else {
+    contractYearlyData = ((yearlyTotals ?? []) as { year: number; contract_amount: number }[]).map((r) => ({
+      year: Number(r.year),
+      grantAmount: 0,
+      contractAmount: Number(r.contract_amount),
+    })).filter((d) => d.year >= 2016 && d.year <= new Date().getFullYear());
+  }
+
+  const filterLabel = params.organ
+    ? params.organ
+    : params.procedure
+      ? params.procedure
+      : "";
 
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
 
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 overflow-x-hidden">
-        <div className="mb-6">
+        <Breadcrumbs items={[
+          { label: "Inici", href: "/" },
+          { label: "Contractes" },
+        ]} />
+
+        <div className="mb-6 mt-4">
           <h1 className="font-heading text-2xl sm:text-3xl font-bold">
             Contractes públics
           </h1>
           <p className="text-foreground-muted text-sm mt-1">
-            {rankingData.totalCount.toLocaleString("ca-ES")} adjudicataris · Dades acumulades
+            {rankingData.totalCount.toLocaleString("ca-ES")} adjudicataris
+            {hasKeywordFilter ? " coincidents" : ""} · Dades acumulades
           </p>
         </div>
 
@@ -159,7 +267,21 @@ export default async function ContractesPage({ searchParams }: Props) {
           </div>
         </div>
 
-        {/* Aggregate Contracts Chart */}
+        {/* Keyword filters */}
+        <ContractsFilterBar
+          organs={contractsFilters.organs}
+          procedures={contractsFilters.procedures}
+        />
+
+        {/* Filtered Yearly Chart */}
+        {filteredYearlyData.length > 0 && (
+          <CategoryYearlyChart
+            data={filteredYearlyData}
+            label={filterLabel}
+          />
+        )}
+
+        {/* Aggregate Contracts Chart (no keyword filter) */}
         {contractYearlyData.length > 0 && (
           <AggregateYearlyChart data={contractYearlyData} mode="contracts-only" />
         )}

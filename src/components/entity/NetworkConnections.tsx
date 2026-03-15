@@ -48,7 +48,7 @@ export function NetworkConnections({ connections }: NetworkConnectionsProps) {
                 <li key={conn.id} className="flex items-center justify-between text-xs border-l border-border pl-3 py-1">
                   <div>
                     <Link
-                      href={`/entitat/${conn.related_entity.slug}`}
+                      href={`/entitat/${conn.related_entity.slug.toLowerCase()}`}
                       className="text-primary hover:text-primary-light underline underline-offset-2 transition-colors font-medium"
                     >
                       {conn.related_entity.name}

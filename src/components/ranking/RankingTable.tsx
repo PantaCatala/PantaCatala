@@ -248,7 +248,7 @@ export function RankingTable({
                 </td>
                 <td className="px-3 py-2.5">
                   <Link
-                    href={`/entitat/${entity.slug}`}
+                    href={`/entitat/${entity.slug.toLowerCase()}`}
                     className="text-primary hover:text-primary-light"
                   >
                     {entity.name}
@@ -429,7 +429,7 @@ export function RankingTable({
         {entities.map((entity, index) => (
           <Link
             key={entity.id}
-            href={`/entitat/${entity.slug}`}
+            href={`/entitat/${entity.slug.toLowerCase()}`}
             className="glass glass-hover block p-4"
           >
             <div className="flex items-start gap-3">

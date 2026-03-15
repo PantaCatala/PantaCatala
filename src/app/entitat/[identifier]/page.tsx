@@ -24,6 +24,7 @@ import { getBestEquivalence } from "@/lib/equivalences";
 import type { Entity, Grant, Contract, EntityYearlyStats, EntityFinancialYearly, ExecutiveCompensation, BormeAdminSpan, ContractOrganBreakdown as ContractOrganBreakdownType, EntityRank } from "@/types";
 import type { Metadata } from "next";
 import Link from "next/link";
+import Breadcrumbs from "@/components/Breadcrumbs";
 
 const GRANTS_PER_PAGE = 50;
 const CONTRACTS_PER_PAGE = 50;
@@ -51,7 +52,7 @@ async function resolveEntity(identifier: string) {
   // CIF found — redirect to slug-based canonical URL
   if (byCif) return { entity: byCif as Entity, redirectTo: byCif.slug };
 
-  // Try slug — slug IS canonical, no redirect
+  // Try slug (exact match first, then uppercase for lowercase URLs)
   const { data: bySlug } = await supabase
     .from("entities")
     .select("*")
@@ -59,6 +60,19 @@ async function resolveEntity(identifier: string) {
     .single();
 
   if (bySlug) return { entity: bySlug as Entity, redirectTo: null };
+
+  // Try uppercase slug (handles lowercase URL → uppercase DB slug)
+  const upperSlug = identifier.toUpperCase();
+  if (upperSlug !== identifier) {
+    const { data: byUpperSlug } = await supabase
+      .from("entities")
+      .select("*")
+      .eq("slug", upperSlug)
+      .single();
+
+    // Found via uppercase — redirect to lowercase canonical URL
+    if (byUpperSlug) return { entity: byUpperSlug as Entity, redirectTo: identifier.toLowerCase() };
+  }
 
   // Try slug redirect table — redirect to current slug (avoids double hop)
   const { data: redirectRow } = await supabase
@@ -331,7 +345,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `${entity.name} | ${totalLabel}`,
     description: `${entity.name} ha rebut ${totalLabel} a Catalunya.${hasContracts ? ` (${formatEuros(entity.total_amount)} subvencions + ${formatEuros(entity.total_contract_amount)} contractes)` : ""}`,
     alternates: {
-      canonical: `/entitat/${entity.slug}`,
+      canonical: `/entitat/${entity.slug.toLowerCase()}`,
     },
     openGraph: {
       title: `${entity.name} — ${totalLabel}`,
@@ -368,6 +382,21 @@ export default async function EntityPage({ params, searchParams }: Props) {
     cs: sp.cs ? String(sp.cs) : undefined,
   };
 
+  // Redirect uppercase slug URLs to lowercase canonical URLs
+  if (identifier !== identifier.toLowerCase() && !identifier.match(/^[A-Z]\d{7}[A-Z0-9]$/)) {
+    const redirectParams = new URLSearchParams();
+    if (grantPage > 1) redirectParams.set("gp", String(grantPage));
+    if (contractPage > 1) redirectParams.set("cp", String(contractPage));
+    for (const key of ["gy", "gq", "gs"] as const) {
+      if (sp[key]) redirectParams.set(key, String(sp[key]));
+    }
+    for (const key of ["cy", "ct", "cq", "cs"] as const) {
+      if (sp[key]) redirectParams.set(key, String(sp[key]));
+    }
+    const qs = redirectParams.toString();
+    redirect(`/entitat/${identifier.toLowerCase()}${qs ? `?${qs}` : ""}`);
+  }
+
   const resolved = await resolveEntity(identifier);
 
   // Redirect CIF URLs to slug-based canonical URLs, preserving all params
@@ -384,7 +413,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
       if (sp[key]) redirectParams.set(key, String(sp[key]));
     }
     const qs = redirectParams.toString();
-    redirect(`/entitat/${resolved.redirectTo}${qs ? `?${qs}` : ""}`);
+    redirect(`/entitat/${resolved.redirectTo.toLowerCase()}${qs ? `?${qs}` : ""}`);
   }
 
   if (!resolved.entity) {
@@ -428,7 +457,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
   const breakdownParts = [`${formatEuros(entity.total_amount)} subvencions`];
   if (hasContracts) breakdownParts.push(`${formatEuros(entity.total_contract_amount)} contractes`);
   const shareText = `${entity.name} ha rebut ${formatEuros(totalFunds)} en fons públics (${periodLabel}).\n${breakdownParts.join(" + ")}.\n\nOn van els teus impostos?\n#Menjòmetre #TransparenciaCat`;
-  const shareUrl = `https://menjometre.cat/entitat/${entityIdentifier}`;
+  const shareUrl = `https://menjometre.cat/entitat/${entityIdentifier.toLowerCase()}`;
 
   // Get top equivalence for share card (deterministic)
   const best = getBestEquivalence(totalFunds);
@@ -454,7 +483,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
     "@type": "Organization",
     name: entity.name,
     ...(entity.cif ? { identifier: entity.cif } : {}),
-    url: `https://menjometre.cat/entitat/${entity.slug}`,
+    url: `https://menjometre.cat/entitat/${entity.slug.toLowerCase()}`,
   };
 
   return (
@@ -462,10 +491,16 @@ export default async function EntityPage({ params, searchParams }: Props) {
       <Header />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
 
       <main className="flex-1 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <Breadcrumbs items={[
+          { label: "Inici", href: "/" },
+          { label: "Subvencions", href: "/subvencions" },
+          { label: entity.name },
+        ]} />
+
         {/* 1. Entity Header */}
         <EntityHeader entity={entity} />
 

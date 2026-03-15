@@ -224,7 +224,7 @@ export default async function PersonProfilePage({ params }: Props) {
                 </thead>
                 <tbody>
                   {entitiesWithRoles.map((entity) => {
-                    const entityLink = `/entitat/${encodeURIComponent(entity.entity_cif || entity.entity_slug)}`;
+                    const entityLink = `/entitat/${encodeURIComponent((entity.entity_cif || entity.entity_slug).toLowerCase())}`;
 
                     return (
                       <tr
@@ -300,7 +300,7 @@ export default async function PersonProfilePage({ params }: Props) {
                           <td className="px-4 py-3">
                             {role.entity_slug ? (
                               <Link
-                                href={`/entitat/${encodeURIComponent(role.entity_slug)}`}
+                                href={`/entitat/${encodeURIComponent(role.entity_slug.toLowerCase())}`}
                                 className="text-primary hover:text-primary-light underline underline-offset-2 transition-colors font-medium"
                               >
                                 {role.company_name}

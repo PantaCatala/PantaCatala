@@ -7,7 +7,7 @@
     "node": ">=20 <25"
   },
   "scripts": {
-    "dev": "next dev --webpack",
+    "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "preview": "next build && next start",
@@ -18,7 +18,9 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.99.0",
     "@types/d3-force": "^3.0.10",
+    "@vercel/analytics": "^2.0.1",
     "@vercel/og": "^0.11.1",
+    "@vercel/speed-insights": "^2.0.0",
     "@xyflow/react": "^12.10.1",
     "csv-parse": "^6.1.0",
     "d3-force": "^3.0.0",

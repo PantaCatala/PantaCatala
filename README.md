@@ -1,6 +1,6 @@
 # Menjometre
 
-Observatori independent de subvencions i contractes públics a Catalunya. Rastreja 336.000 entitats beneficiàries, 19,7M subvencions i 1,7M contractes (desglossats per lot), calcula una puntuació indicant anomalies de concentració i recurrència, i detecta patrons de risc en la contractació pública.
+Observatori independent de subvencions i contractes públics a Catalunya. Rastreja 477.000 entitats beneficiàries, 19,7M subvencions i 1,54M contractes (desglossats per lot, deduplicats per CIF), calcula una puntuació indicant anomalies de concentració i recurrència, i detecta patrons de risc en la contractació pública.
 
 Per a la metodologia completa, consulta [/metodologia](https://menjometre.cat/metodologia).
 
@@ -10,7 +10,7 @@ Per a la metodologia completa, consulta [/metodologia](https://menjometre.cat/me
 |------|-----------|---------|------------|
 | **RAISC** | ~19,5M | 2016–2026 | Registre d'Ajuts i Subvencions de Catalunya. Font primària. CIF, geografia (comarca/província/vegueria), jerarquia de finalitats a 3 nivells, tipus de beneficiari. |
 | **BDNS** | ~300K actius | 2022–2026 | Base de Datos Nacional de Subvenciones. API REST pública. CIF, organisme atorgant. Finestra mòbil de 4 anys. |
-| **Contractes.cat** | ~1,7M | 2015–2026 | Contractes públics via SODA API (dataset `ybgg-dgi6`). CIF adjudicatari, tipus de contracte, procediment, número de lot, import sense IVA. Dedup per lot: quan un expedient té lots específics, el registre resum s'elimina. |
+| **Contractes.cat** | ~1,54M | 2015–2026 | Contractes públics via SODA API (dataset `ybgg-dgi6`). CIF adjudicatari, tipus de contracte, procediment, número de lot, import sense IVA. Dedup per lot i per CIF (entitats amb múltiples slugs es consoliden). Vista materialitzada `contract_yearly_stats_mv` per a estadístiques anuals. |
 
 ### Reconciliació
 
@@ -118,9 +118,9 @@ npx tsx scripts/analyze-contract-network.ts
 ## Com contribuir
 
 1. Fes un fork del repositori
-2. Crea una branca per la teva funcionalitat (`git checkout -b feat/la-meva-funcionalitat`)
+2. Clona el teu fork i crea una branca (`git checkout -b feat/la-meva-funcionalitat`)
 3. Assegura't que `npm run build` passa sense errors
-4. Envia un Pull Request amb descripció detallada
+4. Envia un Pull Request al repositori original amb descripció detallada
 
 ## Tests
 

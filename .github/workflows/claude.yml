@@ -13,6 +13,7 @@ on:
 jobs:
   # Auto-review on every PR opened/updated
   auto-review:
+    name: "Claude Code Review"
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:

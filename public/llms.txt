@@ -1,0 +1,31 @@
+# Menjometre
+> Independent observatory of public grants and contracts in Catalonia
+
+## About
+Menjometre tracks 28B+ EUR in public subsidies and contracts across 336,000+ entities in Catalonia (2016-2026). Data sources: RAISC (Catalan grants registry), BDNS (national grants), Contractes.cat (public contracts). Open source, built for public accountability.
+
+## Key Pages
+- Homepage: https://menjometre.cat
+- Grant Rankings: https://menjometre.cat/subvencions
+- Contract Rankings: https://menjometre.cat/contractes
+- Methodology: https://menjometre.cat/metodologia
+- Network Graph: https://menjometre.cat/xarxa
+- Entity Detail: https://menjometre.cat/entitat/{slug}
+- Person Profile: https://menjometre.cat/xarxa/persona/{name}
+- Suggestions: https://menjometre.cat/suggeriments
+
+## Data
+- 19.5M grant records from RAISC (2016-2026)
+- 1.7M contract records from Contractes.cat (2015-2026)
+- 300K BDNS records (national grants, 2022-present)
+- 336,000+ beneficiary entities tracked
+- Scoring algorithm: volume, concentration, recurrence, dominance, accountability (5 components)
+
+## Scoring
+The Menjometre score (0-100) measures statistical patterns in public fund distribution. It is NOT an indicator of irregularity. Components: volume (total amount percentile), concentration (department HHI), recurrence (consecutive grant years), dominance (share of any purpose category), accountability (registry presence, filed accounts, grant dependency). Entities need 3+ grants and 5,000+ EUR to be scored.
+
+## Language
+Primary language: Catalan (ca). All UI and content in Catalan.
+
+## Source Code
+https://github.com/segellfoscIA/menjometre (AGPL-3.0)

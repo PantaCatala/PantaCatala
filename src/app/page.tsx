@@ -98,7 +98,7 @@ async function getStats() {
 function GrantEntityRow({ entity, index, showScore }: { entity: Entity; index: number; showScore?: boolean }) {
   return (
     <Link
-      href={`/entitat/${entity.slug}`}
+      href={`/entitat/${entity.slug.toLowerCase()}`}
       className="glass glass-hover flex items-center gap-4 p-4 group"
     >
       <span className="text-2xl text-foreground-subtle w-10 text-right tabular-nums font-heading">
@@ -135,7 +135,7 @@ function GrantEntityRow({ entity, index, showScore }: { entity: Entity; index: n
 function ContractEntityRow({ entity, index, showFragmentation }: { entity: Entity; index: number; showFragmentation?: boolean }) {
   return (
     <Link
-      href={`/entitat/${entity.slug}`}
+      href={`/entitat/${entity.slug.toLowerCase()}`}
       className="glass glass-hover flex items-center gap-4 p-4 group"
     >
       <span className="text-2xl text-foreground-subtle w-10 text-right tabular-nums font-heading">
@@ -172,21 +172,57 @@ export default async function HomePage() {
 
   const totalPublicFunds = stats.totalAmount + stats.contractAmount;
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: "Menjòmetre",
-    url: "https://menjometre.cat",
-    description: "Observatori independent de subvencions i contractes públics de Catalunya",
-    logo: "https://menjometre.cat/icon-512.png",
-  };
+  const jsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: "Menjòmetre",
+      url: "https://menjometre.cat",
+      description: "Observatori independent de subvencions i contractes públics de Catalunya",
+      logo: "https://menjometre.cat/icon-512.png",
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "Menjòmetre",
+      url: "https://menjometre.cat",
+      potentialAction: {
+        "@type": "SearchAction",
+        target: "https://menjometre.cat/subvencions?q={search_term_string}",
+        "query-input": "required name=search_term_string",
+      },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "Dataset",
+      name: "Menjòmetre — Subvencions i contractes públics de Catalunya",
+      description: "Base de dades de 19,5 milions de subvencions i 1,7 milions de contractes públics a Catalunya (2016-2026). Fonts: RAISC, BDNS, Contractes.cat.",
+      url: "https://menjometre.cat",
+      license: "https://www.gnu.org/licenses/agpl-3.0.html",
+      temporalCoverage: "2016/2026",
+      spatialCoverage: {
+        "@type": "Place",
+        name: "Catalunya, Espanya",
+      },
+      distribution: {
+        "@type": "DataDownload",
+        encodingFormat: "text/html",
+        contentUrl: "https://menjometre.cat/subvencions",
+      },
+      creator: {
+        "@type": "Organization",
+        name: "Menjòmetre",
+        url: "https://menjometre.cat",
+      },
+    },
+  ];
 
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
 
       <main className="flex-1">
