@@ -38,14 +38,14 @@ function main() {
   console.log("Step 1: Aggregating grant totals per entity...");
   runSQL("Update entity grant totals", `
     WITH agg AS (
-      SELECT entity_slug,
+      SELECT entity_id,
         SUM(amount) AS total_amount,
         COUNT(*) AS total_grants,
         MIN(grant_year) FILTER (WHERE grant_year IS NOT NULL) AS first_grant_year,
         MAX(grant_year) FILTER (WHERE grant_year IS NOT NULL) AS last_grant_year
       FROM grants
-      WHERE superseded IS NOT TRUE
-      GROUP BY entity_slug
+      WHERE superseded IS NOT TRUE AND entity_id IS NOT NULL
+      GROUP BY entity_id
     )
     UPDATE entities e SET
       total_amount = COALESCE(agg.total_amount, 0),
@@ -53,15 +53,15 @@ function main() {
       first_grant_year = agg.first_grant_year,
       last_grant_year = agg.last_grant_year,
       updated_at = NOW()
-    FROM agg WHERE e.slug = agg.entity_slug;
+    FROM agg WHERE e.id = agg.entity_id;
   `);
 
   runSQL("Zero out entities with no grants", `
     UPDATE entities SET total_amount = 0, total_grants = 0,
       first_grant_year = NULL, last_grant_year = NULL
-    WHERE slug NOT IN (
-      SELECT DISTINCT entity_slug FROM grants
-      WHERE superseded IS NOT TRUE AND entity_slug IS NOT NULL
+    WHERE id NOT IN (
+      SELECT DISTINCT entity_id FROM grants
+      WHERE superseded IS NOT TRUE AND entity_id IS NOT NULL
     ) AND total_grants > 0;
   `);
 
@@ -69,13 +69,12 @@ function main() {
   console.log("\nStep 2: Upserting grant yearly stats...");
   runSQL("Upsert yearly grant stats", `
     INSERT INTO entity_yearly_stats (entity_id, year, total_amount, grant_count, departments, purposes)
-    SELECT e.id, g.grant_year, SUM(g.amount), COUNT(*),
+    SELECT g.entity_id, g.grant_year, SUM(g.amount), COUNT(*),
       ARRAY_AGG(DISTINCT g.department) FILTER (WHERE g.department IS NOT NULL),
       ARRAY_AGG(DISTINCT g.purpose) FILTER (WHERE g.purpose IS NOT NULL)
     FROM grants g
-    JOIN entities e ON e.slug = g.entity_slug
-    WHERE g.superseded IS NOT TRUE AND g.grant_year IS NOT NULL
-    GROUP BY e.id, g.grant_year
+    WHERE g.superseded IS NOT TRUE AND g.grant_year IS NOT NULL AND g.entity_id IS NOT NULL
+    GROUP BY g.entity_id, g.grant_year
     ON CONFLICT (entity_id, year) DO UPDATE SET
       total_amount = EXCLUDED.total_amount,
       grant_count = EXCLUDED.grant_count,
@@ -88,13 +87,13 @@ function main() {
   runSQL("CIF backfill", `
     UPDATE entities e SET cif = sub.cif
     FROM (
-      SELECT DISTINCT ON (entity_slug) entity_slug, cif
+      SELECT DISTINCT ON (entity_id) entity_id, cif
       FROM contracts
-      WHERE cif IS NOT NULL AND cif != '' AND superseded IS NOT TRUE
-      GROUP BY entity_slug, cif
-      ORDER BY entity_slug, COUNT(*) DESC
+      WHERE cif IS NOT NULL AND cif != '' AND superseded IS NOT TRUE AND entity_id IS NOT NULL
+      GROUP BY entity_id, cif
+      ORDER BY entity_id, COUNT(*) DESC
     ) sub
-    WHERE e.slug = sub.entity_slug
+    WHERE e.id = sub.entity_id
       AND (e.cif IS NULL OR e.cif = '')
       AND NOT EXISTS (SELECT 1 FROM entities e2 WHERE e2.cif = sub.cif AND e2.id != e.id);
   `);
@@ -108,36 +107,20 @@ function main() {
     WHERE total_contracts > 0 OR total_contract_amount > 0;
   `);
 
-  runSQL("CIF-based contract totals", `
+  runSQL("Contract totals via entity_id", `
     WITH contract_agg AS (
-      SELECT cif,
+      SELECT entity_id,
         SUM(amount) AS total_contract_amount,
         COUNT(*) AS total_contracts
       FROM contracts
-      WHERE superseded IS NOT TRUE AND cif IS NOT NULL AND cif != ''
-      GROUP BY cif
+      WHERE superseded IS NOT TRUE AND entity_id IS NOT NULL
+      GROUP BY entity_id
     )
     UPDATE entities e SET
       total_contracts = ca.total_contracts,
       total_contract_amount = ca.total_contract_amount,
       updated_at = NOW()
-    FROM contract_agg ca WHERE e.cif = ca.cif;
-  `);
-
-  runSQL("Slug-fallback contract totals", `
-    WITH contract_agg_nocif AS (
-      SELECT entity_slug,
-        SUM(amount) AS total_contract_amount,
-        COUNT(*) AS total_contracts
-      FROM contracts
-      WHERE superseded IS NOT TRUE AND (cif IS NULL OR cif = '')
-      GROUP BY entity_slug
-    )
-    UPDATE entities e SET
-      total_contracts = COALESCE(e.total_contracts, 0) + ca.total_contracts,
-      total_contract_amount = COALESCE(e.total_contract_amount, 0) + ca.total_contract_amount,
-      updated_at = NOW()
-    FROM contract_agg_nocif ca WHERE e.slug = ca.entity_slug AND (e.cif IS NULL OR e.cif = '');
+    FROM contract_agg ca WHERE e.id = ca.entity_id;
   `);
 
   // Step 5: Compute total_public_funds (grants + contracts)
@@ -157,13 +140,11 @@ function main() {
   console.log("\nStep 6: Upserting yearly contract stats...");
   runSQL("Insert contract-only yearly rows", `
     WITH yearly_contracts AS (
-      SELECT e.id AS entity_id, c.contract_year AS year,
+      SELECT c.entity_id, c.contract_year AS year,
         SUM(c.amount) AS amount, COUNT(*) AS cnt
       FROM contracts c
-      JOIN entities e ON (c.cif IS NOT NULL AND c.cif != '' AND e.cif = c.cif)
-                      OR ((c.cif IS NULL OR c.cif = '') AND e.slug = c.entity_slug AND (e.cif IS NULL OR e.cif = ''))
-      WHERE c.superseded IS NOT TRUE AND c.contract_year IS NOT NULL
-      GROUP BY e.id, c.contract_year
+      WHERE c.superseded IS NOT TRUE AND c.contract_year IS NOT NULL AND c.entity_id IS NOT NULL
+      GROUP BY c.entity_id, c.contract_year
     )
     INSERT INTO entity_yearly_stats (entity_id, year, total_amount, grant_count, contract_count, contract_amount, departments, purposes)
     SELECT yc.entity_id, yc.year, 0, 0, yc.cnt, yc.amount, ARRAY[]::text[], ARRAY[]::text[]
@@ -176,13 +157,11 @@ function main() {
 
   runSQL("Update yearly contract stats", `
     WITH yearly_contracts AS (
-      SELECT e.id AS entity_id, c.contract_year AS year,
+      SELECT c.entity_id, c.contract_year AS year,
         SUM(c.amount) AS amount, COUNT(*) AS cnt
       FROM contracts c
-      JOIN entities e ON (c.cif IS NOT NULL AND c.cif != '' AND e.cif = c.cif)
-                      OR ((c.cif IS NULL OR c.cif = '') AND e.slug = c.entity_slug AND (e.cif IS NULL OR e.cif = ''))
-      WHERE c.superseded IS NOT TRUE AND c.contract_year IS NOT NULL
-      GROUP BY e.id, c.contract_year
+      WHERE c.superseded IS NOT TRUE AND c.contract_year IS NOT NULL AND c.entity_id IS NOT NULL
+      GROUP BY c.entity_id, c.contract_year
     )
     UPDATE entity_yearly_stats eys SET
       contract_count = yc.cnt,
@@ -196,13 +175,11 @@ function main() {
   runSQL("Primary organ", `
     UPDATE entities e SET primary_organ = sub.organ
     FROM (
-      SELECT DISTINCT ON (e2.id) e2.id AS entity_id, c.organ, COUNT(*) AS cnt
+      SELECT DISTINCT ON (c.entity_id) c.entity_id, c.organ, COUNT(*) AS cnt
       FROM contracts c
-      JOIN entities e2 ON (c.cif IS NOT NULL AND c.cif != '' AND e2.cif = c.cif)
-                       OR ((c.cif IS NULL OR c.cif = '') AND e2.slug = c.entity_slug AND (e2.cif IS NULL OR e2.cif = ''))
-      WHERE c.superseded IS NOT TRUE AND c.organ IS NOT NULL
-      GROUP BY e2.id, c.organ
-      ORDER BY e2.id, cnt DESC
+      WHERE c.superseded IS NOT TRUE AND c.organ IS NOT NULL AND c.entity_id IS NOT NULL
+      GROUP BY c.entity_id, c.organ
+      ORDER BY c.entity_id, cnt DESC
     ) sub
     WHERE e.id = sub.entity_id;
   `);
@@ -210,13 +187,11 @@ function main() {
   runSQL("Primary contract type", `
     UPDATE entities e SET primary_contract_type = sub.contract_type
     FROM (
-      SELECT DISTINCT ON (e2.id) e2.id AS entity_id, c.contract_type, COUNT(*) AS cnt
+      SELECT DISTINCT ON (c.entity_id) c.entity_id, c.contract_type, COUNT(*) AS cnt
       FROM contracts c
-      JOIN entities e2 ON (c.cif IS NOT NULL AND c.cif != '' AND e2.cif = c.cif)
-                       OR ((c.cif IS NULL OR c.cif = '') AND e2.slug = c.entity_slug AND (e2.cif IS NULL OR e2.cif = ''))
-      WHERE c.superseded IS NOT TRUE AND c.contract_type IS NOT NULL
-      GROUP BY e2.id, c.contract_type
-      ORDER BY e2.id, cnt DESC
+      WHERE c.superseded IS NOT TRUE AND c.contract_type IS NOT NULL AND c.entity_id IS NOT NULL
+      GROUP BY c.entity_id, c.contract_type
+      ORDER BY c.entity_id, cnt DESC
     ) sub
     WHERE e.id = sub.entity_id;
   `);

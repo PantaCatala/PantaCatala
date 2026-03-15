@@ -62,13 +62,13 @@ async function main() {
 
     runSQL("Update sole-source stats", `
       WITH ss AS (
-        SELECT entity_slug,
+        SELECT entity_id,
           COUNT(*) FILTER (WHERE num_bidders = 1 OR procedure_type = 'Contracte menor' OR procedure_type = 'Negociat sense publicitat') AS ss_count,
           COALESCE(SUM(amount) FILTER (WHERE num_bidders = 1 OR procedure_type = 'Contracte menor' OR procedure_type = 'Negociat sense publicitat'), 0) AS ss_amount,
           COUNT(*) AS total_contracts
         FROM contracts
-        WHERE superseded IS NOT TRUE
-        GROUP BY entity_slug
+        WHERE superseded IS NOT TRUE AND entity_id IS NOT NULL
+        GROUP BY entity_id
       )
       UPDATE entities e SET
         sole_source_count = ss.ss_count,
@@ -76,7 +76,7 @@ async function main() {
         sole_source_pct = CASE WHEN ss.total_contracts > 0
           THEN ROUND(ss.ss_count::DECIMAL / ss.total_contracts * 100, 2)
           ELSE 0 END
-      FROM ss WHERE e.slug = ss.entity_slug;
+      FROM ss WHERE e.id = ss.entity_id;
     `);
   }
 
@@ -105,18 +105,18 @@ async function main() {
     // fragmentation_risk = portfolio-wide % of near-threshold contracts (not per-organ MAX)
     runSQL("Update fragmentation risk", `
       WITH entity_totals AS (
-        SELECT entity_slug,
+        SELECT entity_id,
           COUNT(*) FILTER (WHERE amount >= 14900 AND amount < 15000) AS near_threshold,
           COUNT(*) AS total
         FROM contracts
-        WHERE superseded IS NOT TRUE
-        GROUP BY entity_slug
+        WHERE superseded IS NOT TRUE AND entity_id IS NOT NULL
+        GROUP BY entity_id
         HAVING COUNT(*) FILTER (WHERE amount >= 14900 AND amount < 15000) >= 3
       )
       UPDATE entities e SET
         fragmentation_count = et.near_threshold,
         fragmentation_risk = ROUND(et.near_threshold::DECIMAL / GREATEST(et.total, 1) * 100, 2)
-      FROM entity_totals et WHERE e.slug = et.entity_slug;
+      FROM entity_totals et WHERE e.id = et.entity_id;
     `);
   }
 
@@ -129,21 +129,21 @@ async function main() {
   if (!isDryRun) {
     runSQL("Insert shared_funder connections", `
       WITH grant_depts AS (
-        SELECT entity_slug, entity_id, department AS funder
+        SELECT entity_id, department AS funder
         FROM grants
-        WHERE superseded IS NOT TRUE AND department IS NOT NULL
-        GROUP BY entity_slug, entity_id, department
+        WHERE superseded IS NOT TRUE AND department IS NOT NULL AND entity_id IS NOT NULL
+        GROUP BY entity_id, department
       ),
       contract_organs AS (
-        SELECT entity_slug, entity_id, organ AS funder
+        SELECT entity_id, organ AS funder
         FROM contracts
-        WHERE superseded IS NOT TRUE AND organ IS NOT NULL
-        GROUP BY entity_slug, entity_id, organ
+        WHERE superseded IS NOT TRUE AND organ IS NOT NULL AND entity_id IS NOT NULL
+        GROUP BY entity_id, organ
       ),
       shared AS (
-        SELECT DISTINCT g.entity_id, g.entity_slug, g.funder
+        SELECT DISTINCT g.entity_id, g.funder
         FROM grant_depts g
-        JOIN contract_organs c ON g.entity_slug = c.entity_slug
+        JOIN contract_organs c ON g.entity_id = c.entity_id
           AND (g.funder ILIKE '%' || c.funder || '%' OR c.funder ILIKE '%' || g.funder || '%')
       )
       INSERT INTO entity_connections (entity_id, related_entity_id, connection_type, detail, strength)
@@ -166,10 +166,10 @@ async function main() {
   if (!isDryRun) {
     runSQL("Insert sole_source_repeat connections", `
       WITH repeats AS (
-        SELECT entity_slug, entity_id, organ, COUNT(*) AS cnt, SUM(amount) AS total
+        SELECT entity_id, organ, COUNT(*) AS cnt, SUM(amount) AS total
         FROM contracts
-        WHERE superseded IS NOT TRUE AND num_bidders = 1 AND organ IS NOT NULL
-        GROUP BY entity_slug, entity_id, organ
+        WHERE superseded IS NOT TRUE AND num_bidders = 1 AND organ IS NOT NULL AND entity_id IS NOT NULL
+        GROUP BY entity_id, organ
         HAVING COUNT(*) >= 3
       )
       INSERT INTO entity_connections (entity_id, related_entity_id, connection_type, detail, strength)

@@ -33,7 +33,7 @@ async function main() {
   while (true) {
     const { data, error } = await supabase
       .from("grants")
-      .select("id, bdns_code, entity_slug")
+      .select("id, bdns_code, entity_id, entity_slug")
       .eq("source_dataset", "raisc_concessions")
       .not("bdns_code", "is", null)
       .order("id", { ascending: true })
@@ -47,8 +47,8 @@ async function main() {
     if (!data || data.length === 0) break;
 
     for (const row of data) {
-      if (row.bdns_code && row.entity_slug) {
-        raiscKeys.add(`${row.bdns_code}|${row.entity_slug}`);
+      if (row.bdns_code) {
+        raiscKeys.add(`${row.bdns_code}|${row.entity_id || row.entity_slug}`);
       }
     }
 
@@ -59,7 +59,7 @@ async function main() {
     }
   }
 
-  console.log(`  Total unique RAISC (bdns_code|entity_slug) keys: ${raiscKeys.size.toLocaleString()}\n`);
+  console.log(`  Total unique RAISC (bdns_code|entity_id) keys: ${raiscKeys.size.toLocaleString()}\n`);
 
   // Step 2: Find matching BDNS grants and mark as superseded
   console.log("Step 2: Scanning BDNS grants for overlaps...");
@@ -74,7 +74,7 @@ async function main() {
   while (true) {
     const { data, error } = await supabase
       .from("grants")
-      .select("id, bdns_code, entity_slug")
+      .select("id, bdns_code, entity_id, entity_slug")
       .eq("source_dataset", "bdns_concesiones")
       .order("id", { ascending: true })
       .gt("id", lastId)
@@ -90,8 +90,8 @@ async function main() {
     bdnsScanned += data.length;
 
     for (const row of data) {
-      if (row.bdns_code && row.entity_slug) {
-        const key = `${row.bdns_code}|${row.entity_slug}`;
+      if (row.bdns_code) {
+        const key = `${row.bdns_code}|${row.entity_id || row.entity_slug}`;
         if (raiscKeys.has(key)) {
           supersededIds.push(row.id);
           supersededCount++;
