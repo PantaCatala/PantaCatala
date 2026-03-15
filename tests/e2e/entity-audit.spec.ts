@@ -70,17 +70,10 @@ test.describe("Entity audit — Ajuntament Barcelona (grants + contracts)", () =
     await expect(deptHeading).toBeVisible({ timeout: 5_000 });
   });
 
-  test("grants register expandable with table headers", async ({ page }) => {
-    const btn = page.locator("button", { hasText: "Registre de subvencions" });
-    await btn.scrollIntoViewIfNeeded();
-    await expect(btn).toBeVisible({ timeout: 5_000 });
-    await page.waitForTimeout(1_500); // Wait for React hydration
-    await btn.click();
-    await page.waitForTimeout(300);
-    // Retry click if hydration wasn't ready
-    if (!await page.locator("th", { hasText: "Any" }).first().isVisible()) {
-      await btn.click();
-    }
+  test("grants register always open with table headers", async ({ page }) => {
+    const section = page.locator("#subvencions");
+    await section.scrollIntoViewIfNeeded();
+    await expect(section).toBeVisible({ timeout: 5_000 });
     await expect(page.locator("th", { hasText: "Any" }).first()).toBeVisible({ timeout: 5_000 });
     await expect(page.locator("th", { hasText: "Import" }).first()).toBeVisible();
     await expect(page.locator("th", { hasText: "Organ" }).first()).toBeVisible();

@@ -96,13 +96,21 @@ export default async function ContractesPage({ searchParams }: Props) {
   const params = await searchParams;
   const activeType = params.type ?? "";
   const supabase = createServerClient();
+  // Map tab key to DB contract_type value
+  const contractTypeMap: Record<string, string> = {
+    serveis: "Serveis",
+    obres: "Obres",
+    subministraments: "Subministraments",
+  };
+  const rpcType = contractTypeMap[activeType] ?? null;
+
   const [ranking, { data: yearlyTotals }] = await Promise.all([
     getContractsRankingData(params),
-    supabase.rpc("get_yearly_totals"),
+    supabase.rpc("get_contract_yearly_totals", { p_contract_type: rpcType }),
   ]);
-  const contractYearlyData = ((yearlyTotals ?? []) as { year: number; grant_amount: number; contract_amount: number }[]).map((r) => ({
+  const contractYearlyData = ((yearlyTotals ?? []) as { year: number; contract_amount: number }[]).map((r) => ({
     year: Number(r.year),
-    grantAmount: Number(r.grant_amount),
+    grantAmount: 0,
     contractAmount: Number(r.contract_amount),
   }));
 

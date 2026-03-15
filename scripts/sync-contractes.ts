@@ -236,7 +236,7 @@ function upsertEntitiesSQL(records: SodaContract[]): number {
 
     // Try insert with slug, then update by CIF for existing entities
     const insertSql = chunk.map(e =>
-      `INSERT INTO entities (slug, name, cif) VALUES (${esc(e.slug)}, ${esc(e.name)}, ${esc(e.cif)}) ON CONFLICT ON CONSTRAINT idx_entities_cif_unique DO UPDATE SET name = EXCLUDED.name;`
+      `INSERT INTO entities (slug, name, cif) VALUES (${esc(e.slug)}, ${esc(e.name)}, ${esc(e.cif)}) ON CONFLICT (cif) WHERE cif IS NOT NULL DO UPDATE SET name = EXCLUDED.name;`
     ).join("\n");
     runSQLFile(insertSql);
   }

@@ -407,7 +407,7 @@ export async function upsertEntitiesBatch(
           ...(e.comarca ? { comarca: e.comarca } : {}),
           ...(e.beneficiary_type ? { beneficiary_type: e.beneficiary_type } : {}),
         })),
-        { onConflict: "idx_entities_cif_unique", ignoreDuplicates: false }
+        { onConflict: "cif", ignoreDuplicates: false }
       );
     }, 3, "entity-upsert-withCif");
 

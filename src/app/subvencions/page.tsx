@@ -37,7 +37,6 @@ interface Props {
     department?: string;
     year?: string;
     purpose?: string;
-    period?: string;
     type?: string;
     accountability?: string;
   }>;
@@ -49,14 +48,8 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
   const sort = params.sort ?? "total_amount";
   const order = params.order ?? "desc";
   const query = params.q ?? "";
-  const period = params.period ?? "all";
   const type = params.type ?? "";
   const accountability = params.accountability === "1";
-
-  // For "recent" period, query entity_yearly_stats for just the latest year
-  if (period === "recent") {
-    return getRecentYearRanking(supabase, { page, sort, order, query, accountability });
-  }
 
   const RANKING_COLUMNS = "id, slug, name, cif, beneficiary_type, total_amount, total_grants, total_contracts, total_contract_amount, total_public_funds, menjometre_score, municipality, accountability_ratio, in_official_registry, files_accounts, grant_dependency_pct, first_grant_year, last_grant_year, is_tercer_sector, is_observatory, is_person";
 
@@ -111,7 +104,7 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
 
   if (error) {
     console.error("Ranking query error:", error);
-    return { entities: [], totalCount: 0, page, totalPages: 0, period: "all" as const, recentYear: null };
+    return { entities: [], totalCount: 0, page, totalPages: 0 };
   }
 
   return {
@@ -119,68 +112,6 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
     totalCount: count ?? 0,
     page,
     totalPages: Math.ceil((count ?? 0) / PAGE_SIZE),
-    period: "all" as const,
-    recentYear: null as number | null,
-  };
-}
-
-async function getRecentYearRanking(
-  supabase: ReturnType<typeof createServerClient>,
-  opts: { page: number; sort: string; order: string; query: string; accountability: boolean }
-) {
-  const { data: latestYearData } = await supabase
-    .from("entity_yearly_stats")
-    .select("year")
-    .order("year", { ascending: false })
-    .limit(1);
-
-  const recentYear = latestYearData?.[0]?.year ?? null;
-  if (!recentYear) {
-    return { entities: [] as Entity[], totalCount: 0, page: opts.page, totalPages: 0, period: "recent" as const, recentYear: null };
-  }
-
-  let dbQuery = supabase
-    .from("entity_yearly_stats")
-    .select("total_amount, grant_count, entity_id, year, entities!inner(id, slug, name, cif, beneficiary_type, menjometre_score, total_amount, total_grants, first_grant_year, last_grant_year, municipality, is_observatory, accountability_ratio)", { count: "exact" })
-    .eq("year", recentYear);
-
-  if (opts.accountability) {
-    dbQuery = dbQuery.not("entities.accountability_ratio", "is", null);
-  }
-
-  if (opts.query) {
-    dbQuery = dbQuery.ilike("entities.name", `%${opts.query}%`);
-  }
-
-  const sortField = opts.sort === "total_grants" ? "total_grants" : "total_amount";
-  dbQuery = dbQuery.order(sortField, { ascending: opts.order === "asc" });
-
-  const from = (opts.page - 1) * PAGE_SIZE;
-  dbQuery = dbQuery.range(from, from + PAGE_SIZE - 1);
-
-  const { data, count, error } = await dbQuery;
-
-  if (error) {
-    console.error("Recent ranking query error:", error);
-    return { entities: [] as Entity[], totalCount: 0, page: opts.page, totalPages: 0, period: "recent" as const, recentYear };
-  }
-
-  const entities = (data ?? []).map((row: Record<string, unknown>) => {
-    const e = row.entities as Record<string, unknown>;
-    return {
-      ...e,
-      total_amount: row.total_amount as number,
-      total_grants: row.grant_count as number,
-    } as Entity;
-  });
-
-  return {
-    entities,
-    totalCount: count ?? 0,
-    page: opts.page,
-    totalPages: Math.ceil((count ?? 0) / PAGE_SIZE),
-    period: "recent" as const,
-    recentYear,
   };
 }
 
@@ -220,27 +151,6 @@ async function getCategoryYearlyData(type: string) {
   }));
 }
 
-async function getCategoryTotalAmount(type: string): Promise<number> {
-  const supabase = createServerClient();
-
-  if (!type) {
-    const { data } = await supabase.rpc("get_homepage_stats").single<{ total_amount: number }>();
-    return Number(data?.total_amount ?? 0);
-  }
-
-  const { data } = await supabase.rpc("get_category_total", { p_type: type }).single();
-  return Number(data ?? 0);
-}
-
-async function getYearRange(): Promise<{ firstYear: number | null; lastYear: number | null }> {
-  const supabase = createServerClient();
-  const { data } = await supabase
-    .from("entity_year_range_mv")
-    .select("min_year, max_year")
-    .single();
-  return { firstYear: data?.min_year ?? null, lastYear: data?.max_year ?? null };
-}
-
 const TYPE_TABS = [
   { key: "", label: "Totes" },
   { key: "fundacions", label: "Fundacions" },
@@ -253,11 +163,9 @@ const TYPE_TABS = [
 export default async function RankingPage({ searchParams }: Props) {
   const params = await searchParams;
   const activeTypeParam = params.type ?? "";
-  const [ranking, filters, categoryTotal, yearRange] = await Promise.all([
+  const [ranking, filters] = await Promise.all([
     getRankingData(params),
     getFilterOptions(),
-    getCategoryTotalAmount(activeTypeParam),
-    getYearRange(),
   ]);
 
   const activeType = activeTypeParam;
@@ -280,6 +188,22 @@ export default async function RankingPage({ searchParams }: Props) {
     }));
   }
 
+  // Tax metric: last 3 complete years (excluding current year)
+  const currentYear = new Date().getFullYear();
+  const taxLastYear = currentYear - 1;
+  const taxFirstYear = currentYear - 3;
+  let taxTotal = 0;
+
+  if (activeType && categoryYearlyData.length > 0) {
+    taxTotal = categoryYearlyData
+      .filter((d) => d.year >= taxFirstYear && d.year <= taxLastYear)
+      .reduce((sum, d) => sum + d.amount, 0);
+  } else if (aggregateYearlyData.length > 0) {
+    taxTotal = aggregateYearlyData
+      .filter((d) => d.year >= taxFirstYear && d.year <= taxLastYear)
+      .reduce((sum, d) => sum + d.grantAmount, 0);
+  }
+
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
@@ -290,14 +214,11 @@ export default async function RankingPage({ searchParams }: Props) {
             Registre d&apos;entitats <em className="italic">{typeLabel}</em>
           </h1>
           <p className="text-foreground-muted text-sm mt-1">
-            {ranking.totalCount.toLocaleString("ca-ES")} {activeType === "persones" ? "persones fisiques" : "entitats"}{" "}
-            {ranking.period === "recent" && ranking.recentYear
-              ? `· Dades de ${ranking.recentYear}`
-              : "· Dades acumulades"}
+            {ranking.totalCount.toLocaleString("ca-ES")} {activeType === "persones" ? "persones fisiques" : "entitats"} · Dades acumulades
           </p>
         </div>
 
-        {/* Single filter bar: Type tabs + scrollable year pills */}
+        {/* Single filter bar: Type tabs */}
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <div className="w-full sm:w-auto overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 sm:flex-wrap">
             {TYPE_TABS.map((tab) => {
@@ -320,30 +241,6 @@ export default async function RankingPage({ searchParams }: Props) {
               );
             })}
           </div>
-
-          <span className="w-px h-5 bg-border-subtle mx-1 hidden sm:block" />
-
-          {/* Period toggle inline */}
-          <a
-            href={`/subvencions?${new URLSearchParams({ ...params, period: "all", page: "1" }).toString()}`}
-            className={`glass-pill px-3 py-1.5 text-xs ${
-              ranking.period !== "recent"
-                ? "glass-pill-active"
-                : "text-foreground-muted hover:text-foreground"
-            }`}
-          >
-            Acumulat
-          </a>
-          <a
-            href={`/subvencions?${new URLSearchParams({ ...params, period: "recent", page: "1" }).toString()}`}
-            className={`glass-pill px-3 py-1.5 text-xs ${
-              ranking.period === "recent"
-                ? "glass-pill-active"
-                : "text-foreground-muted hover:text-foreground"
-            }`}
-          >
-            Últim any
-          </a>
 
           {/* Options dropdown */}
           <RankingOptions
@@ -416,13 +313,13 @@ export default async function RankingPage({ searchParams }: Props) {
           <AggregateYearlyChart data={aggregateYearlyData} mode="grants-only" />
         )}
 
-        {/* Tax Impact */}
-        {categoryTotal > 0 && (
+        {/* Tax Impact — last 3 complete years, excluding current year */}
+        {taxTotal > 0 && (
           <div className="mb-6">
             <TaxImpactCards
-              totalAmount={categoryTotal}
-              firstYear={ranking.period === "recent" && ranking.recentYear ? ranking.recentYear : (yearRange.firstYear ?? undefined)}
-              lastYear={ranking.period === "recent" && ranking.recentYear ? ranking.recentYear : (yearRange.lastYear ?? undefined)}
+              totalAmount={taxTotal}
+              firstYear={taxFirstYear}
+              lastYear={taxLastYear}
               contextLabel={activeType && TYPE_LABELS[activeType] ? TYPE_LABELS[activeType].toLowerCase() : "subvencions públiques"}
               variant="compact"
             />

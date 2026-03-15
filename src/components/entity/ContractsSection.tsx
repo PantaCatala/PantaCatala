@@ -107,9 +107,9 @@ export function ContractsSection({
                       {c.contract_type ?? "-"}
                     </td>
                     <td className="py-2.5 text-center">
-                      {c.publication_url && (
+                      {(c.publication_url || c.codi_expedient) && (
                         <a
-                          href={c.publication_url}
+                          href={c.publication_url || `https://contractaciopublica.cat/ca/cerca?text=${encodeURIComponent(c.codi_expedient!)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-primary hover:text-primary-light text-[11px]"
@@ -138,9 +138,9 @@ export function ContractsSection({
                   </span>
                   <span className="flex items-baseline gap-2">
                     <span className="text-sm tabular-nums font-medium">{formatEurosExact(c.amount)}</span>
-                    {c.publication_url && (
+                    {(c.publication_url || c.codi_expedient) && (
                       <a
-                        href={c.publication_url}
+                        href={c.publication_url || `https://contractaciopublica.cat/ca/cerca?text=${encodeURIComponent(c.codi_expedient!)}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-primary text-[11px]"

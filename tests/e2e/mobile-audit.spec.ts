@@ -46,15 +46,12 @@ test.describe("Mobile audit — Entity detail", () => {
     expect(box!.width).toBeLessThan(300);
   });
 
-  test("grants section expands on mobile", async ({ page }) => {
+  test("grants section visible on mobile", async ({ page }) => {
     await page.goto(`/entitat/${AJUNTAMENT_BARCELONA.cif}`);
     await expect(page.locator("h1")).toBeVisible({ timeout: 20_000 });
-    const btn = page.locator("button", { hasText: "Registre de subvencions" });
-    await btn.scrollIntoViewIfNeeded();
-    await expect(btn).toBeVisible({ timeout: 5_000 });
-    await page.waitForTimeout(1_500);
-    await btn.click();
-    await page.waitForTimeout(500);
+    const section = page.locator("#subvencions");
+    await section.scrollIntoViewIfNeeded();
+    await expect(section).toBeVisible({ timeout: 5_000 });
     await expect(page.locator("body")).toContainText(/20[12]\d/);
   });
 

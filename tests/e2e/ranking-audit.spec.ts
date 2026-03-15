@@ -34,16 +34,6 @@ test.describe("Subvencions ranking audit", () => {
     await expect(page.locator("h1")).toContainText(/Persones/i);
   });
 
-  test("period Ultim any toggle", async ({ page }) => {
-    await page.goto("/subvencions");
-    await expect(page.locator("h1")).toBeVisible({ timeout: 10_000 });
-    // Period toggle: <a> with text "Últim any"
-    const recentLink = page.locator("a", { hasText: /ltim any/i }).first();
-    await expect(recentLink).toBeVisible();
-    await recentLink.click();
-    await expect(page).toHaveURL(/period=recent/, { timeout: 10_000 });
-  });
-
   test("sort by score column changes URL", async ({ page }) => {
     await page.goto("/subvencions");
     await expect(page.locator("tbody tr").first()).toBeVisible({ timeout: 10_000 });

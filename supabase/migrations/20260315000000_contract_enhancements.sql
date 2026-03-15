@@ -1,3 +1,6 @@
+-- Add publication_url column to contracts (exists locally but was never migrated)
+ALTER TABLE contracts ADD COLUMN IF NOT EXISTS publication_url TEXT;
+
 -- Contract organ breakdown for entity page
 CREATE OR REPLACE FUNCTION get_contract_organ_breakdown(
   p_cif TEXT DEFAULT NULL,
