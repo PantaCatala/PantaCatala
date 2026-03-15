@@ -204,6 +204,7 @@ function main() {
     "yearly_category_mv",
     "entity_year_range_mv",
     "entity_dept_funding_mv",
+    "contract_yearly_stats_mv",
   ];
   for (const mv of matviews) {
     runSQL(`Refresh ${mv}`, `REFRESH MATERIALIZED VIEW CONCURRENTLY ${mv};`);

@@ -90,7 +90,7 @@ export function GrantsSection({
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-foreground-subtle uppercase tracking-[0.1em] border-b border-white/30">
-                  <th className="pb-2 pr-4">Any</th>
+                  <th className="pb-2 pr-4">Data</th>
                   <th className="pb-2 pr-4">Import</th>
                   <th className="pb-2 pr-4">Organ concedent</th>
                   <th className="pb-2 pr-4">Finalitat</th>
@@ -106,8 +106,8 @@ export function GrantsSection({
                       key={g.id}
                       className="border-b border-white/20 last:border-0"
                     >
-                      <td className="py-2.5 pr-4 text-foreground-muted tabular-nums">
-                        {g.grant_year ?? "-"}
+                      <td className="py-2.5 pr-4 text-foreground-muted tabular-nums whitespace-nowrap">
+                        {g.grant_date ? new Date(g.grant_date).toLocaleDateString("ca-ES", { day: "2-digit", month: "2-digit", year: "numeric" }) : g.grant_year ?? "-"}
                       </td>
                       <td className="py-2.5 pr-4 tabular-nums whitespace-nowrap">
                         {formatEurosExact(g.amount)}
@@ -150,7 +150,7 @@ export function GrantsSection({
                   )}
                   <div className="flex justify-between items-baseline">
                     <span className="text-xs text-foreground-muted tabular-nums">
-                      {g.grant_year ?? "-"}
+                      {g.grant_date ? new Date(g.grant_date).toLocaleDateString("ca-ES", { day: "2-digit", month: "2-digit", year: "numeric" }) : g.grant_year ?? "-"}
                     </span>
                     <span className="flex items-baseline gap-2">
                       <span className="text-sm tabular-nums font-medium">{formatEurosExact(g.amount)}</span>

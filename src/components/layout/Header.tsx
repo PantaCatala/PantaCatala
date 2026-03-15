@@ -35,7 +35,7 @@ export function Header() {
                 Menjòmetre
               </span>
               <span className="hidden sm:inline text-xs uppercase tracking-[0.2em] text-foreground-subtle border-l border-border-subtle pl-3">
-                El caçador de menjadores
+                El cercador de menjadores
               </span>
             </Link>
 

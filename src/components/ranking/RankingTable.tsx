@@ -102,18 +102,20 @@ export function RankingTable({
     <div>
       {/* Export */}
       <div className="flex justify-end gap-1 mb-4">
-        <Link
+        <a
           href="/api/export?format=csv"
           className="glass-pill px-3 py-2 text-foreground-muted hover:text-foreground text-xs"
+          download
         >
           CSV
-        </Link>
-        <Link
+        </a>
+        <a
           href="/api/export?format=json"
           className="glass-pill px-3 py-2 text-foreground-muted hover:text-foreground text-xs"
+          download
         >
           JSON
-        </Link>
+        </a>
       </div>
 
       {/* Desktop Table */}

@@ -104,10 +104,13 @@ export default async function ContractesPage({ searchParams }: Props) {
   };
   const rpcType = contractTypeMap[activeType] ?? null;
 
-  const [ranking, { data: yearlyTotals }] = await Promise.all([
+  const [ranking, yearlyResult] = await Promise.allSettled([
     getContractsRankingData(params),
     supabase.rpc("get_contract_yearly_totals", { p_contract_type: rpcType }),
   ]);
+  if (ranking.status === "rejected") throw ranking.reason;
+  const rankingData = ranking.value;
+  const yearlyTotals = yearlyResult.status === "fulfilled" ? yearlyResult.value.data : null;
   const contractYearlyData = ((yearlyTotals ?? []) as { year: number; contract_amount: number }[]).map((r) => ({
     year: Number(r.year),
     grantAmount: 0,
@@ -124,7 +127,7 @@ export default async function ContractesPage({ searchParams }: Props) {
             Contractes públics
           </h1>
           <p className="text-foreground-muted text-sm mt-1">
-            {ranking.totalCount.toLocaleString("ca-ES")} adjudicataris · Dades acumulades
+            {rankingData.totalCount.toLocaleString("ca-ES")} adjudicataris · Dades acumulades
           </p>
         </div>
 
@@ -175,10 +178,10 @@ export default async function ContractesPage({ searchParams }: Props) {
         </div>
 
         <ContractsRankingTable
-          entities={ranking.entities}
-          totalCount={ranking.totalCount}
-          currentPage={ranking.page}
-          totalPages={ranking.totalPages}
+          entities={rankingData.entities}
+          totalCount={rankingData.totalCount}
+          currentPage={rankingData.page}
+          totalPages={rankingData.totalPages}
           currentSort={params.sort ?? "total_contract_amount"}
           currentOrder={(params.order as "asc" | "desc") ?? "desc"}
           currentQuery={params.q ?? ""}

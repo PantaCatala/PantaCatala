@@ -165,7 +165,7 @@ export default async function PersonProfilePage({ params }: Props) {
               {displayName}
             </h1>
             <p className="text-foreground-muted text-sm max-w-xl leading-relaxed fade-up fade-up-delay-2">
-              Persona vinculada a {entities.length} entitat{entities.length > 1 ? "s" : ""} receptora{entities.length > 1 ? "es" : ""} de subvencions i contractes públics.
+              Persona vinculada a {entities.length} entitat{entities.length > 1 ? "s" : ""} receptor{entities.length > 1 ? "es" : "a"} de subvencions i contractes públics.
             </p>
 
             {/* Summary stats */}

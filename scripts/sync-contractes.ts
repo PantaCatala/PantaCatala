@@ -314,11 +314,13 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
     });
   }
 
-  // Deduplicate: codi_expedient|entity_slug
+  // Deduplicate: CIF-based for CIF contracts, slug-based for no-CIF
   const seen = new Set<string>();
   const unique = contracts.filter((c) => {
     if (!c.codi_expedient) return true;
-    const key = `${c.codi_expedient}|${c.entity_slug}|${c.lot_number}`;
+    const key = c.cif
+      ? `${c.codi_expedient}|${c.cif}|${c.lot_number}`
+      : `${c.codi_expedient}|${c.entity_slug}|${c.lot_number}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -330,24 +332,48 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
 
   let processed = 0;
 
-  for (let i = 0; i < unique.length; i += SQL_BATCH) {
-    const chunk = unique.slice(i, i + SQL_BATCH);
-    const values = chunk.map(c =>
+  // Split into CIF and no-CIF for two-tier dedup
+  const cifContracts = unique.filter(c => c.cif);
+  const noCifContracts = unique.filter(c => !c.cif);
+
+  const COLUMNS = `(entity_slug, cif, codi_expedient, lot_number,
+        amount, amount_with_vat,
+        contract_year, contract_date,
+        organ, contract_type, procedure_type,
+        cpv_code, description, num_bidders, publication_url)`;
+
+  function formatValues(chunk: ContractRow[]): string {
+    return chunk.map(c =>
       `(${esc(c.entity_slug)}, ${esc(c.cif)}, ${esc(c.codi_expedient)}, ${esc(c.lot_number)}, ` +
       `${escNum(c.amount)}, ${escNum(c.amount_with_vat)}, ` +
       `${escNum(c.contract_year)}, ${c.contract_date ? esc(c.contract_date) : "NULL"}, ` +
       `${esc(c.organ)}, ${esc(c.contract_type)}, ${esc(c.procedure_type)}, ` +
       `${esc(c.cpv_code)}, ${esc(c.description)}, ${escNum(c.num_bidders)}, ${esc(c.publication_url)})`
     ).join(",\n");
+  }
 
+  // CIF contracts: dedup by (codi_expedient, cif, lot_number)
+  for (let i = 0; i < cifContracts.length; i += SQL_BATCH) {
+    const chunk = cifContracts.slice(i, i + SQL_BATCH);
     const sql = `
-      INSERT INTO contracts (entity_slug, cif, codi_expedient, lot_number,
-        amount, amount_with_vat,
-        contract_year, contract_date,
-        organ, contract_type, procedure_type,
-        cpv_code, description, num_bidders, publication_url)
-      VALUES ${values}
-      ON CONFLICT (codi_expedient, entity_slug, lot_number) WHERE codi_expedient IS NOT NULL
+      INSERT INTO contracts ${COLUMNS}
+      VALUES ${formatValues(chunk)}
+      ON CONFLICT (codi_expedient, cif, lot_number)
+      WHERE codi_expedient IS NOT NULL AND cif IS NOT NULL AND cif != ''
+      DO UPDATE SET num_bidders = EXCLUDED.num_bidders;
+    `;
+    runSQLFile(sql);
+    processed += chunk.length;
+  }
+
+  // No-CIF contracts: dedup by (codi_expedient, entity_slug, lot_number)
+  for (let i = 0; i < noCifContracts.length; i += SQL_BATCH) {
+    const chunk = noCifContracts.slice(i, i + SQL_BATCH);
+    const sql = `
+      INSERT INTO contracts ${COLUMNS}
+      VALUES ${formatValues(chunk)}
+      ON CONFLICT (codi_expedient, entity_slug, lot_number)
+      WHERE codi_expedient IS NOT NULL AND (cif IS NULL OR cif = '')
       DO UPDATE SET num_bidders = EXCLUDED.num_bidders;
     `;
     runSQLFile(sql);
@@ -365,14 +391,23 @@ function aggregateContractStats() {
   console.log("\n=== Aggregating contract stats via SQL ===");
 
   // Remove empty-lot duplicates where lot-specific rows exist
-  console.log("  Removing empty-lot duplicates...");
+  console.log("  Removing empty-lot duplicates (CIF-based)...");
   runSQL(`
     DELETE FROM contracts
-    WHERE lot_number = '' AND codi_expedient IS NOT NULL
+    WHERE lot_number = '' AND codi_expedient IS NOT NULL AND cif IS NOT NULL AND cif != ''
+    AND (codi_expedient, cif) IN (
+      SELECT codi_expedient, cif FROM contracts
+      WHERE codi_expedient IS NOT NULL AND lot_number != '' AND cif IS NOT NULL AND cif != ''
+      GROUP BY codi_expedient, cif
+    );
+  `);
+  console.log("  Removing empty-lot duplicates (slug fallback)...");
+  runSQL(`
+    DELETE FROM contracts
+    WHERE lot_number = '' AND codi_expedient IS NOT NULL AND (cif IS NULL OR cif = '')
     AND (codi_expedient, entity_slug) IN (
-      SELECT codi_expedient, entity_slug
-      FROM contracts
-      WHERE codi_expedient IS NOT NULL AND lot_number != ''
+      SELECT codi_expedient, entity_slug FROM contracts
+      WHERE codi_expedient IS NOT NULL AND lot_number != '' AND (cif IS NULL OR cif = '')
       GROUP BY codi_expedient, entity_slug
     );
   `);
@@ -453,7 +488,7 @@ function aggregateContractStats() {
 
   // Refresh matviews
   console.log("  Refreshing materialized views...");
-  const matviews = ["homepage_stats_mv", "ranking_filter_options_mv"];
+  const matviews = ["homepage_stats_mv", "ranking_filter_options_mv", "contract_yearly_stats_mv"];
   for (const mv of matviews) {
     try {
       runSQL(`REFRESH MATERIALIZED VIEW CONCURRENTLY ${mv};`);
