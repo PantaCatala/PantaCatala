@@ -150,7 +150,7 @@ async function getCategoryYearlyData(type: string) {
       year: Number(row.year),
       amount: Number(row[key] ?? 0),
     }))
-    .filter((d) => d.year >= 2016)
+    .filter((d) => d.year >= 2016 && d.year <= new Date().getFullYear())
     .sort((a, b) => a.year - b.year);
 }
 
@@ -188,7 +188,7 @@ export default async function RankingPage({ searchParams }: Props) {
       year: Number(r.year),
       grantAmount: Number(r.grant_amount),
       contractAmount: Number(r.contract_amount),
-    })).filter((d) => d.year >= 2016);
+    })).filter((d) => d.year >= 2016 && d.year <= new Date().getFullYear());
   }
 
   // Tax metric: last 3 complete years (excluding current year)

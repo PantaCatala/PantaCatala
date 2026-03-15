@@ -115,7 +115,7 @@ export default async function ContractesPage({ searchParams }: Props) {
     year: Number(r.year),
     grantAmount: 0,
     contractAmount: Number(r.contract_amount),
-  })).filter((d) => d.year >= 2016);
+  })).filter((d) => d.year >= 2016 && d.year <= new Date().getFullYear());
 
   return (
     <div className="min-h-screen flex flex-col">

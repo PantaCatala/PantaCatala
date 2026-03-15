@@ -206,6 +206,7 @@ async function getEntityData(
       .from("entity_yearly_stats")
       .select("*")
       .eq("entity_id", entity.id)
+      .lte("year", new Date().getFullYear())
       .order("year", { ascending: true }),
     supabase
       .from("entity_connections")
