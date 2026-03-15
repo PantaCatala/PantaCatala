@@ -17,5 +17,11 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_entities_contract_ranking_v2
 ON entities (total_contract_amount DESC)
 WHERE total_contracts > 0 AND is_anonymized = false;
 
--- Drop old index that doesn't match actual queries
+-- Homepage topContractors (total_contract_amount > 0 with is_person filter)
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_entities_contract_amount_v2
+ON entities (total_contract_amount DESC)
+WHERE total_contract_amount > 0 AND is_anonymized = false AND is_person = false;
+
+-- Drop old indexes that don't match actual queries
 DROP INDEX IF EXISTS idx_entities_ranking;
+DROP INDEX IF EXISTS idx_entities_contract_amount;
