@@ -36,7 +36,7 @@ export function ContractOrganBreakdown({ organs, totalContractAmount, totalContr
     const offset = circumference - cumulativeOffset;
     cumulativeOffset += segmentLength;
     return (
-      <g key={i} className="cursor-pointer">
+      <g key={seg.label} className="cursor-pointer">
         {/* Invisible wider stroke for easier hover */}
         <circle
           cx="50" cy="50" r={radius}
@@ -98,8 +98,8 @@ export function ContractOrganBreakdown({ organs, totalContractAmount, totalContr
         </div>
         {/* Legend */}
         <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 justify-center max-w-md">
-          {donutSegments.map((seg, i) => (
-            <div key={i} className="flex items-center gap-1.5">
+          {donutSegments.map((seg) => (
+            <div key={seg.label} className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: seg.color }} />
               <span className="text-[10px] text-foreground-muted truncate max-w-28">
                 {seg.label}

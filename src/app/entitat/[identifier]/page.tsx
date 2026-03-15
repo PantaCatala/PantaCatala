@@ -92,6 +92,11 @@ interface ContractFilterParams {
   cs?: string; // sort
 }
 
+/** Sanitize search input for PostgREST .or() filters — strip commas and dots that could break filter syntax */
+function sanitizeSearch(input: string): string {
+  return input.replace(/[,.)(\n\r]/g, "").slice(0, 100);
+}
+
 async function getEntityData(
   entity: Entity,
   grantPage: number,
@@ -124,10 +129,11 @@ async function getEntityData(
       query = query.eq("contract_year", parseInt(contractFilters.cy, 10));
     }
     if (contractFilters.ct) {
-      query = query.ilike("contract_type", `%${contractFilters.ct}%`);
+      query = query.ilike("contract_type", `%${sanitizeSearch(contractFilters.ct)}%`);
     }
     if (contractFilters.cq) {
-      query = query.or(`description.ilike.%${contractFilters.cq}%,organ.ilike.%${contractFilters.cq}%`);
+      const sq = sanitizeSearch(contractFilters.cq);
+      query = query.or(`description.ilike.%${sq}%,organ.ilike.%${sq}%`);
     }
 
     if (!countOnly) {
@@ -169,7 +175,7 @@ async function getEntityData(
         .eq("entity_id", entity.id)
         .or("superseded.is.null,superseded.eq.false");
       if (grantFilters.gy) q = q.eq("grant_year", parseInt(grantFilters.gy, 10));
-      if (grantFilters.gq) q = q.or(`department.ilike.%${grantFilters.gq}%,purpose.ilike.%${grantFilters.gq}%`);
+      if (grantFilters.gq) { const sq = sanitizeSearch(grantFilters.gq); q = q.or(`department.ilike.%${sq}%,purpose.ilike.%${sq}%`); }
       return q;
     })(),
     (() => {
@@ -179,7 +185,7 @@ async function getEntityData(
         .eq("entity_id", entity.id)
         .or("superseded.is.null,superseded.eq.false");
       if (grantFilters.gy) q = q.eq("grant_year", parseInt(grantFilters.gy, 10));
-      if (grantFilters.gq) q = q.or(`department.ilike.%${grantFilters.gq}%,purpose.ilike.%${grantFilters.gq}%`);
+      if (grantFilters.gq) { const sq = sanitizeSearch(grantFilters.gq); q = q.or(`department.ilike.%${sq}%,purpose.ilike.%${sq}%`); }
       const sort = grantFilters.gs || "year_desc";
       if (sort === "year_asc") {
         q = q.order("grant_year", { ascending: true, nullsFirst: false });
@@ -340,11 +346,19 @@ export default async function EntityPage({ params, searchParams }: Props) {
 
   const resolved = await resolveEntity(identifier);
 
-  // Redirect old slug URLs to CIF-based URLs
+  // Redirect old slug URLs to CIF-based URLs, preserving all params
   if (resolved.redirectTo && resolved.redirectTo !== identifier) {
     const params = new URLSearchParams();
     if (grantPage > 1) params.set("gp", String(grantPage));
     if (contractPage > 1) params.set("cp", String(contractPage));
+    // Preserve grant filters
+    for (const key of ["gy", "gq", "gs"] as const) {
+      if (sp[key]) params.set(key, String(sp[key]));
+    }
+    // Preserve contract filters
+    for (const key of ["cy", "ct", "cq", "cs"] as const) {
+      if (sp[key]) params.set(key, String(sp[key]));
+    }
     const qs = params.toString();
     redirect(`/entitat/${resolved.redirectTo}${qs ? `?${qs}` : ""}`);
   }

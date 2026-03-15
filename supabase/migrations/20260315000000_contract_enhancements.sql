@@ -42,16 +42,20 @@ CREATE OR REPLACE FUNCTION get_entity_rank(p_total_public_funds NUMERIC)
 RETURNS TABLE(rank BIGINT, total_entities BIGINT, percentile NUMERIC)
 LANGUAGE sql STABLE
 AS $$
+  WITH ranked AS (
+    SELECT COUNT(*) + 1 AS rank
+    FROM entities
+    WHERE COALESCE(total_public_funds, total_amount) > p_total_public_funds
+      AND (total_grants > 0 OR total_contracts > 0)
+  ),
+  total AS (
+    SELECT COUNT(*) AS cnt
+    FROM entities
+    WHERE total_grants > 0 OR total_contracts > 0
+  )
   SELECT
-    (SELECT COUNT(*) + 1 FROM entities
-     WHERE COALESCE(total_public_funds, total_amount) > p_total_public_funds
-       AND total_grants > 0) AS rank,
-    (SELECT COUNT(*) FROM entities WHERE total_grants > 0) AS total_entities,
-    ROUND(
-      (1.0 - (SELECT COUNT(*)::numeric FROM entities
-               WHERE COALESCE(total_public_funds, total_amount) > p_total_public_funds
-                 AND total_grants > 0)
-       / NULLIF((SELECT COUNT(*)::numeric FROM entities WHERE total_grants > 0), 0)
-      ) * 100, 2
-    ) AS percentile;
+    ranked.rank,
+    total.cnt AS total_entities,
+    ROUND((1.0 - (ranked.rank - 1)::numeric / NULLIF(total.cnt::numeric, 0)) * 100, 2) AS percentile
+  FROM ranked, total;
 $$;

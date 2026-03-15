@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 interface GrantFiltersProps {
   entityIdentifier: string;
@@ -32,6 +32,12 @@ export function GrantFilters({ entityIdentifier, firstYear, lastYear }: GrantFil
     const qs = params.toString();
     router.replace(`/entitat/${entityIdentifier}${qs ? `?${qs}` : ""}`, { scroll: false });
   }, [router, searchParams, entityIdentifier]);
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, []);
 
   const handleSearch = useCallback((value: string) => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -72,6 +78,7 @@ export function GrantFilters({ entityIdentifier, firstYear, lastYear }: GrantFil
       </select>
 
       <input
+        key={currentSearch}
         type="text"
         placeholder="Cerca departament o finalitat..."
         defaultValue={currentSearch}
