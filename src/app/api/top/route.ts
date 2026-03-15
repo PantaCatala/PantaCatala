@@ -1,0 +1,66 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createServerClient } from "@/lib/supabase/server";
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+const SELECT_FIELDS = [
+  "slug", "cif", "name", "beneficiary_type",
+  "municipality", "comarca",
+  "total_amount", "total_grants", "first_grant_year", "last_grant_year",
+  "total_contracts", "total_contract_amount", "total_public_funds",
+  "menjometre_score", "score_volume", "score_concentration",
+  "score_recurrence", "score_dominance", "score_accountability",
+  "is_premsa", "is_tercer_sector", "is_person",
+].join(", ");
+
+export function OPTIONS() {
+  return new Response(null, { status: 204, headers: CORS_HEADERS });
+}
+
+export async function GET(request: NextRequest) {
+  const sp = request.nextUrl.searchParams;
+  const limit = Math.min(Math.max(1, parseInt(sp.get("limit") ?? "10", 10) || 10), 100);
+  const sortBy = sp.get("sort_by") ?? "score";
+  const type = sp.get("type") ?? "all";
+
+  const supabase = createServerClient();
+
+  let query = supabase
+    .from("entities")
+    .select(SELECT_FIELDS)
+    .gt("total_grants", 0);
+
+  // Type filter
+  if (type === "premsa") {
+    query = query.eq("is_premsa", true);
+  } else if (type === "tercer_sector") {
+    query = query.eq("is_tercer_sector", true);
+  }
+
+  // Sort
+  if (sortBy === "amount") {
+    query = query.order("total_public_funds", { ascending: false });
+  } else if (sortBy === "contracts") {
+    query = query.order("total_contract_amount", { ascending: false });
+  } else {
+    // Default: score
+    query = query.gt("menjometre_score", 0).order("menjometre_score", { ascending: false });
+  }
+
+  const { data, error } = await query.limit(limit) as { data: Record<string, unknown>[] | null; error: { message: string } | null };
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500, headers: CORS_HEADERS });
+  }
+
+  const results = (data ?? []).map((e) => ({
+    ...e,
+    url: `https://menjometre.cat/entitat/${String(e.slug).toLowerCase()}`,
+  }));
+
+  return NextResponse.json(results, { headers: CORS_HEADERS });
+}

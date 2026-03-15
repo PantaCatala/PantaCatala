@@ -27,5 +27,16 @@ The Menjometre score (0-100) measures statistical patterns in public fund distri
 ## Language
 Primary language: Catalan (ca). All UI and content in Catalan.
 
+## Public API
+All endpoints return JSON with CORS enabled (Access-Control-Allow-Origin: *).
+
+- GET /api/search?q={query} — Search entities by name or CIF (max 8 results)
+- GET /api/entity/{identifier} — Full entity profile. Identifier: CIF, slug, or name. Returns scores, grants, contracts, equivalencies, rank.
+- GET /api/top?limit=10&sort_by=score&type=all — Ranked entity list. sort_by: score|amount|contracts. type: all|premsa|tercer_sector. Max 100.
+- GET /api/stats — Dataset summary (totals, scored entities, date range, last sync)
+- GET /api/equivalencies?amount=5000000 — Convert EUR amount to public service equivalencies (teachers, nurses, schools, etc.)
+- GET /api/export?format=json — Bulk entity export (up to 10K entities with scores). format: json|csv
+- GET /api/export/entity?identifier={slug}&type=grants — Per-entity grant/contract list. type: grants|contracts
+
 ## Source Code
 https://github.com/segellfoscIA/menjometre (AGPL-3.0)
