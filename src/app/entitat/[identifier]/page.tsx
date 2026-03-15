@@ -48,24 +48,19 @@ async function resolveEntity(identifier: string) {
     .eq("cif", upperId)
     .single();
 
-  if (byCif) return { entity: byCif as Entity, redirectTo: null };
+  // CIF found — redirect to slug-based canonical URL
+  if (byCif) return { entity: byCif as Entity, redirectTo: byCif.slug };
 
-  // Try slug
+  // Try slug — slug IS canonical, no redirect
   const { data: bySlug } = await supabase
     .from("entities")
     .select("*")
     .eq("slug", identifier)
     .single();
 
-  if (bySlug) {
-    // If entity has a CIF, redirect to CIF-based URL
-    if (bySlug.cif) {
-      return { entity: bySlug as Entity, redirectTo: bySlug.cif };
-    }
-    return { entity: bySlug as Entity, redirectTo: null };
-  }
+  if (bySlug) return { entity: bySlug as Entity, redirectTo: null };
 
-  // Try slug redirect table
+  // Try slug redirect table — redirect to current slug (avoids double hop)
   const { data: redirectRow } = await supabase
     .from("slug_redirects")
     .select("cif")
@@ -73,7 +68,12 @@ async function resolveEntity(identifier: string) {
     .single();
 
   if (redirectRow) {
-    return { entity: null, redirectTo: redirectRow.cif };
+    const { data: redirEntity } = await supabase
+      .from("entities")
+      .select("slug")
+      .eq("cif", redirectRow.cif)
+      .single();
+    return { entity: null, redirectTo: redirEntity?.slug ?? redirectRow.cif };
   }
 
   return { entity: null, redirectTo: null };
@@ -108,7 +108,7 @@ async function getEntityData(
 
   const grantOffset = (grantPage - 1) * GRANTS_PER_PAGE;
   const contractOffset = (contractPage - 1) * CONTRACTS_PER_PAGE;
-  const entityIdentifier = entity.cif || entity.slug;
+  const entityIdentifier = entity.slug;
 
   // Build contract query with filters
   const buildContractQuery = (countOnly: boolean) => {
@@ -167,6 +167,7 @@ async function getEntityData(
     { data: bormeAdmins },
     { data: organBreakdown },
     { data: rankData },
+    { data: contractStatsData },
   ] = await Promise.all([
     (() => {
       let q = supabase
@@ -227,6 +228,10 @@ async function getEntityData(
     supabase.rpc("get_entity_rank", {
       p_total_public_funds: entity.total_public_funds || entity.total_amount,
     }),
+    supabase.rpc("get_contract_competition_stats", {
+      p_cif: entity.cif || null,
+      p_slug: entity.cif ? null : entity.slug,
+    }),
   ]);
 
   // Resolve related entity names for connections
@@ -250,7 +255,7 @@ async function getEntityData(
           detail: c.detail,
           strength: c.strength,
           related_entity: {
-            slug: related.cif || related.slug,
+            slug: related.slug,
             name: related.name,
             menjometre_score: related.menjometre_score,
           },
@@ -266,6 +271,21 @@ async function getEntityData(
     total_entities: Number(rankRow.total_entities),
     percentile: Number(rankRow.percentile),
   } : null;
+
+  // Override stale precomputed contract fields with dynamic RPC values
+  const contractStats = Array.isArray(contractStatsData) && contractStatsData.length > 0
+    ? contractStatsData[0]
+    : contractStatsData;
+  if (contractStats) {
+    entity.total_contracts = Number(contractStats.total_contracts);
+    entity.total_contract_amount = Number(contractStats.total_contract_amount);
+    entity.sole_source_count = Number(contractStats.sole_source_count);
+    entity.sole_source_pct = Number(contractStats.sole_source_pct);
+    entity.fragmentation_count = Number(contractStats.fragmentation_count);
+    entity.first_contract_year = contractStats.first_contract_year;
+    entity.last_contract_year = contractStats.last_contract_year;
+    entity.total_public_funds = entity.total_amount + entity.total_contract_amount;
+  }
 
   return {
     entity: entity as Entity,
@@ -298,7 +318,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   const entity = resolved.entity;
-  const entityId = entity.cif || entity.slug;
+  const entityId = entity.slug;
   const hasContracts = entity.total_contracts > 0;
   const totalLabel = hasContracts
     ? `${formatEuros(entity.total_public_funds || entity.total_amount)} en fons públics`
@@ -307,7 +327,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `${entity.name} | ${totalLabel}`,
     description: `${entity.name} ha rebut ${totalLabel} a Catalunya.${hasContracts ? ` (${formatEuros(entity.total_amount)} subvencions + ${formatEuros(entity.total_contract_amount)} contractes)` : ""}`,
     alternates: {
-      canonical: `/entitat/${entity.cif || entity.slug}`,
+      canonical: `/entitat/${entity.slug}`,
     },
     openGraph: {
       title: `${entity.name} — ${totalLabel}`,
@@ -346,7 +366,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
 
   const resolved = await resolveEntity(identifier);
 
-  // Redirect old slug URLs to CIF-based URLs, preserving all params
+  // Redirect CIF URLs to slug-based canonical URLs, preserving all params
   if (resolved.redirectTo && resolved.redirectTo !== identifier) {
     const params = new URLSearchParams();
     if (grantPage > 1) params.set("gp", String(grantPage));
@@ -430,7 +450,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
     "@type": "Organization",
     name: entity.name,
     ...(entity.cif ? { identifier: entity.cif } : {}),
-    url: `https://menjometre.cat/entitat/${entityIdentifier}`,
+    url: `https://menjometre.cat/entitat/${entity.slug}`,
   };
 
   return (
