@@ -19,6 +19,17 @@ function normalizeForMatch(s: string): string {
     .replace(/[^A-Z0-9]/g, "");
 }
 
+/** Normalize name to match entity_connections.detail format (uppercase, no diacritics, letters+spaces) */
+function normalizeForUrl(name: string): string {
+  return name
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Z ]/g, "")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
 function formatCompensation(amount: number): string {
   return amount.toLocaleString("ca-ES", { maximumFractionDigits: 0 }) + " €/any";
 }
@@ -63,7 +74,7 @@ export function DecisionMakers({ entity, compensations = [], connectedPersonName
                   <p className="text-foreground font-medium">
                     {connectedPersonNames?.has(normalizeForMatch(dm.name)) ? (
                       <Link
-                        href={`/xarxa/persona/${encodeURIComponent(dm.name.toUpperCase())}`}
+                        href={`/xarxa/persona/${encodeURIComponent(normalizeForUrl(dm.name))}`}
                         className="hover:text-primary transition-colors"
                       >
                         {dm.name}
@@ -115,7 +126,7 @@ export function DecisionMakers({ entity, compensations = [], connectedPersonName
                   {comp.person_name ? (
                     connectedPersonNames?.has(normalizeForMatch(comp.person_name)) ? (
                       <Link
-                        href={`/xarxa/persona/${encodeURIComponent(comp.person_name.toUpperCase())}`}
+                        href={`/xarxa/persona/${encodeURIComponent(normalizeForUrl(comp.person_name))}`}
                         className="hover:text-primary transition-colors"
                       >
                         {comp.person_name}

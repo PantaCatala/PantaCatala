@@ -272,7 +272,10 @@ async function getEntityData(
     percentile: Number(rankRow.percentile),
   } : null;
 
-  // Override stale precomputed contract fields with dynamic RPC values
+  // Override stale precomputed contract fields with dynamic RPC values.
+  // Note: entity.total_amount (grants) remains precomputed — grants sync separately.
+  // Rank badge (from get_entity_rank) also uses precomputed total_public_funds for
+  // consistency with listing/ranking pages.
   const contractStats = Array.isArray(contractStatsData) && contractStatsData.length > 0
     ? contractStatsData[0]
     : contractStatsData;
@@ -368,18 +371,18 @@ export default async function EntityPage({ params, searchParams }: Props) {
 
   // Redirect CIF URLs to slug-based canonical URLs, preserving all params
   if (resolved.redirectTo && resolved.redirectTo !== identifier) {
-    const params = new URLSearchParams();
-    if (grantPage > 1) params.set("gp", String(grantPage));
-    if (contractPage > 1) params.set("cp", String(contractPage));
+    const redirectParams = new URLSearchParams();
+    if (grantPage > 1) redirectParams.set("gp", String(grantPage));
+    if (contractPage > 1) redirectParams.set("cp", String(contractPage));
     // Preserve grant filters
     for (const key of ["gy", "gq", "gs"] as const) {
-      if (sp[key]) params.set(key, String(sp[key]));
+      if (sp[key]) redirectParams.set(key, String(sp[key]));
     }
     // Preserve contract filters
     for (const key of ["cy", "ct", "cq", "cs"] as const) {
-      if (sp[key]) params.set(key, String(sp[key]));
+      if (sp[key]) redirectParams.set(key, String(sp[key]));
     }
-    const qs = params.toString();
+    const qs = redirectParams.toString();
     redirect(`/entitat/${resolved.redirectTo}${qs ? `?${qs}` : ""}`);
   }
 
