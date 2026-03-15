@@ -185,7 +185,7 @@ export default async function RankingPage({ searchParams }: Props) {
       year: Number(r.year),
       grantAmount: Number(r.grant_amount),
       contractAmount: Number(r.contract_amount),
-    }));
+    })).filter((d) => d.year >= 2016);
   }
 
   // Tax metric: last 3 complete years (excluding current year)

@@ -13,3 +13,5 @@ AS $$
   GROUP BY c.contract_year
   ORDER BY c.contract_year;
 $$;
+
+GRANT EXECUTE ON FUNCTION get_contract_yearly_totals(TEXT) TO anon, authenticated;

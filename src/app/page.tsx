@@ -90,7 +90,7 @@ async function getStats() {
       year: Number(r.year),
       grantAmount: Number(r.grant_amount),
       contractAmount: Number(r.contract_amount),
-    })),
+    })).filter((d) => d.year >= 2016),
     lastUpdated: lastSync?.[0]?.completed_at ?? null,
   };
 }
