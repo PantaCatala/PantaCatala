@@ -55,7 +55,8 @@ RETURNS TABLE(
   total_amount numeric, total_grants bigint, menjometre_score numeric,
   total_contract_amount numeric, total_contracts bigint, sole_source_pct numeric,
   total_public_funds numeric,
-  roles text, yearly_grants jsonb, yearly_financials jsonb, compensations jsonb
+  roles text, person_display_name text,
+  yearly_grants jsonb, yearly_financials jsonb, compensations jsonb
 )
 LANGUAGE sql STABLE SECURITY DEFINER
 AS $function$
@@ -81,6 +82,7 @@ AS $function$
     e.total_contract_amount, e.total_contracts::BIGINT, e.sole_source_pct,
     e.total_public_funds,
     pe.best_role,
+    (SELECT p3.name_display FROM persons p3 WHERE p3.name_normalized = p_person_name),
     COALESCE((SELECT jsonb_agg(jsonb_build_object(
       'year', eys.year, 'amount', eys.total_amount, 'grants', eys.grant_count
     ) ORDER BY eys.year) FROM entity_yearly_stats eys WHERE eys.entity_id = e.id), '[]'::jsonb),
