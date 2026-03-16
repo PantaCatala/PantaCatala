@@ -117,9 +117,14 @@ async function loadAllYearlyStats() {
 // Score calculations (in-memory)
 // ============================================================
 
-function calculateVolumeScores(entities: { id: string; total_amount: number }[]) {
-  // Sort by total_amount ascending for percentile rank
-  const sorted = [...entities].sort((a, b) => Number(a.total_amount) - Number(b.total_amount));
+function calculateVolumeScores(
+  entities: { id: string; total_amount: number; total_grants: number }[]
+) {
+  // Only compute percentile within scored population (3+ grants, 5K+ EUR)
+  const scoredEntities = entities.filter(
+    (e) => e.total_grants >= MIN_GRANTS_FOR_SCORING && Number(e.total_amount) >= MIN_AMOUNT_FOR_SCORING
+  );
+  const sorted = [...scoredEntities].sort((a, b) => Number(a.total_amount) - Number(b.total_amount));
   const n = sorted.length;
   const scores = new Map<string, number>();
 
@@ -214,56 +219,75 @@ function calculateRecurrenceScores(
 function calculateDominanceScores(
   entities: { id: string }[],
   grantsByEntity: Map<string, GrantRow[]>,
-  allGrants: GrantRow[]
+  _allGrants: GrantRow[]
 ) {
-  // Use finalitat_rais (16 clean RAISC categories) when available, fall back to purpose
-  const purposeTotals = new Map<string, number>();
-  for (const g of allGrants) {
-    const purposeKey = g.finalitat_rais || g.purpose;
-    if (!purposeKey) continue;
-    const current = purposeTotals.get(purposeKey) || 0;
-    purposeTotals.set(purposeKey, current + Number(g.amount));
-  }
-
-  // Filter to material purposes
-  const materialPurposes = new Map<string, number>();
-  for (const [purpose, total] of Array.from(purposeTotals.entries())) {
-    if (total >= MIN_PURPOSE_TOTAL) {
-      materialPurposes.set(purpose, total);
-    }
-  }
-
-  console.log(`  ${materialPurposes.size} material purposes (of ${purposeTotals.size} total)`);
-
-  const scores = new Map<string, number>();
+  // Step 1: For each entity, find their primary purpose (highest amount)
+  const entityPrimaryPurpose = new Map<string, { purposeKey: string; amount: number }>();
 
   for (const entity of entities) {
     const grants = grantsByEntity.get(entity.id);
-    if (!grants || grants.length === 0) {
-      scores.set(entity.id, 0);
-      continue;
-    }
+    if (!grants || grants.length === 0) continue;
 
-    // Aggregate entity amount per purpose (prefer finalitat_rais)
-    const entityPurposeMap = new Map<string, number>();
+    const purposeAmounts = new Map<string, number>();
     for (const g of grants) {
       const purposeKey = g.finalitat_rais || g.purpose;
       if (!purposeKey) continue;
-      const current = entityPurposeMap.get(purposeKey) || 0;
-      entityPurposeMap.set(purposeKey, current + Number(g.amount));
+      purposeAmounts.set(purposeKey, (purposeAmounts.get(purposeKey) || 0) + Number(g.amount));
     }
 
-    // Find max share across material purposes
-    let maxShare = 0;
-    for (const [purpose, entityAmount] of Array.from(entityPurposeMap.entries())) {
-      const totalForPurpose = materialPurposes.get(purpose);
-      if (!totalForPurpose) continue;
-      const share = entityAmount / totalForPurpose;
-      maxShare = Math.max(maxShare, share);
+    let topPurpose = "";
+    let topAmount = 0;
+    for (const [purpose, amount] of purposeAmounts) {
+      if (amount > topAmount) {
+        topPurpose = purpose;
+        topAmount = amount;
+      }
     }
 
-    const score = Math.round(maxShare * 100 * 100) / 100;
-    scores.set(entity.id, Math.min(score, 100));
+    if (topPurpose) {
+      entityPrimaryPurpose.set(entity.id, { purposeKey: topPurpose, amount: topAmount });
+    }
+  }
+
+  // Step 2: Group entities by primary purpose
+  const purposeEntities = new Map<string, { id: string; amount: number }[]>();
+  for (const [entityId, { purposeKey, amount }] of entityPrimaryPurpose) {
+    let arr = purposeEntities.get(purposeKey);
+    if (!arr) {
+      arr = [];
+      purposeEntities.set(purposeKey, arr);
+    }
+    arr.push({ id: entityId, amount });
+  }
+
+  // Step 3: Filter to purposes with 10+ entities (meaningful comparison)
+  let qualifyingPurposes = 0;
+  for (const [, ents] of purposeEntities) {
+    if (ents.length >= 10) qualifyingPurposes++;
+  }
+  console.log(`  ${qualifyingPurposes} qualifying purposes (10+ entities) of ${purposeEntities.size} total`);
+
+  // Step 4: Compute percentile rank within each qualifying purpose
+  const scores = new Map<string, number>();
+
+  for (const [, ents] of purposeEntities) {
+    if (ents.length < 10) continue;
+
+    // Sort by amount ascending for percentile rank
+    const sorted = [...ents].sort((a, b) => a.amount - b.amount);
+    const n = sorted.length;
+
+    for (let i = 0; i < n; i++) {
+      const pctRank = n > 1 ? (i / (n - 1)) * 100 : 50;
+      scores.set(sorted[i].id, Math.round(pctRank * 100) / 100);
+    }
+  }
+
+  // Entities without a qualifying purpose get 0
+  for (const entity of entities) {
+    if (!scores.has(entity.id)) {
+      scores.set(entity.id, 0);
+    }
   }
 
   return scores;
