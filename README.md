@@ -1,6 +1,6 @@
 # Menjometre
 
-Observatori independent de subvencions i contractes públics a Catalunya. Rastreja 477.000 entitats beneficiàries, 19,7M subvencions i 1,54M contractes (desglossats per lot, deduplicats per CIF), calcula una puntuació indicant anomalies de concentració i recurrència, i detecta patrons de risc en la contractació pública.
+Observatori independent de subvencions i contractes públics a Catalunya. Rastreja 477.000 entitats beneficiàries, 19,7M subvencions i 1,7M contractes (desglossats per lot, deduplicats per CIF), calcula una puntuació indicant anomalies de concentració i recurrència, i detecta patrons de risc en la contractació pública.
 
 Per a la metodologia completa, consulta [/metodologia](https://menjometre.cat/metodologia).
 
@@ -10,11 +10,11 @@ Per a la metodologia completa, consulta [/metodologia](https://menjometre.cat/me
 |------|-----------|---------|------------|
 | **RAISC** | ~19,5M | 2016–2026 | Registre d'Ajuts i Subvencions de Catalunya. Font primària. CIF, geografia (comarca/província/vegueria), jerarquia de finalitats a 3 nivells, tipus de beneficiari. |
 | **BDNS** | ~300K actius | 2022–2026 | Base de Datos Nacional de Subvenciones. API REST pública. CIF, organisme atorgant. Finestra mòbil de 4 anys. |
-| **Contractes.cat** | ~1,54M | 2015–2026 | Contractes públics via SODA API (dataset `ybgg-dgi6`). CIF adjudicatari, tipus de contracte, procediment, número de lot, import sense IVA. Dedup per lot i per CIF (entitats amb múltiples slugs es consoliden). Vista materialitzada `contract_yearly_stats_mv` per a estadístiques anuals. |
+| **Contractes.cat** | ~1,7M | 2015–2026 | Contractes públics via SODA API (dataset `ybgg-dgi6`). CIF adjudicatari, tipus de contracte, procediment, número de lot, import sense IVA. Dedup per lot i per CIF (entitats amb múltiples slugs es consoliden). Vista materialitzada `contract_yearly_stats_mv` per a estadístiques anuals. |
 
 ### Reconciliació
 
-- RAISC vs BDNS: els 141K registres BDNS que dupliquen RAISC (mateix `bdns_code` + `entity_slug`) es marquen `superseded`.
+- RAISC vs BDNS: els 141K registres BDNS que dupliquen RAISC (mateix `bdns_code` + `entity_id`) es marquen `superseded`.
 - Les dades de contractes es mantenen a la taula `contracts` (model de dades diferent) i no afecten la puntuació Menjometre.
 - `total_public_funds` = subvencions + contractes combinats per entitat.
 
@@ -114,6 +114,20 @@ npx tsx scripts/aggregate-stats.ts
 npx tsx scripts/calculate-scores-fast.ts
 npx tsx scripts/analyze-contract-network.ts
 ```
+
+## API pública
+
+Totes les rutes retornen JSON amb CORS habilitat. Per a la documentació completa, consulta [`/llms.txt`](https://menjometre.cat/llms.txt).
+
+| Endpoint | Descripció |
+|----------|-----------|
+| `GET /api/search?q={query}` | Cerca entitats per nom o CIF |
+| `GET /api/entity/{identifier}` | Perfil complet d'entitat (CIF, slug o nom) |
+| `GET /api/top?limit=10&sort_by=score&type=all&year=2024` | Ranking d'entitats |
+| `GET /api/stats` | Resum del dataset |
+| `GET /api/equivalencies?amount=5000000` | Equivalències en serveis públics |
+| `GET /api/export?format=json` | Exportació massiva (fins a 10K entitats) |
+| `GET /api/export/entity?identifier={slug}&type=grants&year=2024` | Llista de subvencions/contractes per entitat |
 
 ## Com contribuir
 
