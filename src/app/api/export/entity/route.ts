@@ -16,12 +16,12 @@ function toCsvRow(headers: string[], row: Record<string, unknown>): string {
 }
 
 export async function GET(request: NextRequest) {
-  const id = request.nextUrl.searchParams.get("id");
+  const id = request.nextUrl.searchParams.get("id") ?? request.nextUrl.searchParams.get("identifier");
   const type = request.nextUrl.searchParams.get("type") ?? "grants";
   const format = request.nextUrl.searchParams.get("format") ?? "csv";
 
   if (!id) {
-    return Response.json({ error: "Missing id parameter" }, { status: 400 });
+    return Response.json({ error: "Missing id or identifier parameter" }, { status: 400 });
   }
 
   const supabase = createServerClient();

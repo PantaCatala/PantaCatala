@@ -26,6 +26,7 @@ export async function GET(request: NextRequest) {
   const limit = Math.min(Math.max(1, parseInt(sp.get("limit") ?? "10", 10) || 10), 100);
   const sortBy = sp.get("sort_by") ?? "score";
   const type = sp.get("type") ?? "all";
+  const year = sp.get("year") ? parseInt(sp.get("year")!, 10) : null;
 
   const supabase = createServerClient();
 
@@ -39,6 +40,11 @@ export async function GET(request: NextRequest) {
     query = query.eq("is_premsa", true);
   } else if (type === "tercer_sector") {
     query = query.eq("is_tercer_sector", true);
+  }
+
+  // Year filter: entities active during that year
+  if (year) {
+    query = query.lte("first_grant_year", year).gte("last_grant_year", year);
   }
 
   // Sort
