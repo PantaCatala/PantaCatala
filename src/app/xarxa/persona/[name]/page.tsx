@@ -344,13 +344,11 @@ export default async function PersonProfilePage({ params }: Props) {
             {/* Disclaimers */}
             <div className="mt-6 space-y-2">
               <p className="text-[10px] text-foreground-subtle leading-relaxed">
-                Dades declarades per les entitats al portal de transparència de Catalunya (Llei 19/2014).
+                Dades procedents de registres públics i obligacions de transparència
+                (Llei 19/2014 de transparència, BORME). Publicades en exercici del dret
+                a la informació i fiscalització de la despesa pública (RGPD Art. 6.1.e).
+                Més informació a l&apos;<a href="/avis-legal" className="text-primary hover:text-primary-light underline underline-offset-2">avís legal</a>.
               </p>
-              {bormeRoles.length > 0 && (
-                <p className="text-[10px] text-foreground-subtle leading-relaxed">
-                  Dades BORME procedents del Butlletí Oficial del Registre Mercantil, publicació oficial del BOE.
-                </p>
-              )}
               <p className="text-[10px] text-foreground-subtle leading-relaxed">
                 Persones amb el mateix nom a diferents entitats poden no ser la mateixa persona si no comparteixen CIF d&apos;entitat.
               </p>
