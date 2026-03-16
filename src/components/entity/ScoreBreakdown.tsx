@@ -5,7 +5,7 @@ const SCORE_METRICS: { key: string; label: string; description: string; field: k
   {
     key: "volume",
     label: "Volum",
-    description: "Percentil de l'import total rebut respecte a totes les entitats",
+    description: "Percentil de l'import total rebut entre les entitats puntuades",
     field: "score_volume",
   },
   {
@@ -23,7 +23,7 @@ const SCORE_METRICS: { key: string; label: string; description: string; field: k
   {
     key: "dominance",
     label: "Dominància",
-    description: "Quota maxima de l'entitat en qualsevol finalitat amb >100K EUR",
+    description: "Percentil dins la seva finalitat principal (10+ entitats)",
     field: "score_dominance",
   },
 ];
@@ -51,7 +51,7 @@ function getWarning(key: string, value: number, entity: Entity): string | undefi
     case "recurrence":
       return value > 80 ? "Recurrència continuada" : undefined;
     case "dominance":
-      return value > 50 ? `Quota elevada en una finalitat (${value.toFixed(0)}%)` : undefined;
+      return value > 80 ? `Dominant dins la seva finalitat (percentil ${value.toFixed(0)})` : undefined;
     case "accountability": {
       const ratio = entity.accountability_ratio;
       return ratio != null && ratio < 30 ? `Transparència limitada (${ratio.toFixed(0)}/100)` : undefined;

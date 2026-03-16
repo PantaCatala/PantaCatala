@@ -53,14 +53,15 @@ const POSICIO_REVENUE = "20500";       // Ingressos per les activitats
 const POSICIO_GRANT_INCOME = "21700";  // Subvencions oficials a les activitats
 const POSICIO_PERSONNEL = "26200";     // Despeses de personal
 
-// Score weights
-const WEIGHT_FILES_ACCOUNTS = 0.30;
-const WEIGHT_RECENT_FILING = 0.10;
-const WEIGHT_REGISTRY = 0.15;
-const WEIGHT_GRANT_DEPENDENCY = 0.20;
-const WEIGHT_LOCAL_COMPLIANCE = 0.10;
-const WEIGHT_REGULATORY_BASES = 0.10;
-const WEIGHT_GRANT_DIVERSITY = 0.05;
+// Score weights (sum to 1.0 excluding optional local_compliance)
+// Regulatory bases signal removed — was hardcoded to 0 (not implemented),
+// capping accountability at ~80. Weight redistributed proportionally.
+const WEIGHT_FILES_ACCOUNTS = 0.333;
+const WEIGHT_RECENT_FILING = 0.111;
+const WEIGHT_REGISTRY = 0.167;
+const WEIGHT_GRANT_DEPENDENCY = 0.222;
+const WEIGHT_LOCAL_COMPLIANCE = 0.111;  // skipped when N/A
+const WEIGHT_GRANT_DIVERSITY = 0.056;
 
 // ============================================================
 // SODA Fetch Helper
@@ -165,6 +166,7 @@ interface MenjEntity {
   cif: string | null;
   last_grant_year: number | null;
   score_accountability: number | null;
+  in_official_registry: boolean;
 }
 
 // Per-entity aggregated account data
@@ -280,11 +282,11 @@ async function main() {
   console.log("\n4. Loading entities from DB...");
   const entities: MenjEntity[] = [];
   const entityRaw = runSQL(
-    `SELECT id, slug, name, cif, last_grant_year, score_accountability FROM entities WHERE cif IS NOT NULL ORDER BY id`
+    `SELECT id, slug, name, cif, last_grant_year, score_accountability, in_official_registry FROM entities WHERE cif IS NOT NULL ORDER BY id`
   );
   if (entityRaw) {
     for (const line of entityRaw.split("\n")) {
-      const [id, slug, name, cif, lastGrantYear, scoreAcc] = line.split("|");
+      const [id, slug, name, cif, lastGrantYear, scoreAcc, inRegistry] = line.split("|");
       if (!id) continue;
       entities.push({
         id,
@@ -293,6 +295,7 @@ async function main() {
         cif: cif || null,
         last_grant_year: lastGrantYear ? parseInt(lastGrantYear, 10) : null,
         score_accountability: scoreAcc ? parseFloat(scoreAcc) : null,
+        in_official_registry: inRegistry?.trim() === "t",
       });
     }
   }
@@ -391,7 +394,7 @@ async function main() {
     }
 
     // Signal 3: In official registry (15%)
-    const inRegistry = registeredCifs.has(cif);
+    const inRegistry = registeredCifs.has(cif) || entity.in_official_registry === true;
     const signalRegistry = inRegistry ? 100 : 0;
     if (inRegistry) matchedRegistry++;
 
@@ -493,11 +496,7 @@ async function main() {
       matchedCompliance++;
     }
 
-    // Signal 6: Has regulatory bases (10%)
-    // Note: regulatory_url_ca column not yet in DB — defaults to 0
-    const signalRegulatoryBases = 0;
-
-    // Signal 7: Grant type diversity (5%)
+    // Signal 6: Grant type diversity (5.6%)
     // Competitive grants (concurrència) score higher than direct/nominatiu
     const instData = instrumentByEntity.get(entity.id);
     let signalGrantDiversity = 0;
@@ -539,9 +538,6 @@ async function main() {
       weightedSum += signalLocalCompliance * WEIGHT_LOCAL_COMPLIANCE;
       totalWeight += WEIGHT_LOCAL_COMPLIANCE;
     }
-
-    weightedSum += signalRegulatoryBases * WEIGHT_REGULATORY_BASES;
-    totalWeight += WEIGHT_REGULATORY_BASES;
 
     weightedSum += signalGrantDiversity * WEIGHT_GRANT_DIVERSITY;
     totalWeight += WEIGHT_GRANT_DIVERSITY;
