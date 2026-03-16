@@ -80,7 +80,7 @@ test.describe("Contracts integration", () => {
     await expect(page.locator("h1")).toContainText("OPTIMA", { timeout: 10_000 });
 
     // Scroll to the yearly chart
-    const chartHeading = page.locator("text=Evolucio anual");
+    const chartHeading = page.locator("text=Evolució anual");
     await chartHeading.scrollIntoViewIfNeeded();
     await expect(chartHeading).toBeVisible();
 

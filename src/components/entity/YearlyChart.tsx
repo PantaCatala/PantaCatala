@@ -31,7 +31,7 @@ export function YearlyChart({ yearlyStats }: YearlyChartProps) {
   return (
     <div className="glass p-6 glass-in">
       <h3 className="text-lg font-heading mb-4">
-        Evolucio anual
+        Evolució anual
       </h3>
       {hasContracts && (
         <div className="flex items-center gap-4 mb-3 text-xs text-foreground-muted">
@@ -49,7 +49,7 @@ export function YearlyChart({ yearlyStats }: YearlyChartProps) {
         viewBox={`0 0 ${svgWidth} ${svgHeight}`}
         className="w-full h-auto"
         role="img"
-        aria-label="Evolucio anual de fons públics"
+        aria-label="Evolució anual de fons públics"
       >
         <defs>
           <linearGradient id="barGradient" x1="0" y1="1" x2="0" y2="0">

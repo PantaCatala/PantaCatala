@@ -50,7 +50,7 @@ export function CategoryYearlyChart({ data, label }: CategoryYearlyChartProps) {
         viewBox={`0 0 ${svgWidth} ${svgHeight}`}
         className="w-full h-auto"
         role="img"
-        aria-label={`Evolucio anual de ${label}`}
+        aria-label={`Evolució anual de ${label}`}
       >
         <defs>
           <linearGradient id="catBarGradient" x1="0" y1="1" x2="0" y2="0">
