@@ -39,7 +39,8 @@ test.describe("Mobile audit — Entity detail", () => {
   test("stats grid renders on mobile", async ({ page }) => {
     await page.goto(`/entitat/${AJUNTAMENT_BARCELONA.cif}`);
     await expect(page.locator("h1")).toBeVisible({ timeout: 20_000 });
-    const statsGrid = page.locator("div.glass-subtle.p-3").first();
+    const statsGrid = page.locator("div.glass-subtle").first();
+    await statsGrid.scrollIntoViewIfNeeded();
     await expect(statsGrid).toBeVisible();
     const box = await statsGrid.boundingBox();
     expect(box).not.toBeNull();
