@@ -10,43 +10,22 @@ export async function GET(request: NextRequest) {
 
   const supabase = createServerClient();
 
-  // CIF search
-  if (/^[A-Z]\d{2,7}[A-Z0-9]?$/i.test(q)) {
-    const { data } = await supabase
-      .from("entities")
-      .select("slug, name, cif, total_amount, municipality")
-      .ilike("cif", `${q.toUpperCase()}%`)
-      .gt("total_amount", 0)
-      .order("total_amount", { ascending: false })
-      .limit(8);
+  const { data, error } = await supabase.rpc("search_all", { p_query: q });
 
-    return NextResponse.json(
-      (data ?? []).map((e) => ({
-        identifier: e.slug,
-        name: e.name,
-        cif: e.cif,
-        total_amount: e.total_amount,
-        municipality: e.municipality,
-      }))
-    );
+  if (error) {
+    console.error("search_all error:", error);
+    return NextResponse.json([]);
   }
 
-  // Name search — use ilike for substring matching
-  const { data } = await supabase
-    .from("entities")
-    .select("slug, name, cif, total_amount, municipality")
-    .ilike("name", `%${q}%`)
-    .gt("total_amount", 0)
-    .order("total_amount", { ascending: false })
-    .limit(8);
-
   return NextResponse.json(
-    (data ?? []).map((e) => ({
-      identifier: e.slug,
-      name: e.name,
-      cif: e.cif,
-      total_amount: e.total_amount,
-      municipality: e.municipality,
+    (data ?? []).map((r: Record<string, unknown>) => ({
+      type: r.result_type,
+      identifier: r.identifier,
+      name: r.display_name,
+      cif: r.cif,
+      total_amount: r.amount,
+      municipality: r.municipality,
+      entity_count: r.entity_count,
     }))
   );
 }
