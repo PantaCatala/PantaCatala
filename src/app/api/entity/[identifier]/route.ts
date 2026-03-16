@@ -25,7 +25,7 @@ interface EntityRow {
   total_contracts: number;
   total_contract_amount: number;
   sole_source_pct: number | null;
-  fragmentation_risk: number | null;
+  fragmentation_risk: boolean | null;
   total_public_funds: number;
   menjometre_score: number;
   score_volume: number | null;
@@ -33,13 +33,6 @@ interface EntityRow {
   score_recurrence: number | null;
   score_dominance: number | null;
   score_accountability: number | null;
-  contract_risk_score: number | null;
-  score_contract_sole_source: number | null;
-  score_contract_concentration: number | null;
-  score_contract_fragmentation: number | null;
-  score_contract_benford: number | null;
-  score_contract_recurrence: number | null;
-  score_contract_procedure: number | null;
   is_premsa: boolean;
   is_tercer_sector: boolean;
   is_person: boolean;
@@ -55,8 +48,6 @@ const ENTITY_FIELDS = [
   "total_public_funds",
   "menjometre_score", "score_volume", "score_concentration",
   "score_recurrence", "score_dominance", "score_accountability",
-  "contract_risk_score", "score_contract_sole_source", "score_contract_concentration",
-  "score_contract_fragmentation", "score_contract_benford", "score_contract_recurrence", "score_contract_procedure",
   "is_premsa", "is_tercer_sector", "is_person",
   "website", "org_description",
 ].join(", ");
@@ -177,13 +168,6 @@ export async function GET(
     score_recurrence: entity.score_recurrence,
     score_dominance: entity.score_dominance,
     score_accountability: entity.score_accountability,
-    contract_risk_score: entity.contract_risk_score,
-    score_contract_sole_source: entity.score_contract_sole_source,
-    score_contract_concentration: entity.score_contract_concentration,
-    score_contract_fragmentation: entity.score_contract_fragmentation,
-    score_contract_benford: entity.score_contract_benford,
-    score_contract_recurrence: entity.score_contract_recurrence,
-    score_contract_procedure: entity.score_contract_procedure,
     rank: rankRow?.rank ?? null,
     percentile: rankRow?.percentile ?? null,
     is_premsa: entity.is_premsa,

@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
     query = supabase
       .from("entities")
       .select(
-        "slug, cif, name, total_amount, total_grants, menjometre_score, score_volume, score_concentration, score_recurrence, score_dominance, first_grant_year, last_grant_year, beneficiary_type, municipality, comarca, total_contracts, total_contract_amount, sole_source_pct, contract_risk_score"
+        "slug, cif, name, total_amount, total_grants, menjometre_score, score_volume, score_concentration, score_recurrence, score_dominance, first_grant_year, last_grant_year, beneficiary_type, municipality, comarca, total_contracts, total_contract_amount, sole_source_pct"
       )
       .gt("total_grants", 0)
       .order("menjometre_score", { ascending: false })
