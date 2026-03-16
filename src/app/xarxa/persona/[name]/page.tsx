@@ -4,7 +4,6 @@ import { createServerClient } from "@/lib/supabase/server";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { formatEuros, formatEurosChart } from "@/lib/utils";
-import { parseDecisionMakers } from "@/lib/parse-decision-makers";
 import type { Metadata } from "next";
 
 export const revalidate = 3600;
@@ -22,6 +21,7 @@ interface PersonEntity {
   sole_source_pct: number;
   total_public_funds: number;
   roles: string | null;
+  person_display_name: string | null;
   yearly_grants: Array<{ year: number; amount: number; grants: number }>;
   yearly_financials: Array<{ year: number; revenue: number | null; personnel_cost: number | null; personnel_cost_pct: number | null }>;
   compensations: Array<{ position: string; compensation: number; date: string | null; confidence: number }>;
@@ -40,36 +40,6 @@ interface BormeRole {
 
 interface Props {
   params: Promise<{ name: string }>;
-}
-
-/**
- * Normalize a name to uppercase+unaccented for comparison.
- */
-function normalizeName(name: string): string {
-  return name
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^A-Z ]/g, "")
-    .trim();
-}
-
-/**
- * Find person's role and proper-case name from decision_makers string.
- */
-function findPersonRole(
-  decisionMakers: string | null,
-  searchName: string
-): { role: string; properName: string } | null {
-  if (!decisionMakers) return null;
-  const normalizedSearch = normalizeName(searchName);
-  const dms = parseDecisionMakers(decisionMakers);
-  for (const dm of dms) {
-    if (normalizeName(dm.name) === normalizedSearch) {
-      return { role: dm.role, properName: dm.name };
-    }
-  }
-  return null;
 }
 
 async function getPersonProfile(personName: string): Promise<PersonEntity[]> {
@@ -106,11 +76,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "Persona no trobada" };
   }
 
-  // Try to find proper-case name
-  const match = entities
-    .map((e) => findPersonRole(e.roles, personName))
-    .find((m) => m !== null);
-  const displayName = match?.properName ?? personName;
+  const displayName = entities[0]?.person_display_name ?? personName;
 
   const totalPublicFunds = entities.reduce((sum, e) => sum + Number(e.total_public_funds ?? e.total_amount), 0);
 
@@ -132,14 +98,13 @@ export default async function PersonProfilePage({ params }: Props) {
     notFound();
   }
 
-  // Extract role and proper name for each entity
-  const entitiesWithRoles = entities.map((entity) => {
-    const match = findPersonRole(entity.roles, personName);
-    return { ...entity, personRole: match?.role ?? null, properName: match?.properName ?? null };
-  });
+  // RPC returns roles as a direct string (best role) and person_display_name
+  const entitiesWithRoles = entities.map((entity) => ({
+    ...entity,
+    personRole: entity.roles,
+  }));
 
-  // Use the first proper-case name found
-  const displayName = entitiesWithRoles.find((e) => e.properName)?.properName ?? personName;
+  const displayName = entities[0]?.person_display_name ?? personName;
 
   const totalAmount = entities.reduce((sum, e) => sum + e.total_amount, 0);
   const totalGrants = entities.reduce((sum, e) => sum + Number(e.total_grants), 0);
