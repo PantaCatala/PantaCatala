@@ -27,25 +27,25 @@ export default function Breadcrumbs({ items }: BreadcrumbsProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
-      <nav aria-label="Breadcrumb" className="glass-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-xs uppercase tracking-wide">
+      <nav aria-label="Breadcrumb" className="glass-pill flex items-center gap-1.5 px-2 sm:px-3 py-1.5 text-xs uppercase tracking-wide max-w-full overflow-hidden w-fit">
         {items.map((item, i) => {
           const isLast = i === items.length - 1;
           return (
-            <span key={i} className="inline-flex items-center gap-1.5">
+            <span key={i} className={`inline-flex items-center gap-1.5 shrink-0 ${isLast ? "shrink min-w-0" : ""}`}>
               {i > 0 && (
-                <span className="text-foreground-subtle/50 select-none" aria-hidden="true">
+                <span className="text-foreground-subtle/50 select-none shrink-0" aria-hidden="true">
                   ›
                 </span>
               )}
               {item.href && !isLast ? (
                 <Link
                   href={item.href}
-                  className="text-foreground-subtle hover:text-foreground transition-colors"
+                  className="text-foreground-subtle hover:text-foreground transition-colors whitespace-nowrap"
                 >
                   {item.label}
                 </Link>
               ) : (
-                <span className="text-foreground font-medium" aria-current="page">
+                <span className="text-foreground font-medium truncate" aria-current="page">
                   {item.label}
                 </span>
               )}

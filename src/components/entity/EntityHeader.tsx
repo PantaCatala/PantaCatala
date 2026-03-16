@@ -39,8 +39,8 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
   const progress = (Math.min(score, 100) / 100) * circumference;
 
   return (
-    <div className="glass p-6 sm:p-8 glass-in">
-      <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start">
+    <div className="glass p-4 sm:p-6 md:p-8 glass-in overflow-hidden max-w-full">
+      <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-stretch md:items-start w-full">
         {/* Score gauge */}
         {score > 0 && (
           <div className="flex-shrink-0 self-center md:self-start">
@@ -105,7 +105,7 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
 
         {/* Score breakdown — right column on desktop */}
         {score > 0 && (
-          <div className="w-full md:w-64 lg:w-72 border-t md:border-t-0 md:border-l border-white/30 pt-4 md:pt-0 md:pl-6 mt-2 md:mt-0">
+          <div className="w-full md:w-64 lg:w-72 border-t md:border-t-0 md:border-l border-white/30 pt-4 md:pt-0 md:pl-6 mt-2 md:mt-0 overflow-hidden">
             <ScoreBreakdown entity={entity} />
             {entity.total_contracts > 0 && (entity.sole_source_pct > 0 || entity.fragmentation_count > 0) && (
               <div className="mt-3 pt-3 border-t border-white/20">
@@ -146,11 +146,11 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
             return { value: `${first ?? "-"}–${last ?? "-"}`, label: "Període", source: null };
           })(),
         ].map((stat) => (
-          <div key={stat.label} className="glass-subtle p-3 text-center">
-            <p className="text-lg tabular-nums font-heading">
+          <div key={stat.label} className="glass-subtle p-2 sm:p-3 text-center overflow-hidden">
+            <p className="text-base sm:text-lg tabular-nums font-heading truncate">
               {stat.value}
             </p>
-            <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5">{stat.label}</p>
+            <p className="text-[10px] sm:text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 truncate">{stat.label}</p>
             {stat.source && (
               <p className="text-[9px] text-foreground-subtle/60 mt-0.5">{stat.source}</p>
             )}
