@@ -9,6 +9,8 @@ on:
     types: [created]
   pull_request_review:
     types: [submitted]
+  issues:
+    types: [assigned]
 
 jobs:
   # Auto-review on every PR opened/updated
@@ -30,13 +32,36 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          include_fix_links: true
+          classify_inline_comments: true
           prompt: |
-            Review this PR. Check for:
-            1) Security issues (XSS, injection, secrets exposed)
-            2) Catalan language correctness in UI text
-            3) Code quality and bugs
-            4) Migration safety (no destructive operations)
-            Post a review comment with findings.
+            Review this PR thoroughly. Apply path-specific rules:
+
+            **Migration files** (`supabase/migrations/`):
+            - BLOCK any DROP TABLE, TRUNCATE, DELETE FROM, or destructive operations
+            - Verify all operations are reversible
+            - Check for missing indexes on new columns
+            - Flag if touching existing data
+
+            **Scoring/pipeline files** (`scripts/calculate-scores*.ts`, `scripts/sync-*.ts`, `scripts/aggregate-*.ts`, `scripts/reconcile-*.ts`):
+            - Add label `needs:manual-review` — these require human approval
+            - Flag any changes to scoring weights or thresholds
+            - Check for Supabase 1000-row limit bugs (must use cursor pagination)
+
+            **All files — Legal language guard**:
+            - BLOCK any UI text containing: "corrupció", "irregularitat", "frau", "delicte", "criminal"
+            - Scores are statistical patterns, never accusations
+
+            **All files — Performance guard**:
+            - Flag PostgREST-based aggregation (SUM/COUNT via .select() loops)
+            - Flag client-side data processing of large datasets
+            - Ensure bulk operations use direct SQL, not PostgREST streaming
+
+            **General checks**:
+            1. Security issues (XSS, injection, secrets exposed, .env files)
+            2. Catalan language correctness in UI text
+            3. Code quality and bugs
+            4. No AI attribution in code or comments
 
   # On-demand via @claude mention
   claude:
@@ -60,3 +85,59 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  # Auto-implement when an issue is assigned
+  implement:
+    name: "Claude Code Implement"
+    if: github.event_name == 'issues' && github.event.action == 'assigned'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Implement Issue
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          assignee_trigger: true
+          max_turns: 20
+          prompt: |
+            Implement a solution for this assigned issue. Follow these rules:
+
+            **NEVER modify these files** (require manual implementation):
+            - `scripts/calculate-scores*.ts` (scoring algorithm)
+            - `scripts/sync-*.ts` (data sync pipelines)
+            - `scripts/aggregate-*.ts` (aggregation logic)
+            - `scripts/reconcile-*.ts` (reconciliation logic)
+            - `supabase/migrations/` (database migrations)
+
+            If the issue requires changes to any of those files, comment explaining
+            why it needs manual implementation and add the `needs:manual-review` label.
+
+            **Implementation rules**:
+            - Create a feature branch named `fix/issue-{number}` or `feature/issue-{number}`
+            - Never use accusatory legal terms in UI text
+            - All UI text must be in Catalan
+            - Run `npm run build` to verify the build passes before creating a PR
+            - Reference the issue number in the PR title
+
+            **PR description must include**:
+            1. What changed and why
+            2. Numbered verification steps
+            3. Security review summary
