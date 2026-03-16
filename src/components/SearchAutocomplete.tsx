@@ -167,7 +167,7 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
         <ul
           id="search-results"
           role="listbox"
-          className={`absolute z-50 top-full mt-1 bg-white rounded-xl overflow-hidden shadow-lg ring-1 ring-black/5 max-h-[400px] overflow-y-auto ${isHeader ? "right-0 min-w-[420px]" : "left-0 right-0"}`}
+          className={`absolute z-50 top-full mt-1 bg-white rounded-xl overflow-hidden shadow-lg ring-1 ring-black/5 max-h-[400px] overflow-y-auto ${isHeader ? "left-0 right-0 md:left-auto md:right-0 md:w-[min(520px,90vw)]" : "left-0 right-0"}`}
         >
           {results.map((result, i) => (
             <li
