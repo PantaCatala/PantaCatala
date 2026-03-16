@@ -201,18 +201,41 @@ export default function AvisLegalPage() {
             </h2>
             <p>
               Menjòmetre <strong>no recull, emmagatzema ni processa cap dada personal
-              dels seus visitants</strong>. Concretament:
+              identificativa dels seus visitants</strong>. Concretament:
             </p>
             <ul className="list-disc list-inside space-y-1 mt-2 ml-2">
               <li>No utilitza cookies de cap tipus</li>
-              <li>No utilitza serveis d&apos;analítica (Google Analytics, etc.)</li>
-              <li>No recull adreces IP, correus electronics ni cap altra dada identificativa</li>
-              <li>No utilitza serveis de tercers que recollectin dades dels visitants</li>
+              <li>No recull adreces IP, correus electrònics ni cap altra dada identificativa</li>
               <li>El formulari de feedback no recull ni emmagatzema cap dada personal</li>
             </ul>
             <p className="mt-3">
-              Les dades d&apos;entitats i persones fisiques publicades a la web
-              provenen exclusivament de registres oficials publics i son reproduïdes
+              <strong>Analítica anònima:</strong> Menjòmetre utilitza{" "}
+              <a
+                href="https://vercel.com/docs/analytics"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary hover:text-primary-light"
+              >
+                Vercel Analytics
+              </a>
+              {" "}per mesurar el nombre de visites de forma agregada. Aquest servei{" "}
+              <strong>no utilitza cookies, no recull dades personals identificatives
+              i no fa seguiment individual dels visitants</strong>. Les mètriques
+              recollides (pàgines vistes, país d&apos;origen aproximat) són anònimes
+              i agregades. Podeu consultar la{" "}
+              <a
+                href="https://vercel.com/docs/analytics/privacy-policy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary hover:text-primary-light"
+              >
+                política de privacitat de Vercel Analytics
+              </a>
+              {" "}per a més detalls.
+            </p>
+            <p className="mt-3">
+              Les dades d&apos;entitats i persones físiques publicades a la web
+              provenen exclusivament de registres oficials públics i són reproduïdes
               tal com es publiquen per les administracions corresponents.
             </p>
           </section>

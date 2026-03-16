@@ -403,7 +403,8 @@ export default function MethodologyPage() {
             <p className="text-foreground-muted leading-relaxed">
               La secció <strong>Xarxa</strong> identifica persones vinculades a múltiples
               entitats receptores de subvencions. Les connexions es calculen a partir dels
-              càrrecs declarats per les entitats al portal de transparència de Catalunya
+              càrrecs declarats per les entitats, obtinguts del <strong>BORME</strong> (Boletín
+              Oficial del Registro Mercantil) i del portal de transparència de Catalunya
               (camps de patronat, junta directiva, etc.).
             </p>
 

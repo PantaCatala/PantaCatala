@@ -14,6 +14,7 @@ const SELECT_FIELDS = [
   "total_contracts", "total_contract_amount", "total_public_funds",
   "menjometre_score", "score_volume", "score_concentration",
   "score_recurrence", "score_dominance", "score_accountability",
+  "sole_source_pct", "fragmentation_risk", "contract_risk_score",
   "is_premsa", "is_tercer_sector", "is_person",
 ].join(", ");
 
