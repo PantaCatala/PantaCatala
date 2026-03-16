@@ -19,6 +19,7 @@ export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") ?? request.nextUrl.searchParams.get("identifier");
   const type = request.nextUrl.searchParams.get("type") ?? "grants";
   const format = request.nextUrl.searchParams.get("format") ?? "csv";
+  const year = request.nextUrl.searchParams.get("year") ? parseInt(request.nextUrl.searchParams.get("year")!, 10) : null;
 
   if (!id) {
     return Response.json({ error: "Missing id or identifier parameter" }, { status: 400 });
@@ -62,22 +63,23 @@ export async function GET(request: NextRequest) {
   }
 
   if (type === "contracts") {
-    return await exportContracts(supabase, entitySlug, entityCif, entityName, format);
+    return await exportContracts(supabase, entitySlug, entityCif, entityName, format, year);
   }
-  return await exportGrants(supabase, entitySlug, entityName, format);
+  return await exportGrants(supabase, entitySlug, entityName, format, year);
 }
 
 async function exportGrants(
   supabase: ReturnType<typeof createServerClient>,
   entitySlug: string,
   entityName: string,
-  format: string
+  format: string,
+  year: number | null,
 ) {
   const allRows: Record<string, unknown>[] = [];
   let lastId = "00000000-0000-0000-0000-000000000000";
 
   while (true) {
-    const { data, error } = await supabase
+    let q = supabase
       .from("grants")
       .select("id, grant_year, amount, department, purpose, bdns_code, source_dataset")
       .eq("entity_slug", entitySlug)
@@ -85,6 +87,8 @@ async function exportGrants(
       .order("id", { ascending: true })
       .gt("id", lastId)
       .limit(1000);
+    if (year) q = q.eq("grant_year", year);
+    const { data, error } = await q;
 
     if (error) {
       return Response.json({ error: error.message }, { status: 500 });
@@ -120,7 +124,8 @@ async function exportContracts(
   entitySlug: string,
   entityCif: string | null,
   entityName: string,
-  format: string
+  format: string,
+  year: number | null,
 ) {
   const allRows: Record<string, unknown>[] = [];
   let lastId = "00000000-0000-0000-0000-000000000000";
@@ -135,6 +140,7 @@ async function exportContracts(
       .limit(1000);
     if (entityCif) q = q.eq("cif", entityCif);
     else q = q.eq("entity_slug", entitySlug);
+    if (year) q = q.eq("contract_year", year);
     const { data, error } = await q;
 
     if (error) {
