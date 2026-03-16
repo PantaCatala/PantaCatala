@@ -1,0 +1,68 @@
+name: Feedback Auto-Implementation
+
+on:
+  issues:
+    types: [labeled]
+
+jobs:
+  auto-implement:
+    name: "Claude Auto-Implement"
+    if: |
+      (contains(github.event.issue.labels.*.name, 'size:small')) &&
+      (contains(github.event.issue.labels.*.name, 'bug') || contains(github.event.issue.labels.*.name, 'feedback:feature'))
+    runs-on: ubuntu-latest
+    concurrency:
+      group: implement-issue-${{ github.event.issue.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Auto-Implement Fix
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          max_turns: 15
+          prompt: |
+            Implement a fix for this issue. This was triaged as small and
+            eligible for auto-implementation.
+
+            **GUARD RAILS — NEVER touch these files:**
+            - `scripts/calculate-scores*.ts` (scoring algorithm)
+            - `scripts/sync-*.ts` (data sync pipelines)
+            - `scripts/aggregate-*.ts` (aggregation logic)
+            - `scripts/reconcile-*.ts` (reconciliation logic)
+            - `supabase/migrations/` (database migrations)
+            - `.env*` files
+
+            If the fix requires changes to any guarded files, do NOT implement.
+            Instead, post a comment explaining why this needs manual implementation,
+            add the `needs:manual-review` label, and stop.
+
+            **Implementation rules**:
+            - Create a feature branch named `fix/issue-${{ github.event.issue.number }}`
+            - All UI text must be in Catalan
+            - Never use accusatory legal terms (corrupció, irregularitat, frau)
+            - Run `npm run build` to verify the build passes
+            - Create a PR referencing the issue: "Fix ... (closes #${{ github.event.issue.number }})"
+
+            **PR description must include**:
+            1. What changed and why
+            2. Numbered verification steps
+            3. Security review summary (no secrets exposed, no XSS/injection)

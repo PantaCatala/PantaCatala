@@ -51,7 +51,7 @@ export default function MethodologyPage() {
 
               <div>
                 <h3 className="font-heading text-base font-bold text-foreground mb-1">
-                  3. Contractes.cat — Contractes públics
+                  3. Dades Obertes de Catalunya — Contractes públics
                 </h3>
                 <p className="text-foreground-muted leading-relaxed">
                   ~1,7 milions de contractes públics (2015–2026) importats via SODA API
@@ -353,7 +353,7 @@ export default function MethodologyPage() {
               Patrons contractuals
             </h2>
             <p className="text-foreground-muted leading-relaxed">
-              A partir de les dades de Contractes.cat, es calculen indicadors de risc
+              A partir de les dades de contractació pública, es calculen indicadors de risc
               que no formen part de la puntuació Menjometre pero s&apos;exposen a la
               fitxa de cada entitat:
             </p>
@@ -403,9 +403,12 @@ export default function MethodologyPage() {
             <p className="text-foreground-muted leading-relaxed">
               La secció <strong>Xarxa</strong> identifica persones vinculades a múltiples
               entitats receptores de subvencions. Les connexions es calculen a partir dels
-              càrrecs declarats per les entitats, obtinguts del <strong>BORME</strong> (Boletín
-              Oficial del Registro Mercantil) i del portal de transparència de Catalunya
-              (camps de patronat, junta directiva, etc.).
+              càrrecs declarats per les entitats, obtinguts del{" "}
+              <strong>Registre d&apos;Entitats de Catalunya</strong> (dataset obert de{" "}
+              <em>Dades Obertes de Catalunya</em>) i del <strong>BORME</strong> (Boletín
+              Oficial del Registro Mercantil). S&apos;hi inclouen càrrecs de patronat,
+              junta directiva, secretari, tresorer i similars — aproximadament 37.000
+              entitats estan enriquides amb aquesta informació.
             </p>
 
             <div className="space-y-3 mt-4 text-foreground-muted leading-relaxed">
@@ -425,10 +428,40 @@ export default function MethodologyPage() {
                 Institut, Patronat, entre d&apos;altres.
               </div>
               <div>
-                <strong className="text-foreground">Límits:</strong>{" "}
-                Noms que apareixen a més de 10 entitats es descarten per evitar falsos
-                positius per homonímia. Noms amb menys de 5 caràcters també es descarten.
+                <strong className="text-foreground">Filtres addicionals:</strong>{" "}
+                Noms amb menys de 5 caràcters després de normalitzar es descarten
+                per evitar coincidències espúries (p.ex. inicials). Noms que
+                apareixen a més de 10 entitats es descarten per evitar falsos
+                positius per homonímia.
               </div>
+            </div>
+
+            <div className="mt-4 p-3 glass-subtle rounded-lg">
+              <strong className="text-foreground text-sm">Per què una persona pot no aparèixer?</strong>
+              <ul className="list-disc list-inside space-y-1 mt-2 text-foreground-muted text-sm leading-relaxed">
+                <li>
+                  L&apos;entitat relacionada no figura al Registre d&apos;Entitats de Catalunya
+                  (~300.000 entitats no tenen dades de càrrecs disponibles).
+                </li>
+                <li>
+                  El nom de la persona té menys de 5 caràcters després de normalitzar.
+                </li>
+                <li>
+                  El nom apareix a més de 10 entitats — es descarta per possible homonímia.
+                </li>
+                <li>
+                  El nom coincideix amb un patró institucional (Generalitat, Ajuntament, etc.)
+                  i es filtra automàticament.
+                </li>
+                <li>
+                  La persona només apareix a 1 entitat — cal aparèixer a 2 o més per
+                  generar una connexió de xarxa.
+                </li>
+                <li>
+                  Les dades del registre poden estar desactualitzades respecte la realitat
+                  actual de l&apos;entitat.
+                </li>
+              </ul>
             </div>
 
             <p className="text-foreground-muted leading-relaxed mt-3 text-xs">
@@ -701,7 +734,7 @@ export default function MethodologyPage() {
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
               Tot el codi és obert i auditable. Les dades es reprodueixen sense
-              modificació des de les fonts oficials (RAISC, BDNS i Contractes.cat).
+              modificació des de les fonts oficials (RAISC, BDNS i Dades Obertes de Catalunya).
             </p>
           </section>
 

@@ -64,12 +64,12 @@ export function Footer() {
               </li>
               <li>
                 <a
-                  href="https://contractes.cat"
+                  href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Contractaci-p-blica-de-la-Generalitat-de-Cataluny/ybgg-dgi6"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:text-primary transition-colors"
                 >
-                  Font: contractes.cat (Contractes Públics)
+                  Font: Dades Obertes de Catalunya (Contractació Pública)
                 </a>
               </li>
               <li>
@@ -107,11 +107,12 @@ export function Footer() {
         </div>
         <div className="mt-8 pt-6 border-t border-white/30 text-xs text-foreground-subtle leading-relaxed">
           <p>
-            <strong className="uppercase tracking-[0.1em]">Avis legal:</strong> Menjòmetre es un observatori independent
-            que analitza dades publiques de concessions de subvencions a Catalunya.
-            Un score alt NO implica irregularitat, frau, ni cap activitat il·licita.
-            La inclusió al ranking no implica cap irregularitat. L&apos;objectiu del portal és ajudar a detectar valors atípics i millorar la fiscalització de la despesa finançada pels contribuents.
-            Les dades provenen del RAISC i BDNS i poden contenir errors, duplicats o omissions.
+            <strong className="uppercase tracking-[0.1em]">Avís legal:</strong> Menjòmetre és un observatori independent
+            que analitza dades públiques sobre subvencions i contractació pública a Catalunya.
+            Un score alt reflecteix patrons estadístics de concentració o recurrència — no és un judici de valor sobre cap entitat.
+            La inclusió al rànquing és el resultat d&apos;un càlcul automàtic sobre dades obertes.
+            L&apos;objectiu del portal és millorar la transparència i la fiscalització de la despesa pública finançada pels contribuents.
+            Les dades provenen del RAISC, BDNS i Dades Obertes de Catalunya, i poden contenir errors, duplicats o omissions.
             Consulta l&apos;<Link href="/avis-legal" className="text-foreground-muted hover:text-primary underline underline-offset-2">avís legal complet</Link>.
           </p>
         </div>

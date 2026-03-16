@@ -70,8 +70,8 @@ export default function AvisLegalPage() {
                 (Gobierno de España)
               </li>
               <li>
-                <strong>Contractes.cat</strong> — Portal de contractació pública de Catalunya
-                (Generalitat de Catalunya)
+                <strong>Dades Obertes de Catalunya</strong> — Contractació pública de Catalunya
+                (Generalitat de Catalunya, dataset <code className="text-xs">ybgg-dgi6</code>)
               </li>
               <li>
                 <strong>BORME</strong> — Boletín Oficial del Registro Mercantil

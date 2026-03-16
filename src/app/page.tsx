@@ -196,7 +196,7 @@ export default async function HomePage() {
       "@context": "https://schema.org",
       "@type": "Dataset",
       name: "Menjòmetre — Subvencions i contractes públics de Catalunya",
-      description: "Base de dades de 19,5 milions de subvencions i 1,7 milions de contractes públics a Catalunya (2016-2026). Fonts: RAISC, BDNS, Contractes.cat.",
+      description: "Base de dades de 19,5 milions de subvencions i 1,7 milions de contractes públics a Catalunya (2016-2026). Fonts: RAISC, BDNS, Dades Obertes de Catalunya.",
       url: "https://menjometre.cat",
       license: "https://www.gnu.org/licenses/agpl-3.0.html",
       temporalCoverage: "2016/2026",
