@@ -92,6 +92,16 @@ export function Footer() {
                   Codi font (GitHub)
                 </a>
               </li>
+              <li>
+                <a
+                  href="https://github.com/segellfoscIA/menjometre-cli"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-primary transition-colors"
+                >
+                  CLI per desenvolupadors
+                </a>
+              </li>
             </ul>
           </div>
         </div>
