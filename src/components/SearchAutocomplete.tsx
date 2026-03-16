@@ -134,7 +134,7 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => results.length > 0 && setOpen(true)}
             onKeyDown={handleKeyDown}
-            placeholder={isHeader ? "Cerca entitat o persona..." : "Entitat, empresa, persona..."}
+            placeholder={isHeader ? "Cerca entitats, empreses, persones..." : "Cerca entitats, empreses, persones relacionades..."}
             className={`flex-1 w-full glass-input text-foreground placeholder:text-foreground-subtle ${
               isHeader
                 ? "pl-9 pr-3 py-1.5 text-xs rounded-lg"
