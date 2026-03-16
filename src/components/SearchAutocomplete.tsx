@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { formatEuros } from "@/lib/utils";
 
 interface SearchResult {
+  type: "entity" | "person";
   identifier: string;
   name: string;
   cif: string | null;
-  total_amount: number;
+  total_amount: number | null;
   municipality: string | null;
+  entity_count: number | null;
 }
 
 interface SearchAutocompleteProps {
@@ -65,11 +67,15 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
-  function navigate(identifier: string) {
+  function navigate(result: SearchResult) {
     setOpen(false);
     setQuery("");
     onNavigate?.();
-    router.push(`/entitat/${encodeURIComponent(identifier)}`);
+    if (result.type === "person") {
+      router.push(`/xarxa/persona/${encodeURIComponent(result.identifier)}`);
+    } else {
+      router.push(`/entitat/${encodeURIComponent(result.identifier)}`);
+    }
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
@@ -92,7 +98,7 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
       case "Enter":
         e.preventDefault();
         if (activeIndex >= 0 && results[activeIndex]) {
-          navigate(results[activeIndex].identifier);
+          navigate(results[activeIndex]);
         } else if (query.trim()) {
           router.push(`/subvencions?q=${encodeURIComponent(query.trim())}`);
           setOpen(false);
@@ -128,7 +134,7 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => results.length > 0 && setOpen(true)}
             onKeyDown={handleKeyDown}
-            placeholder={isHeader ? "Cerca entitat..." : "Nom d'empresa, fundacio, associacio..."}
+            placeholder={isHeader ? "Cerca entitat o persona..." : "Entitat, empresa, persona..."}
             className={`flex-1 w-full glass-input text-foreground placeholder:text-foreground-subtle ${
               isHeader
                 ? "pl-9 pr-3 py-1.5 text-xs rounded-lg"
@@ -165,7 +171,7 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
         >
           {results.map((result, i) => (
             <li
-              key={result.identifier}
+              key={`${result.type}-${result.identifier}`}
               role="option"
               aria-selected={i === activeIndex}
               className={`px-4 py-3 cursor-pointer transition-colors border-b border-gray-100 last:border-0 ${
@@ -174,24 +180,42 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
               onMouseEnter={() => setActiveIndex(i)}
               onMouseDown={(e) => {
                 e.preventDefault();
-                navigate(result.identifier);
+                navigate(result);
               }}
             >
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm truncate">
-                    {result.name}
-                  </p>
-                  <p className="text-xs text-foreground-subtle mt-0.5">
-                    {result.cif && <span className="tabular-nums">{result.cif}</span>}
-                    {result.cif && result.municipality && " · "}
-                    {result.municipality}
-                  </p>
+              {result.type === "person" ? (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1 flex items-center gap-2">
+                    <svg className="w-3.5 h-3.5 text-foreground-subtle shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                    <div className="min-w-0">
+                      <p className="text-sm truncate">{result.name}</p>
+                      <p className="text-xs text-foreground-subtle mt-0.5">
+                        {result.entity_count} entitat{result.entity_count !== 1 ? "s" : ""} connectad{result.entity_count !== 1 ? "es" : "a"}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-[10px] uppercase tracking-wider text-foreground-subtle whitespace-nowrap px-1.5 py-0.5 rounded bg-gray-100">
+                    Xarxa
+                  </span>
                 </div>
-                <span className="text-xs tabular-nums text-primary font-semibold whitespace-nowrap">
-                  {formatEuros(result.total_amount)}
-                </span>
-              </div>
+              ) : (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm truncate">{result.name}</p>
+                    <p className="text-xs text-foreground-subtle mt-0.5">
+                      {result.cif && <span className="tabular-nums">{result.cif}</span>}
+                      {result.cif && result.municipality && " · "}
+                      {result.municipality}
+                    </p>
+                  </div>
+                  <span className="text-xs tabular-nums text-primary font-semibold whitespace-nowrap">
+                    {result.total_amount ? formatEuros(result.total_amount) : ""}
+                  </span>
+                </div>
+              )}
             </li>
           ))}
           <li className="px-4 py-2 text-center">
