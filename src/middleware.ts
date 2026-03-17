@@ -3,9 +3,9 @@ import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
 /**
- * Edge middleware: rate limiting (Upstash Redis) + nonce-based CSP.
+ * Edge middleware: rate limiting (Upstash Redis).
  *
- * Runs at Vercel's edge before serverless functions.
+ * CSP is handled via static headers in next.config.ts.
  *
  * Rate limit env vars (optional — falls through to in-memory if missing):
  *   UPSTASH_REDIS_REST_URL
@@ -79,24 +79,6 @@ function getClientIp(request: NextRequest): string {
 }
 
 // ---------------------------------------------------------------------------
-// CSP
-// ---------------------------------------------------------------------------
-
-function buildCsp(): string {
-  return [
-    "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https:",
-    "font-src 'self' data:",
-    "connect-src 'self' https://va.vercel-scripts.com https://*.supabase.co https://*.supabase.in",
-    "frame-ancestors 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-  ].join("; ");
-}
-
-// ---------------------------------------------------------------------------
 // Main middleware handler
 // ---------------------------------------------------------------------------
 
@@ -124,22 +106,6 @@ export async function middleware(request: NextRequest) {
         }
       }
     }
-  }
-
-  // --- CSP (page routes only, not API) ---
-  if (!request.nextUrl.pathname.startsWith("/api/")) {
-    const csp = buildCsp();
-
-    const requestHeaders = new Headers(request.headers);
-    requestHeaders.set("Content-Security-Policy", csp);
-
-    const response = NextResponse.next({
-      request: { headers: requestHeaders },
-    });
-
-    response.headers.set("Content-Security-Policy", csp);
-
-    return response;
   }
 
   return NextResponse.next();
