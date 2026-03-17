@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { EQUIVALENCES } from "@/lib/equivalences";
+import { rateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -12,6 +13,9 @@ export function OPTIONS() {
 }
 
 export async function GET(request: NextRequest) {
+  const limited = rateLimit(request, "equivalencies", RATE_LIMITS.standard);
+  if (limited) return limited;
+
   const amountStr = request.nextUrl.searchParams.get("amount");
 
   if (!amountStr) {

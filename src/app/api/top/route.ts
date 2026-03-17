@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase/server";
+import { rateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -23,6 +24,9 @@ export function OPTIONS() {
 }
 
 export async function GET(request: NextRequest) {
+  const limited = rateLimit(request, "top", RATE_LIMITS.standard);
+  if (limited) return limited;
+
   const sp = request.nextUrl.searchParams;
   const limit = Math.min(Math.max(1, parseInt(sp.get("limit") ?? "10", 10) || 10), 100);
   const sortBy = sp.get("sort_by") ?? "score";

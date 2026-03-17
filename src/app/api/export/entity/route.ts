@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { createServerClient } from "@/lib/supabase/server";
+import { rateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 
 function sanitizeCsvValue(str: string): string {
   if (/^[=+\-@\t\r]/.test(str)) return "'" + str;
@@ -23,6 +24,9 @@ function toCsvRow(headers: string[], row: Record<string, unknown>): string {
 const MAX_EXPORT_ROWS = 50_000;
 
 export async function GET(request: NextRequest) {
+  const limited = rateLimit(request, "export/entity", RATE_LIMITS.export);
+  if (limited) return limited;
+
   const id = request.nextUrl.searchParams.get("id") ?? request.nextUrl.searchParams.get("identifier");
   const type = request.nextUrl.searchParams.get("type") ?? "grants";
   const format = request.nextUrl.searchParams.get("format") ?? "csv";

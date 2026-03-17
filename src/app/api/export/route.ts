@@ -1,9 +1,12 @@
 import { NextRequest } from "next/server";
 import { createServerClient } from "@/lib/supabase/server";
+import { rateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 
 const MAX_EXPORT_ROWS = 10_000;
 
 export async function GET(request: NextRequest) {
+  const limited = rateLimit(request, "export", RATE_LIMITS.export);
+  if (limited) return limited;
   const format = request.nextUrl.searchParams.get("format") ?? "json";
   const type = request.nextUrl.searchParams.get("type");
 

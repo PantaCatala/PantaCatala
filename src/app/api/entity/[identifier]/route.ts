@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase/server";
 import { EQUIVALENCES } from "@/lib/equivalences";
+import { rateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -113,9 +114,12 @@ async function resolveEntity(identifier: string): Promise<EntityRow | null> {
 }
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ identifier: string }> },
 ) {
+  const limited = rateLimit(request, "entity", RATE_LIMITS.standard);
+  if (limited) return limited;
+
   const { identifier } = await params;
 
   if (!identifier || identifier.length < 2) {

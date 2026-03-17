@@ -1,24 +1,7 @@
 import { NextRequest } from "next/server";
+import { rateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 
 const GITHUB_API = "https://api.github.com";
-
-// In-memory rate limiter: max 5 requests per IP per 15 minutes
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
-const RATE_LIMIT_WINDOW = 15 * 60 * 1000;
-const RATE_LIMIT_MAX = 5;
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const entry = rateLimitMap.get(ip);
-
-  if (!entry || now > entry.resetAt) {
-    rateLimitMap.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW });
-    return false;
-  }
-
-  entry.count++;
-  return entry.count > RATE_LIMIT_MAX;
-}
 
 function sanitize(input: string): string {
   return input
@@ -34,25 +17,15 @@ function isValidCategory(
 }
 
 export async function POST(request: NextRequest) {
+  const limited = rateLimit(request, "feedback", RATE_LIMITS.sensitive);
+  if (limited) return limited;
+
   const { GITHUB_PAT, GITHUB_REPO } = process.env;
 
   if (!GITHUB_PAT || !GITHUB_REPO) {
     return Response.json(
       { error: "Server configuration incomplete" },
       { status: 500 }
-    );
-  }
-
-  // Rate limiting by IP
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    request.headers.get("x-real-ip") ??
-    "unknown";
-
-  if (isRateLimited(ip)) {
-    return Response.json(
-      { error: "Massa sol·licituds. Torna-ho a provar en 15 minuts." },
-      { status: 429 }
     );
   }
 
