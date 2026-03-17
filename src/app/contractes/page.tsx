@@ -13,7 +13,17 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Contractes públics — Adjudicataris",
   description: "Consulta les entitats adjudicatàries de contractes públics a Catalunya. Ordena per import, risc contractual o percentatge d'adjudicació directa.",
-  openGraph: { title: "Contractes públics | Menjòmetre" },
+  openGraph: {
+    title: "Contractes públics | Menjòmetre",
+    description: "Consulta les entitats adjudicatàries de contractes públics a Catalunya.",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Contractes públics | Menjòmetre",
+    description: "Consulta les entitats adjudicatàries de contractes públics a Catalunya.",
+    images: ["/opengraph-image"],
+  },
 };
 
 export const revalidate = 300;

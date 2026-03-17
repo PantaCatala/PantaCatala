@@ -5,15 +5,43 @@ export const alt = "Menjòmetre — El cercador de menjadores";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
+function fetchWithTimeout(url: string, timeoutMs = 3000): Promise<ArrayBuffer> {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { signal: controller.signal })
+    .then((res) => {
+      if (!res.ok) throw new Error(`Font fetch failed: ${res.status}`);
+      return res.arrayBuffer();
+    })
+    .finally(() => clearTimeout(id));
+}
+
+function fallbackImage() {
+  return new ImageResponse(
+    (
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", background: "#1A1714", color: "#E8E0D8" }}>
+        <div style={{ fontSize: "48px", fontWeight: 700, marginBottom: "16px", display: "flex" }}>Menjòmetre</div>
+        <div style={{ fontSize: "20px", color: "#8A8580", display: "flex" }}>El cercador de menjadores</div>
+      </div>
+    ),
+    { ...size }
+  );
+}
+
 export default async function Image() {
-  const frauncesBold = await fetch(
-    new URL("https://fonts.gstatic.com/s/fraunces/v31/6NUh8FyLNQOQZAnv9ZwNjOcC.ttf")
-  ).then((res) => res.arrayBuffer());
+  let frauncesBold: ArrayBuffer;
+  let outfitRegular: ArrayBuffer;
 
-  const outfitRegular = await fetch(
-    new URL("https://fonts.gstatic.com/s/outfit/v11/QGYyz_MVcBeNP4NjuGObqx1XmQ.ttf")
-  ).then((res) => res.arrayBuffer());
+  try {
+    [frauncesBold, outfitRegular] = await Promise.all([
+      fetchWithTimeout("https://fonts.gstatic.com/s/fraunces/v38/6NUh8FyLNQOQZAnv9bYEvDiIdE9Ea92uemAk_WBq8U_9v0c2Wa0K7iN7hzFUPJH58nib1603gg7S2nfgRYIcUByjDg.ttf"),
+      fetchWithTimeout("https://fonts.gstatic.com/s/outfit/v15/QGYyz_MVcBeNP4NjuGObqx1XmO1I4TC1C4E.ttf"),
+    ]);
+  } catch {
+    return fallbackImage();
+  }
 
+  try {
   return new ImageResponse(
     (
       <div
@@ -56,10 +84,7 @@ export default async function Image() {
 
           {/* Logo + brand */}
           <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "40px" }}>
-            <svg width="36" height="36" viewBox="0 0 40 40">
-              <rect width="40" height="40" rx="8" fill="#E8342E"/>
-              <text x="20" y="31" textAnchor="middle" fontFamily="Georgia, serif" fontWeight="bold" fontSize="30" fill="white">M</text>
-            </svg>
+            <div style={{ width: "36px", height: "36px", borderRadius: "8px", background: "#E8342E", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "24px", fontWeight: 700, color: "white", fontFamily: "Fraunces" }}>M</div>
             <div style={{ display: "flex", flexDirection: "column" }}>
               <span style={{ fontSize: "22px", color: "#E8342E", letterSpacing: "0.15em", fontFamily: "Fraunces", fontWeight: 700, textTransform: "uppercase" }}>
                 Menjòmetre
@@ -99,6 +124,12 @@ export default async function Image() {
         { name: "Fraunces", data: frauncesBold, weight: 700, style: "normal" },
         { name: "Outfit", data: outfitRegular, weight: 400, style: "normal" },
       ],
+      headers: {
+        "Cache-Control": "public, max-age=86400, s-maxage=86400",
+      },
     }
   );
+  } catch {
+    return fallbackImage();
+  }
 }

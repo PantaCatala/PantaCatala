@@ -28,8 +28,8 @@ export async function GET(request: Request) {
     }
 
     const [frauncesFontData, outfitFontData] = await Promise.all([
-      fetchWithTimeout("https://fonts.gstatic.com/s/fraunces/v31/6NUh8FyLNQOQZAnv9ZwNjOcC.ttf"),
-      fetchWithTimeout("https://fonts.gstatic.com/s/outfit/v11/QGYyz_MVcBeNP4NjuGObqx1XmQ.ttf"),
+      fetchWithTimeout("https://fonts.gstatic.com/s/fraunces/v38/6NUh8FyLNQOQZAnv9bYEvDiIdE9Ea92uemAk_WBq8U_9v0c2Wa0K7iN7hzFUPJH58nib1603gg7S2nfgRYIcUByjDg.ttf"),
+      fetchWithTimeout("https://fonts.gstatic.com/s/outfit/v15/QGYyz_MVcBeNP4NjuGObqx1XmO1I4TC1C4E.ttf"),
     ]);
 
     const supabase = createServerClient();
@@ -124,10 +124,7 @@ export async function GET(request: Request) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "40px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
             {/* Logo mark - red rounded square with white M */}
-            <svg width="36" height="36" viewBox="0 0 40 40">
-              <rect width="40" height="40" rx="8" fill="#E8342E"/>
-              <text x="20" y="31" text-anchor="middle" font-family="Georgia, serif" font-weight="bold" font-size="30" fill="white">M</text>
-            </svg>
+            <div style={{ width: "36px", height: "36px", borderRadius: "8px", background: "#E8342E", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "24px", fontWeight: 700, color: "white", fontFamily: "Fraunces" }}>M</div>
             <div style={{ display: "flex", flexDirection: "column" }}>
               <span style={{ fontSize: "22px", color: "#E8342E", letterSpacing: "0.15em", fontFamily: "Fraunces", fontWeight: 700, textTransform: "uppercase" as const }}>
                 Menjòmetre

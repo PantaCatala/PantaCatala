@@ -14,7 +14,17 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Subvencions — Registre d'entitats beneficiàries",
   description: "Consulta les 336.000 entitats beneficiàries de subvencions públiques a Catalunya. Ordena per import, puntuació Menjòmetre o departament.",
-  openGraph: { title: "Subvencions | Menjòmetre" },
+  openGraph: {
+    title: "Subvencions | Menjòmetre",
+    description: "Consulta les 336.000 entitats beneficiàries de subvencions públiques a Catalunya.",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Subvencions | Menjòmetre",
+    description: "Consulta les 336.000 entitats beneficiàries de subvencions públiques a Catalunya.",
+    images: ["/opengraph-image"],
+  },
 };
 
 export const revalidate = 300; // Cache ranking for 5 minutes
