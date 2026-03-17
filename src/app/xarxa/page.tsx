@@ -6,7 +6,7 @@ import { formatEuros } from "@/lib/utils";
 import Link from "next/link";
 import type { Metadata } from "next";
 
-export const revalidate = 3600; // 1h
+export const dynamic = "force-dynamic"; // bypass ISR cache — data comes from RPCs
 
 export const metadata: Metadata = {
   title: "Xarxa — Connexions entre entitats",
