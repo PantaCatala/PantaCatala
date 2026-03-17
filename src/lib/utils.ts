@@ -111,6 +111,35 @@ export function formatScore(score: number): string {
 }
 
 // ============================================================
+// Chart helpers
+// ============================================================
+
+/** Compute round Y-axis ticks (e.g. 0, 5M, 10M, 15M instead of 0, 3.28M, 6.55M, 9.83M) */
+export function niceYTicks(maxVal: number, targetSteps = 4): { ticks: number[]; niceMax: number } {
+  if (maxVal <= 0) return { ticks: [0], niceMax: 0 };
+
+  const rawStep = maxVal / targetSteps;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const normalized = rawStep / magnitude;
+
+  let niceNum: number;
+  if (normalized <= 1) niceNum = 1;
+  else if (normalized <= 2) niceNum = 2;
+  else if (normalized <= 2.5) niceNum = 2.5;
+  else if (normalized <= 5) niceNum = 5;
+  else niceNum = 10;
+
+  const niceStep = niceNum * magnitude;
+  const niceMax = Math.ceil(maxVal / niceStep) * niceStep;
+
+  const ticks: number[] = [];
+  for (let v = 0; v <= niceMax; v += niceStep) {
+    ticks.push(v);
+  }
+  return { ticks, niceMax };
+}
+
+// ============================================================
 // Helpers
 // ============================================================
 

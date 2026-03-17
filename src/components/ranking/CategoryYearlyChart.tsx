@@ -1,4 +1,4 @@
-import { formatEurosChart } from "@/lib/utils";
+import { formatEurosChart, niceYTicks } from "@/lib/utils";
 
 interface YearlyData {
   year: number;
@@ -30,11 +30,10 @@ export function CategoryYearlyChart({ data, label }: CategoryYearlyChartProps) {
   // Only show year labels every N years to avoid overlap
   const yearInterval = barCount > 20 ? 5 : barCount > 12 ? 2 : 1;
 
-  // Y axis grid (4 steps)
-  const ySteps = 4;
-  const yGridLines = Array.from({ length: ySteps + 1 }, (_, i) => {
-    const val = (maxVal / ySteps) * i;
-    const y = paddingTop + chartHeight - (val / maxVal) * chartHeight;
+  // Y axis grid (nice round ticks)
+  const { ticks: yTicks, niceMax } = niceYTicks(maxVal);
+  const yGridLines = yTicks.map((val) => {
+    const y = paddingTop + chartHeight - (niceMax > 0 ? (val / niceMax) * chartHeight : 0);
     return { val, y };
   });
 
@@ -85,8 +84,8 @@ export function CategoryYearlyChart({ data, label }: CategoryYearlyChartProps) {
 
         {/* Bars */}
         {data.map((d, i) => {
-          const barHeight = maxVal > 0
-            ? (d.amount / maxVal) * chartHeight
+          const barHeight = niceMax > 0
+            ? (d.amount / niceMax) * chartHeight
             : 0;
           const x = paddingLeft + barGap + i * (barWidth + barGap);
           const y = paddingTop + chartHeight - barHeight;

@@ -216,7 +216,11 @@ async function getCategoryYearlyData(type: string) {
   if (!type || !TYPE_CATEGORY_KEY[type]) return [];
 
   const supabase = createServerClient();
-  const { data } = await supabase.rpc("get_yearly_by_category");
+  const { data, error } = await supabase.rpc("get_yearly_by_category");
+  if (error) {
+    console.error("get_yearly_by_category RPC error:", error);
+    return [];
+  }
   if (!data) return [];
 
   const key = TYPE_CATEGORY_KEY[type];

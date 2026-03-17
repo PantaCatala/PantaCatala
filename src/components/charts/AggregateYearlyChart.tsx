@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatEurosChart } from "@/lib/utils";
+import { formatEurosChart, niceYTicks } from "@/lib/utils";
 
 interface YearlyTotal {
   year: number;
@@ -46,11 +46,10 @@ export function AggregateYearlyChart({ data, mode: initialMode }: AggregateYearl
   const barGap = Math.max(2, Math.min(8, chartWidth / barCount * 0.15));
   const barWidth = (chartWidth - barGap * (barCount + 1)) / barCount;
 
-  // Y axis grid (4 steps)
-  const ySteps = 4;
-  const yGridLines = Array.from({ length: ySteps + 1 }, (_, i) => {
-    const val = (maxVal / ySteps) * i;
-    const y = paddingTop + chartHeight - (maxVal > 0 ? (val / maxVal) * chartHeight : 0);
+  // Y axis grid (nice round ticks)
+  const { ticks: yTicks, niceMax } = niceYTicks(maxVal);
+  const yGridLines = yTicks.map((val) => {
+    const y = paddingTop + chartHeight - (niceMax > 0 ? (val / niceMax) * chartHeight : 0);
     return { val, y };
   });
 
@@ -157,8 +156,8 @@ export function AggregateYearlyChart({ data, mode: initialMode }: AggregateYearl
           const showLabel = barValue >= valueThreshold && barValue > 0;
 
           if (effectiveMode === "stacked") {
-            const grantH = maxVal > 0 ? (d.grantAmount / maxVal) * chartHeight : 0;
-            const contractH = maxVal > 0 ? (d.contractAmount / maxVal) * chartHeight : 0;
+            const grantH = niceMax > 0 ? (d.grantAmount / niceMax) * chartHeight : 0;
+            const contractH = niceMax > 0 ? (d.contractAmount / niceMax) * chartHeight : 0;
             const totalH = grantH + contractH;
             return (
               <g key={d.year}>
@@ -201,7 +200,7 @@ export function AggregateYearlyChart({ data, mode: initialMode }: AggregateYearl
           }
 
           // Single-series mode
-          const barH = maxVal > 0 ? (barValue / maxVal) * chartHeight : 0;
+          const barH = niceMax > 0 ? (barValue / niceMax) * chartHeight : 0;
           const gradientId = effectiveMode === "contracts-only" ? "aggContractGradient" : "aggGrantGradient";
           return (
             <g key={d.year}>
