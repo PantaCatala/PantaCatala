@@ -26,6 +26,7 @@ const TYPE_LABELS: Record<string, string> = {
   "tercer-sector": "Tercer Sector",
   observatoris: "Observatoris",
   premsa: "Premsa",
+  "partits-sindicats": "Partits & Sindicats",
   persones: "Persones Fisiques",
 };
 
@@ -53,7 +54,7 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
   const type = params.type ?? "";
   const accountability = params.accountability === "1";
 
-  const RANKING_COLUMNS = "id, slug, name, cif, beneficiary_type, total_amount, total_grants, total_contracts, total_contract_amount, total_public_funds, menjometre_score, municipality, accountability_ratio, in_official_registry, files_accounts, grant_dependency_pct, first_grant_year, last_grant_year, is_tercer_sector, is_observatory, is_person";
+  const RANKING_COLUMNS = "id, slug, name, cif, beneficiary_type, total_amount, total_grants, total_contracts, total_contract_amount, total_public_funds, menjometre_score, municipality, accountability_ratio, in_official_registry, files_accounts, grant_dependency_pct, first_grant_year, last_grant_year, is_tercer_sector, is_observatory, is_person, is_partit_sindicat";
 
   let dbQuery = supabase
     .from("entities")
@@ -83,6 +84,8 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
     dbQuery = dbQuery.eq("is_observatory", true);
   } else if (type === "premsa") {
     dbQuery = dbQuery.eq("is_premsa", true);
+  } else if (type === "partits-sindicats") {
+    dbQuery = dbQuery.eq("is_partit_sindicat", true);
   }
 
   // Search filter
@@ -205,6 +208,7 @@ const TYPE_CATEGORY_KEY: Record<string, string> = {
   "tercer-sector": "tercer_sector",
   observatoris: "observatoris",
   premsa: "premsa",
+  "partits-sindicats": "partits_sindicats",
   persones: "persones",
 };
 
@@ -231,6 +235,7 @@ const TYPE_TABS = [
   { key: "tercer-sector", label: "Tercer Sector" },
   { key: "observatoris", label: "Observatoris" },
   { key: "premsa", label: "Premsa" },
+  { key: "partits-sindicats", label: "Partits & Sindicats" },
   { key: "persones", label: "Persones" },
 ];
 
