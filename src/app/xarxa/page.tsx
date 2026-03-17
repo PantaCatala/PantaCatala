@@ -24,24 +24,59 @@ interface ContactRow {
   entity_names: string[];
 }
 
-async function getTopContacts() {
+async function getInitialContacts() {
   const supabase = createServerClient();
-  const { data, error } = await supabase.rpc("get_top_contacts", { lim: 50 });
+  const { data, error } = await supabase.rpc("get_top_contacts_v3", {
+    lim: 50,
+    p_offset: 0,
+    p_search: null,
+  });
 
   if (error) {
-    console.error("Top contacts query error:", error);
-    return [];
+    console.error("get_top_contacts_v3 error:", error);
+    return { contacts: [] as ContactRow[], totalCount: 0 };
   }
 
-  return (data ?? []) as ContactRow[];
+  const rows = (data ?? []) as Array<ContactRow & { total_count: number }>;
+  const totalCount = rows.length > 0 ? Number(rows[0].total_count) : 0;
+
+  return {
+    contacts: rows.map((r) => ({
+      person_name: r.person_name,
+      entity_count: Number(r.entity_count),
+      total_connections: Number(r.total_connections),
+      max_strength: Number(r.max_strength),
+      total_amount: Number(r.total_amount),
+      entity_slugs: r.entity_slugs,
+      entity_names: r.entity_names,
+    })),
+    totalCount,
+  };
+}
+
+async function getXarxaStats() {
+  const supabase = createServerClient();
+  const { data, error } = await supabase.rpc("get_xarxa_stats");
+
+  if (error) {
+    console.error("get_xarxa_stats error:", error);
+    return { totalPeople: 0, totalEntities: 0, totalAmount: 0 };
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  return {
+    totalPeople: Number(row?.total_people ?? 0),
+    totalEntities: Number(row?.total_entities ?? 0),
+    totalAmount: Number(row?.total_amount ?? 0),
+  };
 }
 
 export default async function XarxaPage() {
-  const contacts = await getTopContacts();
+  const [{ contacts, totalCount }, stats] = await Promise.all([
+    getInitialContacts(),
+    getXarxaStats(),
+  ]);
 
-  const totalPeople = contacts.length;
-  const totalLinkedEntities = new Set(contacts.flatMap((c) => c.entity_slugs)).size;
-  const totalLinkedAmount = contacts.reduce((sum, c) => sum + c.total_amount, 0);
   const maxEntities = contacts.length > 0 ? contacts[0].entity_count : 0;
 
   return (
@@ -80,15 +115,15 @@ export default async function XarxaPage() {
             <div className="fade-up fade-up-delay-1 shrink-0">
               <div className="flex items-baseline gap-4 sm:gap-8">
                 <p className="tabular-nums">
-                  <span className="text-xl sm:text-2xl font-heading leading-none">{totalPeople}</span>
+                  <span className="text-xl sm:text-2xl font-heading leading-none">{stats.totalPeople.toLocaleString("ca-ES")}</span>
                   <span className="text-[10px] uppercase tracking-[0.15em] text-foreground-subtle ml-1">pers.</span>
                 </p>
                 <p className="tabular-nums">
-                  <span className="text-xl sm:text-2xl font-heading leading-none">{totalLinkedEntities}</span>
+                  <span className="text-xl sm:text-2xl font-heading leading-none">{stats.totalEntities.toLocaleString("ca-ES")}</span>
                   <span className="text-[10px] uppercase tracking-[0.15em] text-foreground-subtle ml-1">entitats</span>
                 </p>
                 <p className="tabular-nums">
-                  <span className="text-xl sm:text-2xl font-heading leading-none text-primary">{formatEuros(totalLinkedAmount)}</span>
+                  <span className="text-xl sm:text-2xl font-heading leading-none text-primary">{formatEuros(stats.totalAmount)}</span>
                   <span className="text-[10px] uppercase tracking-[0.15em] text-foreground-subtle ml-1">€ fons públics</span>
                 </p>
               </div>
@@ -105,7 +140,7 @@ export default async function XarxaPage() {
         {contacts.length > 0 ? (
           <section className="pb-12 px-4">
             <div className="max-w-5xl mx-auto">
-              <XarxaTable contacts={contacts} maxEntities={maxEntities} />
+              <XarxaTable initialContacts={contacts} totalCount={totalCount} maxEntities={maxEntities} />
             </div>
           </section>
         ) : (

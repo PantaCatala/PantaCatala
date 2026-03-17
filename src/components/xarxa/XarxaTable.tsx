@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useCallback } from "react";
 import Link from "next/link";
 import { formatEuros } from "@/lib/utils";
 
@@ -50,14 +50,54 @@ function SortIcon({ active, order }: { active: boolean; order: SortOrder }) {
   );
 }
 
+const PAGE_SIZE = 50;
+
 interface XarxaTableProps {
-  contacts: ContactRow[];
+  initialContacts: ContactRow[];
+  totalCount: number;
   maxEntities: number;
 }
 
-export function XarxaTable({ contacts, maxEntities }: XarxaTableProps) {
+export function XarxaTable({ initialContacts, totalCount: initialTotal, maxEntities }: XarxaTableProps) {
+  const [contacts, setContacts] = useState<ContactRow[]>(initialContacts);
+  const [totalCount, setTotalCount] = useState(initialTotal);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(false);
   const [sortField, setSortField] = useState<SortField>("total_amount");
   const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const fetchContacts = useCallback(async (query: string, offset: number, append: boolean) => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({
+        offset: String(offset),
+        limit: String(PAGE_SIZE),
+      });
+      if (query) params.set("search", query);
+
+      const res = await fetch(`/api/xarxa/contacts?${params}`);
+      if (!res.ok) return;
+
+      const json = await res.json();
+      setContacts((prev) => append ? [...prev, ...json.contacts] : json.contacts);
+      setTotalCount(json.total_count);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  function handleSearch(value: string) {
+    setSearch(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      fetchContacts(value, 0, false);
+    }, 300);
+  }
+
+  function handleLoadMore() {
+    fetchContacts(search, contacts.length, true);
+  }
 
   const sorted = useMemo(() => {
     return [...contacts].sort((a, b) => {
@@ -75,96 +115,127 @@ export function XarxaTable({ contacts, maxEntities }: XarxaTableProps) {
     }
   }
 
+  const hasMore = contacts.length < totalCount;
+
   return (
-    <div className="glass overflow-hidden">
-      {/* Desktop table */}
-      <div className="hidden sm:block">
-        <table className="w-full text-xs">
-          <thead>
-            <tr className="glass-subtle text-foreground-subtle uppercase tracking-[0.1em] text-left">
-              <th className="px-4 py-3 w-10">#</th>
-              <th className="px-4 py-3">Persona</th>
-              <th
-                className="px-4 py-3 text-center cursor-pointer select-none hover:text-foreground transition-colors"
-                onClick={() => toggleSort("entity_count")}
-              >
-                Entitats
-                <SortIcon active={sortField === "entity_count"} order={sortOrder} />
-              </th>
-              <th
-                className="px-4 py-3 text-right cursor-pointer select-none hover:text-foreground transition-colors"
-                onClick={() => toggleSort("total_amount")}
-              >
-                Import associat
-                <SortIcon active={sortField === "total_amount"} order={sortOrder} />
-              </th>
-              <th className="px-4 py-3">Vinculacions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.map((contact, index) => (
-              <tr
-                key={contact.person_name}
-                className="border-t border-white/20 hover:bg-white/30 transition-colors group"
-              >
-                <td className="px-4 py-3 text-foreground-subtle tabular-nums">
-                  {index + 1}
-                </td>
-                <td className="px-4 py-3 font-medium">
-                  <Link
-                    href={`/xarxa/persona/${encodeURIComponent(contact.person_name)}`}
-                    className="text-primary hover:text-primary-light underline underline-offset-2 transition-colors"
-                  >
-                    {contact.person_name}
-                  </Link>
-                </td>
-                <td className="px-4 py-3 text-center">
-                  <StrengthDots count={contact.entity_count} max={maxEntities} />
-                </td>
-                <td className="px-4 py-3 text-right tabular-nums text-foreground-muted">
-                  {formatEuros(contact.total_amount)}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex flex-wrap gap-x-2 gap-y-0.5">
-                    {contact.entity_slugs.map((slug, i) => (
-                      <Link
-                        key={slug}
-                        href={`/entitat/${encodeURIComponent(slug.toLowerCase())}`}
-                        className="text-[11px] text-foreground-subtle hover:text-primary transition-colors truncate max-w-32"
-                        title={contact.entity_names[i]}
-                      >
-                        {contact.entity_names[i]}
-                      </Link>
-                    ))}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <div>
+      {/* Search input */}
+      <div className="mb-4">
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => handleSearch(e.target.value)}
+          placeholder="Cerca per nom de persona..."
+          className="w-full sm:w-80 px-4 py-2.5 text-sm bg-white/10 border border-white/20 rounded-lg text-foreground placeholder:text-foreground-subtle/60 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/30 transition-colors"
+        />
       </div>
 
-      {/* Mobile cards */}
-      <div className="sm:hidden divide-y divide-white/20">
-        {sorted.map((contact, index) => (
-          <div key={contact.person_name} className="p-4 space-y-1.5">
-            <div className="flex items-baseline gap-2 min-w-0">
-              <span className="text-foreground-subtle tabular-nums text-xs shrink-0">
-                {index + 1}.
-              </span>
-              <Link
-                href={`/xarxa/persona/${encodeURIComponent(contact.person_name)}`}
-                className="text-sm font-medium text-primary hover:text-primary-light underline underline-offset-2 transition-colors truncate"
-              >
-                {contact.person_name}
-              </Link>
+      <div className="glass overflow-hidden">
+        {/* Desktop table */}
+        <div className="hidden sm:block">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="glass-subtle text-foreground-subtle uppercase tracking-[0.1em] text-left">
+                <th className="px-4 py-3 w-10">#</th>
+                <th className="px-4 py-3">Persona</th>
+                <th
+                  className="px-4 py-3 text-center cursor-pointer select-none hover:text-foreground transition-colors"
+                  onClick={() => toggleSort("entity_count")}
+                >
+                  Entitats
+                  <SortIcon active={sortField === "entity_count"} order={sortOrder} />
+                </th>
+                <th
+                  className="px-4 py-3 text-right cursor-pointer select-none hover:text-foreground transition-colors"
+                  onClick={() => toggleSort("total_amount")}
+                >
+                  Import associat
+                  <SortIcon active={sortField === "total_amount"} order={sortOrder} />
+                </th>
+                <th className="px-4 py-3">Vinculacions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((contact, index) => (
+                <tr
+                  key={contact.person_name}
+                  className="border-t border-white/20 hover:bg-white/30 transition-colors group"
+                >
+                  <td className="px-4 py-3 text-foreground-subtle tabular-nums">
+                    {index + 1}
+                  </td>
+                  <td className="px-4 py-3 font-medium">
+                    <Link
+                      href={`/xarxa/persona/${encodeURIComponent(contact.person_name)}`}
+                      className="text-primary hover:text-primary-light underline underline-offset-2 transition-colors"
+                    >
+                      {contact.person_name}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    <StrengthDots count={contact.entity_count} max={maxEntities} />
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums text-foreground-muted">
+                    {formatEuros(contact.total_amount)}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap gap-x-2 gap-y-0.5">
+                      {contact.entity_slugs.map((slug, i) => (
+                        <Link
+                          key={slug}
+                          href={`/entitat/${encodeURIComponent(slug.toLowerCase())}`}
+                          className="text-[11px] text-foreground-subtle hover:text-primary transition-colors truncate max-w-32"
+                          title={contact.entity_names[i]}
+                        >
+                          {contact.entity_names[i]}
+                        </Link>
+                      ))}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Mobile cards */}
+        <div className="sm:hidden divide-y divide-white/20">
+          {sorted.map((contact, index) => (
+            <div key={contact.person_name} className="p-4 space-y-1.5">
+              <div className="flex items-baseline gap-2 min-w-0">
+                <span className="text-foreground-subtle tabular-nums text-xs shrink-0">
+                  {index + 1}.
+                </span>
+                <Link
+                  href={`/xarxa/persona/${encodeURIComponent(contact.person_name)}`}
+                  className="text-sm font-medium text-primary hover:text-primary-light underline underline-offset-2 transition-colors truncate"
+                >
+                  {contact.person_name}
+                </Link>
+              </div>
+              <div className="flex items-center justify-between text-xs text-foreground-muted">
+                <span>{contact.entity_count} entitats vinculades</span>
+                <span className="tabular-nums font-medium">{formatEuros(contact.total_amount)}</span>
+              </div>
             </div>
-            <div className="flex items-center justify-between text-xs text-foreground-muted">
-              <span>{contact.entity_count} entitats vinculades</span>
-              <span className="tabular-nums font-medium">{formatEuros(contact.total_amount)}</span>
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
+      </div>
+
+      {/* Footer: count + load more */}
+      <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <p className="text-xs text-foreground-subtle tabular-nums">
+          Mostrant {contacts.length.toLocaleString("ca-ES")} de {totalCount.toLocaleString("ca-ES")} contactes
+        </p>
+        {hasMore && (
+          <button
+            onClick={handleLoadMore}
+            disabled={loading}
+            className="w-full sm:w-auto px-6 py-2.5 text-sm font-medium bg-primary/15 text-primary border border-primary/30 rounded-lg hover:bg-primary/25 active:bg-primary/35 transition-colors disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px]"
+          >
+            {loading ? "Carregant…" : "Mostrar més"}
+          </button>
+        )}
       </div>
     </div>
   );

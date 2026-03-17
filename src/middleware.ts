@@ -23,6 +23,7 @@ const ROUTE_TIERS: Record<string, string> = {
   "/api/stats": "standard",
   "/api/equivalencies": "standard",
   "/api/og": "standard",
+  "/api/xarxa": "standard",
   "/api/export": "export",
   "/api/feedback": "sensitive",
 };
@@ -78,19 +79,13 @@ function getClientIp(request: NextRequest): string {
 }
 
 // ---------------------------------------------------------------------------
-// CSP nonce
+// CSP
 // ---------------------------------------------------------------------------
 
-function generateNonce(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return btoa(String.fromCharCode(...bytes));
-}
-
-function buildCsp(nonce: string): string {
+function buildCsp(): string {
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://va.vercel-scripts.com`,
+    "script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
@@ -131,10 +126,9 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // --- Nonce-based CSP (page routes only, not API) ---
+  // --- CSP (page routes only, not API) ---
   if (!request.nextUrl.pathname.startsWith("/api/")) {
-    const nonce = generateNonce();
-    const csp = buildCsp(nonce);
+    const csp = buildCsp();
 
     const requestHeaders = new Headers(request.headers);
     requestHeaders.set("Content-Security-Policy", csp);
