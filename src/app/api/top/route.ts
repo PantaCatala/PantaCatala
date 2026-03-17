@@ -27,7 +27,12 @@ export async function GET(request: NextRequest) {
   const limit = Math.min(Math.max(1, parseInt(sp.get("limit") ?? "10", 10) || 10), 100);
   const sortBy = sp.get("sort_by") ?? "score";
   const type = sp.get("type") ?? "all";
-  const year = sp.get("year") ? parseInt(sp.get("year")!, 10) : null;
+  const yearStr = sp.get("year");
+  const year = yearStr ? parseInt(yearStr, 10) : null;
+
+  if (year !== null && (isNaN(year) || year < 1900 || year > 2100)) {
+    return NextResponse.json({ error: "Invalid year parameter" }, { status: 400, headers: CORS_HEADERS });
+  }
 
   const supabase = createServerClient();
 
@@ -61,7 +66,7 @@ export async function GET(request: NextRequest) {
   const { data, error } = await query.limit(limit) as { data: Record<string, unknown>[] | null; error: { message: string } | null };
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500, headers: CORS_HEADERS });
+    return NextResponse.json({ error: "Failed to fetch data" }, { status: 500, headers: CORS_HEADERS });
   }
 
   const results = (data ?? []).map((e) => ({

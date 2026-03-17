@@ -34,7 +34,7 @@ export async function GET() {
 
   if (statsError || !stats) {
     return NextResponse.json(
-      { error: statsError?.message ?? "Stats unavailable" },
+      { error: "Stats unavailable" },
       { status: 500, headers: CORS_HEADERS },
     );
   }

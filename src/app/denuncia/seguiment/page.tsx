@@ -28,19 +28,15 @@ export default async function TrackPage({ searchParams }: Props) {
   let error: string | null = null;
 
   if (code) {
-    // Use server client with service role to bypass RLS
     const supabase = createServerClient();
     const { data, error: dbError } = await supabase
-      .from("whistleblower_reports")
-      .select("status, updated_at")
-      .eq("tracking_code", code)
-      .single();
+      .rpc("check_tracking_status", { tracking_code_input: code });
 
-    if (dbError || !data) {
+    if (dbError || !data || data.length === 0) {
       error = "Codi no trobat. Verifica que l'has introduit correctament.";
     } else {
-      status = data.status;
-      updatedAt = data.updated_at;
+      status = data[0].status;
+      updatedAt = data[0].updated_at;
     }
   }
 
@@ -55,7 +51,7 @@ export default async function TrackPage({ searchParams }: Props) {
           Seguiment de denuncia
         </h1>
 
-        <form action="/whistleblower/track" method="get" className="flex gap-2 mb-8">
+        <form action="/denuncia/seguiment" method="get" className="flex gap-2 mb-8">
           <input
             type="text"
             name="code"

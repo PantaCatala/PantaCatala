@@ -1,12 +1,17 @@
 import { NextRequest } from "next/server";
 import { createServerClient } from "@/lib/supabase/server";
 
+function sanitizeCsvValue(str: string): string {
+  if (/^[=+\-@\t\r]/.test(str)) return "'" + str;
+  return str;
+}
+
 function toCsvRow(headers: string[], row: Record<string, unknown>): string {
   return headers
     .map((h) => {
       const val = row[h];
       if (val == null) return "";
-      const str = String(val);
+      const str = sanitizeCsvValue(String(val));
       if (str.includes(",") || str.includes('"') || str.includes("\n")) {
         return `"${str.replace(/"/g, '""')}"`;
       }
@@ -15,14 +20,21 @@ function toCsvRow(headers: string[], row: Record<string, unknown>): string {
     .join(",");
 }
 
+const MAX_EXPORT_ROWS = 50_000;
+
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") ?? request.nextUrl.searchParams.get("identifier");
   const type = request.nextUrl.searchParams.get("type") ?? "grants";
   const format = request.nextUrl.searchParams.get("format") ?? "csv";
-  const year = request.nextUrl.searchParams.get("year") ? parseInt(request.nextUrl.searchParams.get("year")!, 10) : null;
+  const yearStr = request.nextUrl.searchParams.get("year");
+  const year = yearStr ? parseInt(yearStr, 10) : null;
 
   if (!id) {
     return Response.json({ error: "Missing id or identifier parameter" }, { status: 400 });
+  }
+
+  if (year !== null && (isNaN(year) || year < 1900 || year > 2100)) {
+    return Response.json({ error: "Invalid year parameter" }, { status: 400 });
   }
 
   const supabase = createServerClient();
@@ -91,7 +103,7 @@ async function exportGrants(
     const { data, error } = await q;
 
     if (error) {
-      return Response.json({ error: error.message }, { status: 500 });
+      return Response.json({ error: "Failed to fetch grants" }, { status: 500 });
     }
     if (!data || data.length === 0) break;
 
@@ -106,7 +118,7 @@ async function exportGrants(
       });
     }
     lastId = data[data.length - 1].id;
-    if (data.length < 1000) break;
+    if (data.length < 1000 || allRows.length >= MAX_EXPORT_ROWS) break;
   }
 
   if (allRows.length === 0) {
@@ -144,7 +156,7 @@ async function exportContracts(
     const { data, error } = await q;
 
     if (error) {
-      return Response.json({ error: error.message }, { status: 500 });
+      return Response.json({ error: "Failed to fetch contracts" }, { status: 500 });
     }
     if (!data || data.length === 0) break;
 
@@ -161,7 +173,7 @@ async function exportContracts(
       });
     }
     lastId = data[data.length - 1].id;
-    if (data.length < 1000) break;
+    if (data.length < 1000 || allRows.length >= MAX_EXPORT_ROWS) break;
   }
 
   if (allRows.length === 0) {

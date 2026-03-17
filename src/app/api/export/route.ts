@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
   const { data, error } = await query;
 
   if (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return Response.json({ error: "Failed to fetch data" }, { status: 500 });
   }
 
   if (!data || data.length === 0) {
@@ -49,10 +49,13 @@ export async function GET(request: NextRequest) {
         headers
           .map((h) => {
             const val = (row as Record<string, unknown>)[h];
-            if (typeof val === "string" && val.includes(",")) {
-              return `"${val.replace(/"/g, '""')}"`;
+            if (val == null) return "";
+            let str = String(val);
+            if (/^[=+\-@\t\r]/.test(str)) str = "'" + str;
+            if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+              return `"${str.replace(/"/g, '""')}"`;
             }
-            return val ?? "";
+            return str;
           })
           .join(",")
       ),
