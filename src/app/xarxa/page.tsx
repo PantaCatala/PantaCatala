@@ -49,54 +49,55 @@ export default async function XarxaPage() {
       <Header />
 
       <main className="flex-1">
-        {/* Hero */}
-        <section className="py-12 sm:py-16 px-4">
-          <div className="max-w-5xl mx-auto">
-            <p className="text-xs uppercase tracking-[0.3em] text-primary mb-4 fade-up">
-              Xarxa d&apos;entitats
-            </p>
-            <h1 className="text-4xl sm:text-5xl leading-[0.95] mb-4 font-heading fade-up fade-up-delay-1">
-              Qui és <em className="italic text-primary">qui</em>
-            </h1>
-            <p className="text-foreground-muted text-sm max-w-xl leading-relaxed fade-up fade-up-delay-2">
-              Persones vinculades a més d&apos;una entitat receptora de subvencions.
-              Aquesta anàlisi identifica responsables compartits entre
-              organitzacions per a facilitar la comprensió del mapa de relacions.
-            </p>
+        {/* Hero — two-column: copy left, stats right */}
+        <section className="pt-8 pb-6 sm:pt-10 sm:pb-8 px-4">
+          <div className="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6">
+            {/* Left: title + subtitle */}
+            <div className="fade-up">
+              <p className="text-xs uppercase tracking-[0.3em] text-primary mb-3">
+                Xarxa d&apos;entitats
+              </p>
+              <h1 className="text-3xl sm:text-4xl leading-[0.95] mb-3 font-heading">
+                Qui és <em className="italic text-primary">qui</em>
+              </h1>
+              <p className="text-foreground-muted text-sm max-w-md leading-relaxed">
+                Responsables compartits entre organitzacions receptores de subvencions.
+              </p>
+              <details className="mt-2">
+                <summary className="text-[11px] text-foreground-subtle cursor-pointer hover:text-foreground-muted transition-colors select-none">
+                  Sobre aquestes dades ↓
+                </summary>
+                <p className="text-[11px] text-foreground-subtle leading-relaxed mt-1.5 max-w-md">
+                  Noms procedents dels portals de transparència de la Generalitat i del BORME.
+                  La posició al llistat reflecteix el nombre de relacions identificades — no
+                  implica cap valoració ni irregularitat. La llista no és representativa
+                  de l&apos;univers total de relacions.
+                </p>
+              </details>
+            </div>
 
-            <Link
-              href="/xarxa/graph"
-              className="inline-flex items-center gap-2 mt-6 text-sm text-primary hover:text-primary-light transition-colors fade-up fade-up-delay-3"
-            >
-              Veure el graf de connexions &rarr;
-            </Link>
-
-            {/* Summary stats */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-8 fade-up fade-up-delay-3">
-              <div className="glass p-4">
-                <p className="text-2xl sm:text-3xl tabular-nums font-heading">
-                  {totalPeople}
+            {/* Right: stats + graph CTA */}
+            <div className="fade-up fade-up-delay-1 shrink-0">
+              <div className="flex items-baseline gap-4 sm:gap-8">
+                <p className="tabular-nums">
+                  <span className="text-xl sm:text-2xl font-heading leading-none">{totalPeople}</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-foreground-subtle ml-1">pers.</span>
                 </p>
-                <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-1">
-                  Persones identificades
+                <p className="tabular-nums">
+                  <span className="text-xl sm:text-2xl font-heading leading-none">{totalLinkedEntities}</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-foreground-subtle ml-1">entitats</span>
                 </p>
-              </div>
-              <div className="glass p-4">
-                <p className="text-2xl sm:text-3xl tabular-nums font-heading">
-                  {totalLinkedEntities}
-                </p>
-                <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-1">
-                  Entitats vinculades
+                <p className="tabular-nums">
+                  <span className="text-xl sm:text-2xl font-heading leading-none text-primary">{formatEuros(totalLinkedAmount)}</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-foreground-subtle ml-1">€ fons públics</span>
                 </p>
               </div>
-              <div className="glass p-4">
-                <p className="text-2xl sm:text-3xl tabular-nums text-primary font-heading">
-                  {formatEuros(totalLinkedAmount)}
-                </p>
-                <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-1">
-                  Subvencions associades
-                </p>
-              </div>
+              <Link
+                href="/xarxa/graph"
+                className="inline-block mt-2 sm:mt-1 text-xs text-primary hover:text-primary-light transition-colors sm:text-right w-full"
+              >
+                Veure graf de connexions →
+              </Link>
             </div>
           </div>
         </section>

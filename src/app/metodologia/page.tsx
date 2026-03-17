@@ -749,7 +749,7 @@ export default function MethodologyPage() {
               {" "}i{" "}
               <a href="https://contractes.cat" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">contractes.cat</a>
               {" "}de{" "}
-              <a href="https://github.com/gerardcl" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">Gerard Castillo</a>,
+              <a href="https://x.com/gmnzgerard" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">Gerard Giménez Adsuar</a>,
               que va obrir el camí fent accessibles les dades obertes de subvencions i
               contractes públics a Catalunya.
             </p>
