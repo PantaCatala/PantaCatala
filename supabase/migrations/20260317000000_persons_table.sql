@@ -17,6 +17,13 @@ CREATE TABLE IF NOT EXISTS persons (
 -- pg_trgm already enabled by borme_support migration
 CREATE INDEX IF NOT EXISTS idx_persons_trgm ON persons USING gin (name_normalized gin_trgm_ops);
 
+-- Immutable wrapper for unaccent (needed for index expressions)
+CREATE OR REPLACE FUNCTION public.immutable_unaccent(input text) RETURNS text
+LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT AS
+$$SELECT public.unaccent('public.unaccent', input)$$;
+
+CREATE INDEX IF NOT EXISTS idx_persons_display_lower ON persons (lower(public.immutable_unaccent(name_display)));
+
 -- 2. Junction table: person <-> entity with role and source tracking
 CREATE TABLE IF NOT EXISTS person_entity_roles (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -47,7 +54,8 @@ CREATE POLICY persons_service_write ON persons FOR ALL TO service_role USING (tr
 CREATE POLICY per_service_write ON person_entity_roles FOR ALL TO service_role USING (true) WITH CHECK (true);
 
 -- 4. Updated get_person_profile RPC — uses persons table instead of entity_connections
--- Returns role directly from person_entity_roles (no more parsing decision_makers blobs)
+-- Accepts the display name (from URL) and matches case-insensitively on name_display.
+-- This handles BORME names (surname-first name_normalized) vs display names (first-name-first).
 DROP FUNCTION IF EXISTS public.get_person_profile(text);
 CREATE OR REPLACE FUNCTION public.get_person_profile(p_person_name text)
 RETURNS TABLE(
@@ -60,12 +68,16 @@ RETURNS TABLE(
 )
 LANGUAGE sql STABLE SECURITY DEFINER
 AS $function$
-  WITH person_entities AS (
+  WITH matched_person AS (
+    SELECT id, name_normalized, name_display FROM persons
+    WHERE lower(immutable_unaccent(name_display)) = lower(immutable_unaccent(p_person_name))
+    LIMIT 1
+  ),
+  person_entities AS (
     SELECT DISTINCT per.entity_id AS eid,
       -- Pick best role: prefer non-empty, from decision_makers or compensations over borme
       (SELECT r.role FROM person_entity_roles r
-       JOIN persons p2 ON p2.id = r.person_id
-       WHERE p2.name_normalized = p_person_name AND r.entity_id = per.entity_id
+       WHERE r.person_id = (SELECT id FROM matched_person) AND r.entity_id = per.entity_id
          AND r.role IS NOT NULL AND r.role != ''
        ORDER BY CASE r.source
          WHEN 'executive_compensations' THEN 1
@@ -73,16 +85,15 @@ AS $function$
          WHEN 'borme' THEN 3 ELSE 4 END
        LIMIT 1
       ) AS best_role
-    FROM persons p
-    JOIN person_entity_roles per ON per.person_id = p.id
-    WHERE p.name_normalized = p_person_name
+    FROM matched_person mp
+    JOIN person_entity_roles per ON per.person_id = mp.id
   )
   SELECT e.id, COALESCE(e.cif, e.slug), e.name, e.cif,
     e.total_amount, e.total_grants::BIGINT, e.menjometre_score,
     e.total_contract_amount, e.total_contracts::BIGINT, e.sole_source_pct,
     e.total_public_funds,
     pe.best_role,
-    (SELECT p3.name_display FROM persons p3 WHERE p3.name_normalized = p_person_name),
+    (SELECT mp.name_display FROM matched_person mp),
     COALESCE((SELECT jsonb_agg(jsonb_build_object(
       'year', eys.year, 'amount', eys.total_amount, 'grants', eys.grant_count
     ) ORDER BY eys.year) FROM entity_yearly_stats eys WHERE eys.entity_id = e.id), '[]'::jsonb),
@@ -94,7 +105,8 @@ AS $function$
       'position', ec2.position, 'compensation', ec2.annual_compensation,
       'date', ec2.grant_date, 'confidence', ec2.match_confidence
     )) FROM executive_compensations ec2
-    WHERE ec2.entity_id = e.id AND ec2.person_name = p_person_name
+    WHERE ec2.entity_id = e.id
+      AND ec2.person_name = (SELECT name_normalized FROM matched_person)
     ), '[]'::jsonb)
   FROM person_entities pe
   JOIN entities e ON e.id = pe.eid

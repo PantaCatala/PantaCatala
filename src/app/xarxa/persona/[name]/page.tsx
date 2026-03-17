@@ -67,20 +67,9 @@ async function getBormeRoles(personName: string): Promise<BormeRole[]> {
   return (data ?? []) as BormeRole[];
 }
 
-/** Normalize to match persons.name_normalized: uppercase, no diacritics, letters+spaces only */
-function normalizePersonName(name: string): string {
-  return name
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^A-Z ]/g, "")
-    .trim()
-    .replace(/\s+/g, " ");
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { name } = await params;
-  const personName = normalizePersonName(decodeURIComponent(name));
+  const personName = decodeURIComponent(name);
   const entities = await getPersonProfile(personName);
 
   if (entities.length === 0) {
@@ -99,7 +88,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PersonProfilePage({ params }: Props) {
   const { name } = await params;
-  const personName = normalizePersonName(decodeURIComponent(name));
+  const personName = decodeURIComponent(name);
   const [entities, bormeRoles] = await Promise.all([
     getPersonProfile(personName),
     getBormeRoles(personName),

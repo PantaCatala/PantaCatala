@@ -20,19 +20,9 @@ function formatDate(dateStr: string | null): string {
   });
 }
 
-/** Normalize name to match entity_connections.detail format (uppercase, no diacritics, letters+spaces) */
-function normalizeName(name: string): string {
-  return name
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^A-Z ]/g, "")
-    .trim()
-    .replace(/\s+/g, " ");
-}
-
+/** Person URL uses the display name as-is; the RPC matches case+diacritics insensitively */
 function personHref(name: string): string {
-  return `/xarxa/persona/${encodeURIComponent(normalizeName(name))}`;
+  return `/xarxa/persona/${encodeURIComponent(name)}`;
 }
 
 function AdminTable({ admins, showActive }: { admins: BormeAdminSpan[]; showActive?: boolean }) {
