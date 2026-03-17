@@ -1,50 +1,61 @@
-import { ImageResponse } from "@vercel/og";
+import { ImageResponse } from "next/og";
+import { NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase/server";
 import { formatEuros } from "@/lib/utils";
 import { getBestEquivalence } from "@/lib/equivalences";
 
 export const runtime = "edge";
 
-const frauncesBold = fetch(
-  new URL("https://fonts.gstatic.com/s/fraunces/v31/6NUh8FyLNQOQZAnv9ZwNjOcC.ttf")
-).then((res) => res.arrayBuffer());
+function fetchWithTimeout(url: string, timeoutMs = 3000): Promise<ArrayBuffer> {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { signal: controller.signal })
+    .then((res) => res.arrayBuffer())
+    .finally(() => clearTimeout(id));
+}
 
-const outfitRegular = fetch(
-  new URL("https://fonts.gstatic.com/s/outfit/v11/QGYyz_MVcBeNP4NjuGObqx1XmQ.ttf")
-).then((res) => res.arrayBuffer());
+function fallback(request: Request) {
+  return NextResponse.redirect(new URL("/og-default.png", request.url), 302);
+}
 
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const id = searchParams.get("id") || searchParams.get("slug");
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get("id") || searchParams.get("slug");
 
-  if (!id) {
-    return new Response("Missing id", { status: 400 });
-  }
+    if (!id) {
+      return fallback(request);
+    }
 
-  const supabase = createServerClient();
-  const cols = "name, total_amount, total_grants, menjometre_score, municipality, first_grant_year, last_grant_year, total_contracts, total_contract_amount, total_public_funds";
+    const [frauncesFontData, outfitFontData] = await Promise.all([
+      fetchWithTimeout("https://fonts.gstatic.com/s/fraunces/v31/6NUh8FyLNQOQZAnv9ZwNjOcC.ttf"),
+      fetchWithTimeout("https://fonts.gstatic.com/s/outfit/v11/QGYyz_MVcBeNP4NjuGObqx1XmQ.ttf"),
+    ]);
 
-  // Try CIF first, then slug
-  let { data: entity } = await supabase
-    .from("entities")
-    .select(cols)
-    .eq("cif", id.toUpperCase())
-    .single();
+    const supabase = createServerClient();
+    const cols = "name, total_amount, total_grants, menjometre_score, municipality, first_grant_year, last_grant_year, total_contracts, total_contract_amount, total_public_funds";
 
-  if (!entity) {
-    ({ data: entity } = await supabase
+    // Try CIF first, then slug
+    let { data: entity } = await supabase
       .from("entities")
       .select(cols)
-      .eq("slug", id)
-      .single());
-  }
+      .eq("cif", id.toUpperCase())
+      .single();
 
-  if (!entity) {
-    return new Response("Entity not found", { status: 404 });
-  }
+    if (!entity) {
+      ({ data: entity } = await supabase
+        .from("entities")
+        .select(cols)
+        .eq("slug", id)
+        .single());
+    }
 
-  const score = entity.menjometre_score;
-  const hasScore = score > 0;
+    if (!entity) {
+      return fallback(request);
+    }
+
+    const score = entity.menjometre_score;
+    const hasScore = score > 0;
   const scoreColor =
     score > 75 ? "#E8342E" :
     score > 50 ? "#E05A00" :
@@ -60,8 +71,6 @@ export async function GET(request: Request) {
   const displayName = entity.name.length > 60
     ? entity.name.slice(0, 57) + "..."
     : entity.name;
-
-  const [frauncesFontData, outfitFontData] = await Promise.all([frauncesBold, outfitRegular]);
 
   return new ImageResponse(
     (
@@ -224,4 +233,7 @@ export async function GET(request: Request) {
       },
     }
   );
+  } catch {
+    return fallback(request);
+  }
 }

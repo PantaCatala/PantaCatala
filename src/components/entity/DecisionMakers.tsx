@@ -155,6 +155,12 @@ export function DecisionMakers({ entity, compensations = [], connectedPersonName
           Retribució declarada (Llei 19/2014, portal de transparència)
         </p>
       )}
+
+      {compensations.some((c) => !c.person_name) && (
+        <p className="mt-2 text-[10px] text-foreground-subtle italic">
+          Si apareix &ldquo;Anònim&rdquo; vol dir que les dades de posició i persona encara no s&apos;han creuat, i es mostren tal com apareixen els càrrecs a la font de dades pública.
+        </p>
+      )}
     </div>
   );
 }

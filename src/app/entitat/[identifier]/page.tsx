@@ -350,13 +350,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     openGraph: {
       title: `${entity.name} — ${totalLabel}`,
       description: `Ha rebut ${totalLabel}. Observatori independent de fons públics.`,
-      images: [`/api/og?id=${entityId}`],
+      images: [{ url: `/api/og?id=${entityId}`, width: 1200, height: 630 }],
     },
     twitter: {
       card: "summary_large_image",
       title: `${entity.name} — ${totalLabel}`,
       description: `Ha rebut ${totalLabel}.`,
-      images: [`/api/og?id=${entityId}`],
+      images: [{ url: `/api/og?id=${entityId}`, width: 1200, height: 630 }],
     },
   };
 }
