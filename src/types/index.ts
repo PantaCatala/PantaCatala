@@ -307,15 +307,6 @@ export interface DataSyncLog {
   status: 'running' | 'completed' | 'failed';
   error_message: string | null;
 }
-
-export interface EntityWokeStats {
-  id: string;
-  entity_id: string;
-  topic_id: string;
-  total_amount: number;
-  grant_count: number;
-}
-
 export interface ExecutiveCompensation {
   person_name: string;
   position: string;
