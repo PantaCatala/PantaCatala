@@ -21,14 +21,24 @@ export const PARTIT_SINDICAT_ENTITY_KEYWORDS: string[] = [
   "candidatura d'unitat popular",
   "esquerra republicana de catalunya",
   "ciutadans partido",
+  "gp ciutadans",
   "en comu podem",
+  "catalunya en comu",
   "podemos",
   "partit democrata europeu",
   "solidaritat catalana",
   "unitat aran",
+  "partido popular",
+  "partit popular",
+  "vox",
+  "convergencia democratica",
+  "unio democratica de catalunya",
+  "pdecat",
+  "iniciativa per catalunya",
 
-  // Parliamentary groups (diputacions)
+  // Parliamentary / municipal groups
   "grup politic",
+  "grup municipal",
 
   // Labor unions
   "comision obrera",
@@ -67,6 +77,13 @@ export const PARTIT_SINDICAT_EXCLUSION_KEYWORDS: string[] = [
   "avancem junts",
   "compartits",
   "soccoopl",
+  // VOX false positives
+  "voxel",
+  "corvox",
+  "revox",
+  "vox populi",
+  "devox",
+  "equivox",
 ];
 
 /**

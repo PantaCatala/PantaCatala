@@ -348,6 +348,14 @@ export default async function RankingPage({ searchParams }: Props) {
               lastYear={taxLastYear}
               contextLabel={activeType && TYPE_LABELS[activeType] ? TYPE_LABELS[activeType].toLowerCase() : "subvencions públiques"}
               variant="compact"
+              aggregateTotal={
+                categoryYearlyData.length > 0
+                  ? categoryYearlyData.reduce((sum, d) => sum + d.amount, 0)
+                  : aggregateYearlyData.length > 0
+                    ? aggregateYearlyData.reduce((sum, d) => sum + d.grantAmount, 0)
+                    : undefined
+              }
+              aggregateLabel={activeType && TYPE_LABELS[activeType] ? `total ${TYPE_LABELS[activeType].toLowerCase()}` : "total subvencions"}
             />
           </div>
         )}

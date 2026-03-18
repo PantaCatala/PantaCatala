@@ -31,15 +31,27 @@ function buildPaginationHref(entityIdentifier: string, page: number, searchParam
   return `/entitat/${entityIdentifier}${qs ? `?${qs}` : ""}`;
 }
 
+const GENERIC_REGULATORY_URL = "economia.gencat.cat/ca/ambits-actuacio/ajuts-subvencions/plans-estrategics";
+
+function hasSpecificRegulatoryUrl(g: Grant): boolean {
+  return !!g.regulatory_url_ca && !g.regulatory_url_ca.includes(GENERIC_REGULATORY_URL);
+}
+
 function getExternalUrl(g: Grant): string | null {
-  if (g.regulatory_url_ca) return g.regulatory_url_ca;
+  if (hasSpecificRegulatoryUrl(g)) return g.regulatory_url_ca!;
   if (g.bdns_code) return `https://www.pap.hacienda.gob.es/bdnstrans/GE/es/convocatoria/${g.bdns_code}`;
   return null;
 }
 
 function getExternalTitle(g: Grant): string {
-  if (g.regulatory_url_ca) return "Veure al DOGC";
-  if (g.bdns_code) return "Veure al BDNS";
+  if (hasSpecificRegulatoryUrl(g)) return "Veure la convocatòria al DOGC";
+  if (g.bdns_code) return "Veure la convocatòria al BDNS";
+  return "";
+}
+
+function getExternalLabel(g: Grant): string {
+  if (hasSpecificRegulatoryUrl(g)) return "DOGC";
+  if (g.bdns_code) return "BDNS";
   return "";
 }
 
@@ -94,13 +106,14 @@ export function GrantsSection({
                   <th className="pb-2 pr-4">Import</th>
                   <th className="pb-2 pr-4">Organ concedent</th>
                   <th className="pb-2 pr-4">Finalitat</th>
-                  <th className="pb-2 w-8"></th>
+                  <th className="pb-2 w-8" title="Link a la convocatòria oficial (DOGC o BDNS)">Font</th>
                 </tr>
               </thead>
               <tbody>
                 {grants.map((g) => {
                   const url = getExternalUrl(g);
                   const title = getExternalTitle(g);
+                  const label = getExternalLabel(g);
                   return (
                     <tr
                       key={g.id}
@@ -118,16 +131,16 @@ export function GrantsSection({
                       <td className="py-2.5 pr-4 text-foreground-muted truncate max-w-48">
                         {g.purpose ?? g.sub_purpose ?? "-"}
                       </td>
-                      <td className="py-2.5 text-center">
+                      <td className="py-2.5 text-center whitespace-nowrap">
                         {url && (
                           <a
                             href={url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-primary hover:text-primary-light text-[11px]"
+                            className="text-primary hover:text-primary-light text-[10px] uppercase tracking-wide"
                             title={title}
                           >
-                            ↗
+                            {label} ↗
                           </a>
                         )}
                       </td>
@@ -143,6 +156,7 @@ export function GrantsSection({
             {grants.map((g) => {
               const url = getExternalUrl(g);
               const title = getExternalTitle(g);
+              const label = getExternalLabel(g);
               return (
                 <div key={g.id} className="glass-subtle p-3 space-y-1.5">
                   {(g.purpose || g.sub_purpose) && (
@@ -159,10 +173,10 @@ export function GrantsSection({
                           href={url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-primary text-[11px]"
+                          className="text-primary text-[10px] uppercase tracking-wide"
                           title={title}
                         >
-                          ↗
+                          {label} ↗
                         </a>
                       )}
                     </span>
