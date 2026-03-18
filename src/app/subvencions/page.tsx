@@ -11,22 +11,6 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import type { Entity } from "@/types";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: "Subvencions — Registre d'entitats beneficiàries",
-  description: "Consulta les 336.000 entitats beneficiàries de subvencions públiques a Catalunya. Ordena per import, puntuació Menjòmetre o departament.",
-  openGraph: {
-    title: "Subvencions | Menjòmetre",
-    description: "Consulta les 336.000 entitats beneficiàries de subvencions públiques a Catalunya.",
-    images: [{ url: "/opengraph-image", width: 1200, height: 630 }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Subvencions | Menjòmetre",
-    description: "Consulta les 336.000 entitats beneficiàries de subvencions públiques a Catalunya.",
-    images: ["/opengraph-image"],
-  },
-};
-
 export const revalidate = 300; // Cache ranking for 5 minutes
 
 const PAGE_SIZE = 50;
@@ -40,6 +24,50 @@ const TYPE_LABELS: Record<string, string> = {
   administracions: "Administracions",
   persones: "Persones Fisiques",
 };
+
+const TYPE_DESCRIPTIONS: Record<string, string> = {
+  "partits-sindicats": "Quant reben partits polítics i sindicats en subvencions? Consulta imports, evolució i detall per entitat.",
+  premsa: "Subvencions públiques a mitjans de comunicació a Catalunya. Imports, evolució i detall per entitat.",
+  administracions: "Subvencions públiques a administracions a Catalunya.",
+  "tercer-sector": "Subvencions públiques al tercer sector a Catalunya.",
+  observatoris: "Subvencions públiques a observatoris a Catalunya.",
+  fundacions: "Subvencions públiques a fundacions a Catalunya.",
+  persones: "Subvencions públiques a persones físiques a Catalunya.",
+};
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const params = await searchParams;
+  const type = params.type ?? "";
+  const typeLabel = TYPE_LABELS[type];
+  const hasType = !!typeLabel;
+
+  const title = hasType
+    ? `${typeLabel} — Subvencions`
+    : "Subvencions — Registre d'entitats beneficiàries";
+  const description = hasType
+    ? TYPE_DESCRIPTIONS[type] || `Subvencions públiques: ${typeLabel}. Consulta imports, evolució i detall per entitat.`
+    : "Consulta les 336.000 entitats beneficiàries de subvencions públiques a Catalunya. Ordena per import, puntuació Menjòmetre o departament.";
+
+  const ogImage = hasType
+    ? `/api/og/ranking?type=${type}`
+    : "/opengraph-image";
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title: hasType ? `${typeLabel} | Menjòmetre` : "Subvencions | Menjòmetre",
+      description,
+      images: [{ url: ogImage, width: 1200, height: 630 }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: hasType ? `${typeLabel} | Menjòmetre` : "Subvencions | Menjòmetre",
+      description,
+      images: [ogImage],
+    },
+  };
+}
 
 interface Props {
   searchParams: Promise<{
