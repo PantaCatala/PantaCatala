@@ -10,15 +10,12 @@ import { normalizeText } from "../premsa/keywords";
  * CIF-based matching is authoritative — no false positives.
  */
 export const PARTIT_SINDICAT_CIFS: string[] = [
-  // CCOO family
+  // CCOO
   "G08496606", // CONF.SIND.COM.OB.NAC.CATALUNYA (CCOO principal)
-  "G61538187", // Fundacio Pau i Solidaritat CCOO
-  "G60130879", // Fundacio Cipriano Garcia CCOO
-  // UGT family
+  // UGT
   "G08496622", // UNIO GRAL.TREBALLADORS CATALUNYA
   "G78085149", // Federacion Empleados Serv. Publicos UGT
   "G61934782", // Avalot Joves UGT
-  "G59936336", // Fundacio Josep Comaposada
 ];
 
 /**
@@ -74,14 +71,11 @@ export const PARTIT_SINDICAT_ENTITY_KEYWORDS: string[] = [
   "sindicat de la imatge",
   "unio sindical de treballadors",
   "federacion de empleadas y empleados de los serv",
-  "fundacio pau i solidaritat de ccoo",
   "sindical obrera", // USOC
   "adn sindical", // ADN Sindical
   "alternativa sindical", // ASINPRE
   "representacio obrera", // Plataforma
   "serveis publics ugt", // Federacio UGT
-  "sindicat de llogaters", // Sindicat de Llogaters
-  "sindicalistes solidaris", // Fundacio Comaposada
   "sindicat d'estudiants", // Sindicat d'Estudiants
   "sindicat estudiants", // variant without apostrophe
 ];
@@ -122,6 +116,18 @@ export const PARTIT_SINDICAT_EXCLUSION_KEYWORDS: string[] = [
   "vox pop collective",
   // Seccions sindicals (internal union branches, not unions)
   "seccio sindical",
+  // Foundations (linked to unions but not unions themselves)
+  "fundacio cipriano garcia",
+  "fundacio pau i solidaritat",
+  "fundacio comaposada",
+  "fundacio josep comaposada",
+  "sindicalistes solidaris",
+  // Municipal coalitions (not parties)
+  "grup municipal entesa",
+  // Not labor unions
+  "federacio catalana d'associacions d'alumnes",
+  "sindicat de la imatge", // UPIFC — col·legi professional, no sindicat
+  "sindicat de llogaters", // defensa habitatge, no sindicat laboral
 ];
 
 /**
