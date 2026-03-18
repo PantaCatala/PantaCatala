@@ -169,6 +169,7 @@ export interface Entity {
   accountability_source: string | null;
   accountability_updated_at: string | null;
   is_person: boolean;
+  is_public_admin: boolean;
   is_anonymized: boolean;
   avg_grant_dependency_pct: number | null;
   avg_personnel_cost_pct: number | null;
@@ -306,15 +307,6 @@ export interface DataSyncLog {
   status: 'running' | 'completed' | 'failed';
   error_message: string | null;
 }
-
-export interface EntityWokeStats {
-  id: string;
-  entity_id: string;
-  topic_id: string;
-  total_amount: number;
-  grant_count: number;
-}
-
 export interface ExecutiveCompensation {
   person_name: string;
   position: string;

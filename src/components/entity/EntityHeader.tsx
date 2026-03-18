@@ -100,6 +100,9 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
             {entity.classification_general && (
               <span> · {entity.classification_general}</span>
             )}
+            {entity.is_public_admin && (
+              <span> · Administració pública</span>
+            )}
           </p>
         </div>
 

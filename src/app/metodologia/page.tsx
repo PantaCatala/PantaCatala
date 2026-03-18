@@ -504,7 +504,7 @@ export default function MethodologyPage() {
           </section>
 
           {/* Scoring Algorithm */}
-          <section>
+          <section id="algorisme">
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">
               Algorisme de puntuació (Menjometre Score)
             </h2>
@@ -625,6 +625,68 @@ export default function MethodologyPage() {
                 </div>
               ))}
             </div>
+          </section>
+
+          {/* Public admins as beneficiaries */}
+          <section>
+            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
+              Administracions com a beneficiaries
+            </h2>
+            <p className="text-foreground-muted leading-relaxed">
+              Les bases de dades de subvencions (BDNS i RAISC) inclouen transferencies entre
+              administracions publiques. Per exemple, l&apos;Estat transfereix fons a les
+              comunitats autonomes, diputacions i ajuntaments. Aixo fa que la Generalitat
+              de Catalunya aparegui com una de les principals receptores de subvencions,
+              ja que rep fons estatals que despres redistribueix al territori catala.
+            </p>
+            <p className="text-foreground-muted leading-relaxed mt-2">
+              Aixo no es una anomalia sino el funcionament normal del sistema de
+              financament autonomic. Per facilitar l&apos;analisi, hem afegit el tab
+              &ldquo;Administracions&rdquo; a la pagina de subvencions, que permet
+              filtrar i comparar exclusivament entitats publiques.
+            </p>
+          </section>
+
+          {/* About dates */}
+          <section>
+            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
+              Sobre les dates
+            </h2>
+            <p className="text-foreground-muted leading-relaxed">
+              El camp &ldquo;Data concessio&rdquo; que es mostra a les fitxes d&apos;entitat
+              correspon a la <strong>data de concessio oficial</strong> de la subvencio,
+              es a dir, quan l&apos;organ competent va aprovar formalment l&apos;atorgament.
+            </p>
+            <p className="text-foreground-muted leading-relaxed mt-2">
+              Aquesta data <strong>no es la data de pagament</strong> (quan els fons es van
+              transferir efectivament) ni la <strong>data de justificacio</strong> (quan
+              l&apos;entitat va demostrar l&apos;us correcte dels fons). El proces complet
+              sol seguir l&apos;ordre: concessio → pagament → justificacio, amb mesos
+              o fins i tot anys de diferencia entre cada fase.
+            </p>
+          </section>
+
+          {/* Score limitations */}
+          <section>
+            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
+              Limitacions del score
+            </h2>
+            <p className="text-foreground-muted leading-relaxed">
+              L&apos;algorisme de puntuacio aplica els mateixos criteris a totes les entitats
+              independentment de la seva mida o tipologia. Aixo vol dir que un ajuntament
+              gran i una associacio petita es comparen amb el mateix barem.
+            </p>
+            <p className="text-foreground-muted leading-relaxed mt-2">
+              Recomanem comparar entitats dins de la mateixa categoria per obtenir una
+              visio mes significativa. Utilitzeu els tabs de filtratge (&ldquo;Administracions&rdquo;,
+              &ldquo;Tercer Sector&rdquo;, &ldquo;Fundacions&rdquo;, etc.) a la pagina
+              de subvencions per comparar entitats de naturalesa similar.
+            </p>
+            <p className="text-foreground-muted leading-relaxed mt-2">
+              Una puntuacio alta no implica cap irregularitat. Simplement indica que
+              l&apos;entitat presenta patrons estadistics (volum, concentracio, recurrencia
+              o dominancia) que la situen per sobre de la mitjana en un o mes indicadors.
+            </p>
           </section>
 
           {/* Equivalencies */}
