@@ -16,7 +16,7 @@ const SELECT_FIELDS = [
   "menjometre_score", "score_volume", "score_concentration",
   "score_recurrence", "score_dominance", "score_accountability",
   "sole_source_pct", "fragmentation_risk", "contract_risk_score",
-  "is_premsa", "is_tercer_sector", "is_person", "is_partit_sindicat",
+  "is_premsa", "is_tercer_sector", "is_person", "is_partit_sindicat", "is_public_admin",
 ].join(", ");
 
 export function OPTIONS() {
@@ -52,6 +52,8 @@ export async function GET(request: NextRequest) {
     query = query.eq("is_tercer_sector", true);
   } else if (type === "partit_sindicat") {
     query = query.eq("is_partit_sindicat", true);
+  } else if (type === "admin_publica") {
+    query = query.eq("is_public_admin", true);
   }
 
   // Year filter: entities active during that year

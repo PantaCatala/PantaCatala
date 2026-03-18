@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Tooltip } from "@/components/ui/Tooltip";
 import type { Entity } from "@/types";
 
@@ -90,6 +91,9 @@ export function ScoreBreakdown({ entity }: { entity: Entity }) {
           </div>
         );
       })}
+      <Link href="/metodologia#algorisme" className="text-[11px] text-primary hover:text-primary-light mt-2 block text-right">
+        Com es calcula? →
+      </Link>
     </div>
   );
 }

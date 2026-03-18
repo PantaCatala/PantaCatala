@@ -39,20 +39,33 @@ function hasSpecificRegulatoryUrl(g: Grant): boolean {
 
 function getExternalUrl(g: Grant): string | null {
   if (hasSpecificRegulatoryUrl(g)) return g.regulatory_url_ca!;
+  if (g.raisc_clau) return `https://analisi.transparenciacatalunya.cat/resource/s9xt-n979.json?clau=${g.raisc_clau}`;
   if (g.bdns_code) return `https://www.pap.hacienda.gob.es/bdnstrans/GE/es/convocatoria/${g.bdns_code}`;
   return null;
 }
 
 function getExternalTitle(g: Grant): string {
   if (hasSpecificRegulatoryUrl(g)) return "Veure la convocatòria al DOGC";
+  if (g.raisc_clau) return "Veure al RAISC";
   if (g.bdns_code) return "Veure la convocatòria al BDNS";
   return "";
 }
 
 function getExternalLabel(g: Grant): string {
   if (hasSpecificRegulatoryUrl(g)) return "DOGC";
+  if (g.raisc_clau) return "RAISC";
   if (g.bdns_code) return "BDNS";
   return "";
+}
+
+function getSourceLine(g: Grant): string | null {
+  if (g.source_dataset === "raisc_concessions") {
+    return g.raisc_clau ? `RAISC · ${g.raisc_clau}` : "RAISC";
+  }
+  if (g.source_dataset === "bdns_concesiones") {
+    return g.bdns_code ? `BDNS · ${g.bdns_code}` : "BDNS";
+  }
+  return null;
 }
 
 export function GrantsSection({
@@ -102,7 +115,7 @@ export function GrantsSection({
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-foreground-subtle uppercase tracking-[0.1em] border-b border-white/30">
-                  <th className="pb-2 pr-4">Data</th>
+                  <th className="pb-2 pr-4" title="Quan es va concedir oficialment, no quan es van rebre els fons">Data concessio</th>
                   <th className="pb-2 pr-4">Import</th>
                   <th className="pb-2 pr-4">Organ concedent</th>
                   <th className="pb-2 pr-4">Finalitat</th>
@@ -114,6 +127,7 @@ export function GrantsSection({
                   const url = getExternalUrl(g);
                   const title = getExternalTitle(g);
                   const label = getExternalLabel(g);
+                  const sourceLine = getSourceLine(g);
                   return (
                     <tr
                       key={g.id}
@@ -125,8 +139,9 @@ export function GrantsSection({
                       <td className="py-2.5 pr-4 tabular-nums whitespace-nowrap">
                         {formatEurosExact(g.amount)}
                       </td>
-                      <td className="py-2.5 pr-4 text-foreground-muted truncate max-w-48">
-                        {g.department}
+                      <td className="py-2.5 pr-4 text-foreground-muted max-w-48">
+                        <span className="truncate block">{g.department}</span>
+                        {sourceLine && <span className="block text-[9px] text-foreground-subtle/50 tabular-nums">{sourceLine}</span>}
                       </td>
                       <td className="py-2.5 pr-4 text-foreground-muted truncate max-w-48">
                         {g.purpose ?? g.sub_purpose ?? "-"}
@@ -157,6 +172,7 @@ export function GrantsSection({
               const url = getExternalUrl(g);
               const title = getExternalTitle(g);
               const label = getExternalLabel(g);
+              const sourceLine = getSourceLine(g);
               return (
                 <div key={g.id} className="glass-subtle p-3 space-y-1.5">
                   {(g.purpose || g.sub_purpose) && (
@@ -182,6 +198,7 @@ export function GrantsSection({
                     </span>
                   </div>
                   <p className="text-xs text-foreground-muted truncate">{g.department}</p>
+                  {sourceLine && <p className="text-[9px] text-foreground-subtle/50 tabular-nums">{sourceLine}</p>}
                 </div>
               );
             })}
