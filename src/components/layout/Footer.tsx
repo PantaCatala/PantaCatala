@@ -84,17 +84,17 @@ export function Footer() {
               </li>
               <li>
                 <a
-                  href="https://github.com/segellfoscIA/menjometre"
+                  href="https://gitlab.com/menjometre/menjometre"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:text-primary transition-colors"
                 >
-                  Codi font (GitHub)
+                  Codi font (GitLab)
                 </a>
               </li>
               <li>
                 <a
-                  href="https://github.com/segellfoscIA/menjometre-cli"
+                  href="https://gitlab.com/menjometre/menjometre-cli"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:text-primary transition-colors"

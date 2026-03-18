@@ -57,12 +57,12 @@ export default function FeedbackPage() {
               <p className="text-foreground-muted text-sm leading-relaxed">
                 Els suggeriments enviats a través d&apos;aquest formulari es publiquen com a{" "}
                 <a
-                  href="https://github.com/segellfoscIA/menjometre/issues"
+                  href="https://gitlab.com/menjometre/menjometre/-/issues"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="underline hover:text-foreground transition-colors"
                 >
-                  issues públics a GitHub
+                  issues públics a GitLab
                 </a>
                 , visibles per a tothom. No incloguis dades personals, noms propis ni informació sensible.
               </p>

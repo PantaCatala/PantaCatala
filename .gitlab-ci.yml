@@ -1,0 +1,17 @@
+stages:
+  - build
+
+build:
+  stage: build
+  image: node:22
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+  cache:
+    key: $CI_COMMIT_REF_SLUG
+    paths:
+      - node_modules/
+      - .next/cache/
+  script:
+    - npm ci
+    - npm run build

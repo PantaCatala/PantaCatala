@@ -16,7 +16,7 @@ export default function MethodologyPage() {
       <main className="flex-1 max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <h1 className="font-heading text-3xl font-bold mb-8">La <em className="italic">metodologia</em></h1>
 
-        <div className="glass p-8 space-y-8">
+        <div className="glass p-4 sm:p-8 space-y-8 overflow-hidden">
           {/* Data Sources */}
           <section>
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">
@@ -821,12 +821,12 @@ export default function MethodologyPage() {
               {" "}&mdash; &ldquo;Vanitas delenda est&rdquo;.
             </p>
             <a
-              href="https://github.com/segellfoscIA/menjometre"
+              href="https://gitlab.com/menjometre/menjometre"
               target="_blank"
               rel="noopener noreferrer"
               className="text-primary hover:text-primary-light"
             >
-              github.com/segellfoscIA/menjometre →
+              gitlab.com/menjometre/menjometre →
             </a>
           </section>
 
@@ -841,12 +841,12 @@ export default function MethodologyPage() {
               <em>issue</em> al nostre repositori:
             </p>
             <a
-              href="https://github.com/segellfoscIA/menjometre/issues/new"
+              href="https://gitlab.com/menjometre/menjometre/-/issues/new"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 mt-3 px-4 py-2 glass-subtle text-primary hover:text-primary-light font-medium rounded-xl transition-colors"
             >
-              Obre un issue a GitHub →
+              Obre un issue a GitLab →
             </a>
           </section>
 

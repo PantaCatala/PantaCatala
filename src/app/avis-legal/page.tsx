@@ -119,12 +119,12 @@ export default function AvisLegalPage() {
             <p className="mt-2">
               Tot el codi font es obert i auditable a{" "}
               <a
-                href="https://github.com/segellfoscIA/menjometre"
+                href="https://gitlab.com/menjometre/menjometre"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-primary hover:text-primary-light"
               >
-                github.com/segellfoscIA/menjometre
+                gitlab.com/menjometre/menjometre
               </a>
               .
             </p>
@@ -252,12 +252,12 @@ export default function AvisLegalPage() {
               <li>
                 Obrir una incidencia a{" "}
                 <a
-                  href="https://github.com/segellfoscIA/menjometre/issues"
+                  href="https://gitlab.com/menjometre/menjometre/-/issues"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-primary hover:text-primary-light"
                 >
-                  GitHub Issues
+                  GitLab Issues
                 </a>
               </li>
               <li>
