@@ -6,6 +6,22 @@
 import { normalizeText } from "../premsa/keywords";
 
 /**
+ * Known CIF codes for political parties and trade unions.
+ * CIF-based matching is authoritative — no false positives.
+ */
+export const PARTIT_SINDICAT_CIFS: string[] = [
+  // CCOO family
+  "G08496606", // CONF.SIND.COM.OB.NAC.CATALUNYA (CCOO principal)
+  "G61538187", // Fundacio Pau i Solidaritat CCOO
+  "G60130879", // Fundacio Cipriano Garcia CCOO
+  // UGT family
+  "G08496622", // UNIO GRAL.TREBALLADORS CATALUNYA
+  "G78085149", // Federacion Empleados Serv. Publicos UGT
+  "G61934782", // Avalot Joves UGT
+  "G59936336", // Fundacio Josep Comaposada
+];
+
+/**
  * Normalized name fragments for known Catalan/Spanish political parties,
  * parliamentary groups, and labor unions.
  * All lowercase, no diacritics.
@@ -20,6 +36,7 @@ export const PARTIT_SINDICAT_ENTITY_KEYWORDS: string[] = [
   "junts+",
   "candidatura d'unitat popular",
   "esquerra republicana de catalunya",
+  "esquerra republ", // ERC abbreviated in DB
   "ciutadans partido",
   "gp ciutadans",
   "en comu podem",
@@ -58,6 +75,15 @@ export const PARTIT_SINDICAT_ENTITY_KEYWORDS: string[] = [
   "unio sindical de treballadors",
   "federacion de empleadas y empleados de los serv",
   "fundacio pau i solidaritat de ccoo",
+  "sindical obrera", // USOC
+  "adn sindical", // ADN Sindical
+  "alternativa sindical", // ASINPRE
+  "representacio obrera", // Plataforma
+  "serveis publics ugt", // Federacio UGT
+  "sindicat de llogaters", // Sindicat de Llogaters
+  "sindicalistes solidaris", // Fundacio Comaposada
+  "sindicat d'estudiants", // Sindicat d'Estudiants
+  "sindicat estudiants", // variant without apostrophe
 ];
 
 /**
@@ -84,16 +110,37 @@ export const PARTIT_SINDICAT_EXCLUSION_KEYWORDS: string[] = [
   "vox populi",
   "devox",
   "equivox",
+  "cor voxalba", // cor musical
+  "demvox",
+  "libervox",
+  "linguavox",
+  "viavox",
+  "sigmavox",
+  "voxnest",
+  "voxprima",
+  "vox coaching",
+  "vox pop collective",
+  // Seccions sindicals (internal union branches, not unions)
+  "seccio sindical",
 ];
 
 /**
- * Check if an entity name matches known political parties or trade unions.
+ * Check if an entity name (and optionally CIF) matches known political
+ * parties or trade unions.
  */
-export function isPartitSindicat(entityName: string): boolean {
+export function isPartitSindicat(
+  entityName: string,
+  cif?: string | null,
+): boolean {
+  // CIF match is authoritative
+  if (cif && PARTIT_SINDICAT_CIFS.includes(cif)) return true;
+
   const normalized = normalizeText(entityName);
 
   // Check exclusions first
-  if (PARTIT_SINDICAT_EXCLUSION_KEYWORDS.some((kw) => normalized.includes(kw))) {
+  if (
+    PARTIT_SINDICAT_EXCLUSION_KEYWORDS.some((kw) => normalized.includes(kw))
+  ) {
     return false;
   }
 
