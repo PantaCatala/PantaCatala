@@ -14,9 +14,11 @@ interface TaxImpactCardsProps {
   lastYear?: number;
   contextLabel: string;
   variant: "full" | "compact";
+  aggregateTotal?: number;
+  aggregateLabel?: string;
 }
 
-export function TaxImpactCards({ totalAmount, year, firstYear, lastYear, contextLabel, variant }: TaxImpactCardsProps) {
+export function TaxImpactCards({ totalAmount, year, firstYear, lastYear, contextLabel, variant, aggregateTotal, aggregateLabel }: TaxImpactCardsProps) {
   if (totalAmount <= 0) return null;
 
   const usePeriod = firstYear != null && lastYear != null && firstYear !== lastYear;
@@ -37,7 +39,20 @@ export function TaxImpactCards({ totalAmount, year, firstYear, lastYear, context
   if (variant === "compact") {
     return (
       <div className="glass-subtle p-5 glass-in">
-        <div className="flex items-center gap-4">
+        <div className="flex items-baseline gap-6 flex-wrap">
+          {aggregateTotal != null && aggregateTotal > 0 && (
+            <>
+              <div>
+                <p className="text-2xl tabular-nums text-primary font-heading">
+                  {formatEuros(aggregateTotal)}
+                </p>
+                <p className="text-xs uppercase tracking-[0.1em] text-foreground-muted mt-0.5">
+                  {aggregateLabel ?? "total acumulat"}
+                </p>
+              </div>
+              <div className="hidden sm:block w-px self-stretch bg-foreground/10" />
+            </>
+          )}
           <div>
             <p className="text-2xl tabular-nums text-primary font-heading">
               {formatEurPerContribuent(perContribuent.eurPerContribuent)}
