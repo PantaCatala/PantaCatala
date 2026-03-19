@@ -4,6 +4,8 @@ stages:
 build:
   stage: build
   image: node:22
+  tags:
+    - saas-linux-small-amd64
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main"
