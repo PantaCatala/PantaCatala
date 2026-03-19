@@ -2,14 +2,15 @@ import { createServerClient } from "@/lib/supabase/server";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import HeroPolitician from "@/components/politician/HeroPolitician";
-import PeerComparison from "@/components/politician/PeerComparison";
 import PatrimonyTimeline from "@/components/politician/PatrimonyTimeline";
 import BusinessTies from "@/components/politician/BusinessTies";
 import ScoreBreakdownPolitician from "@/components/politician/ScoreBreakdownPolitician";
 import PoliticianDisclaimer from "@/components/politician/PoliticianDisclaimer";
+import { PoliticianShareCard } from "@/components/sharing/PoliticianShareCard";
 import { ShareButtons } from "@/components/sharing/ShareButtons";
 import { FloatingShareButton } from "@/components/sharing/FloatingShareButton";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { Header } from "@/components/layout/Header";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -51,19 +52,19 @@ function buildNarrative(input: NarrativeInput, efecte: EfecteData | null): strin
 
   // Years in office (if significant)
   if (input.yearsInOffice != null && input.yearsInOffice > 5) {
-    parts.push(`${input.yearsInOffice.toFixed(0)} anys en carrecs publics`);
+    parts.push(`${input.yearsInOffice.toFixed(0)} anys en càrrecs públics`);
   }
 
   // BORME ties (if any)
   if (input.conflictCount > 0) {
     parts.push(
-      `${input.conflictCount} vincle${input.conflictCount > 1 ? "s" : ""} empresarial${input.conflictCount > 1 ? "s" : ""} amb fons publics`
+      `${input.conflictCount} vincle${input.conflictCount > 1 ? "s" : ""} empresarial${input.conflictCount > 1 ? "s" : ""} amb fons públics`
     );
   }
 
   // High opacity
   if (input.scoreOpacitat != null && input.scoreOpacitat >= 80) {
-    parts.push("Declaracio patrimonial incompleta");
+    parts.push("Declaració patrimonial incompleta");
   }
 
   return parts.join(" \u00b7 ");
@@ -78,11 +79,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     .eq("id", id)
     .single();
 
-  if (!data) return { title: "Politic no trobat — Menjometre.cat" };
+  if (!data) return { title: "Polític no trobat — Menjometre.cat" };
 
   const partyLabel = data.party && data.party !== "NA" ? ` (${data.party})` : "";
-  const title = `${data.name}${partyLabel} — Mamellometre | Menjometre.cat`;
-  const description = `Perfil de ${data.name}${partyLabel} al Mamellometre. Puntuacio, patrimoni, vinculacions i trajectoria basats en dades publiques oficials.`;
+  const title = `${data.name}${partyLabel} — Càrrecs Públics | Menjometre.cat`;
+  const description = `Perfil de dades públiques de ${data.name}${partyLabel}. Puntuació, patrimoni, vinculacions i trajectòria basats en dades públiques oficials.`;
   return {
     title,
     description,
@@ -132,53 +133,9 @@ export default async function PoliticianPage({ params }: Props) {
   const conflicts = conflictsRes.data ?? [];
   const efecte = efecteRes.data;
 
-  // Filter to same peer group for percentile
-  const peerGroupScoresRes = await supabase
-    .from("politicians")
-    .select("score_total")
-    .eq("peer_group", politician.peer_group)
-    .not("score_total", "is", null);
-
-  const peerScores = (peerGroupScoresRes.data ?? []).map(
-    (r: { score_total: number }) => r.score_total
-  );
-
-  // Build histogram buckets — adaptive range based on actual data
-  const scoreMin = peerScores.length > 0 ? Math.floor(Math.min(...peerScores) / 5) * 5 : 0;
-  const scoreMax = peerScores.length > 0 ? Math.ceil(Math.max(...peerScores, politician.score_total ?? 0) / 5) * 5 : 100;
-  const range = Math.max(scoreMax - scoreMin, 10);
-  const bucketSize = Math.max(Math.ceil(range / 10), 1);
-  const numBuckets = Math.ceil(range / bucketSize);
-  const buckets = Array.from({ length: numBuckets }, (_, i) => ({
-    min: scoreMin + i * bucketSize,
-    max: scoreMin + (i + 1) * bucketSize,
-    count: 0,
-  }));
-  for (const s of peerScores) {
-    const idx = Math.min(numBuckets - 1, Math.floor((s - scoreMin) / bucketSize));
-    buckets[idx].count++;
-  }
-
-  const peerMedian =
-    peerScores.length > 0
-      ? [...peerScores].sort((a: number, b: number) => a - b)[
-          Math.floor(peerScores.length / 2)
-        ]
-      : 0;
-  const peerAvg =
-    peerScores.length > 0
-      ? peerScores.reduce((s: number, v: number) => s + v, 0) / peerScores.length
-      : 0;
-  const peerPercentile =
-    politician.score_total != null && peerScores.length > 0
-      ? (peerScores.filter((s: number) => s < politician.score_total).length /
-          peerScores.length) *
-        100
-      : null;
-
   const partyLabel = politician.party && politician.party !== "NA" ? politician.party : null;
-  const shareText = `${politician.name}${partyLabel ? ` (${partyLabel})` : ""} te un score de ${politician.score_total?.toFixed(1) ?? "\u2014"} al Mamellometre.\n#Mamellometre #TransparenciaCat`;
-  const shareUrl = `https://mamellometre.cat/politics/representant/${politician.id}`;
+  const shareText = `${politician.name}${partyLabel ? ` (${partyLabel})` : ""} — perfil de dades públiques al Menjometre.\n#Menjometre #TransparènciaCat`;
+  const shareUrl = `https://menjometre.cat/politics/representant/${politician.id}`;
   const ogImageUrl = `/api/og/politician?id=${politician.id}`;
 
   // Build narrative line
@@ -200,17 +157,18 @@ export default async function PoliticianPage({ params }: Props) {
   const hasPatrimony = declarations.length >= 2;
   const hasBusinessTies = conflicts.length > 0;
   const hasScore = politician.score_total != null;
-  const hasPeerComparison = peerScores.length >= 5 && hasScore;
 
   return (
-    <main className="min-h-screen">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+    <>
+      <Header />
+      <main className="min-h-screen">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
         {/* Breadcrumbs */}
         <section className="mb-4 fade-up">
           <Breadcrumbs items={[
             { label: "Inici", href: "/" },
             { label: "Partits", href: "/politics" },
-            ...(partyLabel ? [{ label: partyLabel, href: `/politics?party=${encodeURIComponent(partyLabel)}` }] : []),
+            ...(partyLabel ? [{ label: partyLabel, href: `/politics/partit/${encodeURIComponent(partyLabel)}` }] : []),
             { label: politician.name },
           ]} />
         </section>
@@ -220,6 +178,7 @@ export default async function PoliticianPage({ params }: Props) {
           <HeroPolitician
             name={politician.name}
             party={politician.party}
+            partyHistory={politician.party_history ?? null}
             peerGroup={politician.peer_group}
             position={politician.position}
             department={politician.department}
@@ -240,14 +199,6 @@ export default async function PoliticianPage({ params }: Props) {
             declarationCount={declarations.length}
             narrative={narrative}
           />
-        </section>
-
-        {/* Share buttons */}
-        <section className="mb-6 fade-up fade-up-delay-1">
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-foreground-subtle uppercase tracking-[0.1em]">Comparteix:</span>
-            <ShareButtons url={shareUrl} text={shareText} ogImageUrl={ogImageUrl} />
-          </div>
         </section>
 
         {/* 2. El Patrimoni — juicy content first */}
@@ -281,18 +232,31 @@ export default async function PoliticianPage({ params }: Props) {
           </section>
         )}
 
-        {/* 5. Comparativa — last, collapsed on mobile */}
-        {hasPeerComparison && (
+        {/* 5. Social share card */}
+        {hasScore && (
           <section className="mb-6 fade-up fade-up-delay-2">
-            <PeerComparison
-              politicianScore={politician.score_total}
-              peerGroup={politician.peer_group}
-              buckets={buckets}
-              peerCount={peerScores.length}
-              peerMedian={peerMedian}
-              peerAvg={peerAvg}
-              peerPercentile={peerPercentile}
+            <div className="flex items-baseline justify-between mb-4">
+              <h2 className="font-heading text-xl sm:text-2xl font-semibold">
+                Comparteix
+              </h2>
+            </div>
+            <PoliticianShareCard
+              name={politician.name}
+              party={partyLabel}
+              position={politician.source === "parlament" ? "Diputat/da" : politician.position ?? politician.peer_group}
+              score={politician.score_total ?? 0}
+              yearsInOffice={politician.years_in_office}
+              narrative={narrative}
+              scoreComponents={{
+                acumulacio: politician.score_acumulacio,
+                efecteCarrec: politician.score_efecte_carrec,
+                xarxaControl: politician.score_xarxa_control,
+                opacitat: politician.score_opacitat,
+              }}
             />
+            <div className="mt-3">
+              <ShareButtons url={shareUrl} text={shareText} ogImageUrl={ogImageUrl} />
+            </div>
           </section>
         )}
 
@@ -304,7 +268,7 @@ export default async function PoliticianPage({ params }: Props) {
         {/* Last updated timestamp */}
         {updatedAt && (
           <p className="text-xs text-foreground-subtle text-center">
-            Darrera actualitzacio: {updatedAt}
+            Darrera actualització: {updatedAt}
           </p>
         )}
       </div>
@@ -312,5 +276,6 @@ export default async function PoliticianPage({ params }: Props) {
       {/* Floating share button */}
       <FloatingShareButton url={shareUrl} text={shareText} />
     </main>
+    </>
   );
 }

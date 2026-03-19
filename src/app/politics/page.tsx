@@ -1,12 +1,13 @@
 import { createServerClient } from "@/lib/supabase/server";
 import { Metadata } from "next";
+import { Header } from "@/components/layout/Header";
 import PartyRanking from "@/components/politics/PartyRanking";
 import PoliticianTable from "@/components/politics/PoliticianTable";
 
 export const metadata: Metadata = {
-  title: "Mamellometre — Índex Menjometre dels Partits | Menjometre.cat",
+  title: "Índex dels Partits — Càrrecs Públics | Menjometre.cat",
   description:
-    "Índex de professionalització, enriquiment, influència i opacitat dels partits polítics catalans. Dades obertes, patrons estadístics, sense judicis.",
+    "Índex de professionalització, transparència patrimonial i vinculacions dels partits polítics catalans. Dades obertes, patrons estadístics, sense judicis.",
 };
 
 interface PartyScore {
@@ -18,6 +19,9 @@ interface PartyScore {
   idx_enrichment: number;
   idx_influence: number;
   idx_opacity: number;
+  idx_pes_institucional: number;
+  idx_vinculacions: number;
+  idx_incompletesa: number;
   idx_menjometre: number;
   median_years_in_office: number;
   pct_professional_politician: number;
@@ -68,19 +72,23 @@ export default async function PoliticsPage() {
       )
       .not("score_total", "is", null)
       .order("score_total", { ascending: false, nullsFirst: false })
-      .limit(200),
+      .limit(50),
   ]);
 
   const parties: PartyScore[] = partiesRes.data ?? [];
   const politicians: Politician[] = politiciansRes.data ?? [];
+  // Build unique party list from party_scores (complete) rather than limited politician query
+  const partyNames = parties.map((p) => p.party).sort();
 
   return (
-    <main className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+    <>
+      <Header />
+      <main className="min-h-screen">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
         {/* Hero */}
         <header className="text-center mb-12 fade-up">
           <p className="text-xs uppercase tracking-[0.2em] text-foreground-muted mb-3">
-            Mamellometre
+            Càrrecs Públics
           </p>
           <h1 className="font-heading text-4xl sm:text-5xl lg:text-6xl font-bold leading-[0.9] mb-4">
             Índex dels{" "}
@@ -105,12 +113,13 @@ export default async function PoliticsPage() {
               Càrrecs destacats
             </h2>
             <span className="text-xs uppercase tracking-[0.15em] text-foreground-muted">
-              Top 50 per score total
+              Per score total
             </span>
           </div>
-          <PoliticianTable politicians={politicians} />
+          <PoliticianTable politicians={politicians} parties={partyNames} />
         </section>
       </div>
     </main>
+    </>
   );
 }

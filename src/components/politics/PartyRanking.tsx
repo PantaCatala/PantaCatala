@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 interface PartyScore {
   party: string;
@@ -10,6 +11,9 @@ interface PartyScore {
   idx_enrichment: number;
   idx_influence: number;
   idx_opacity: number;
+  idx_pes_institucional: number;
+  idx_vinculacions: number;
+  idx_incompletesa: number;
   idx_menjometre: number;
   median_years_in_office: number;
   pct_professional_politician: number;
@@ -23,306 +27,173 @@ interface PartyScore {
   total_salary_mass: number;
 }
 
-const DIMENSION_LABELS: Record<string, { label: string; description: string }> = {
-  idx_professionalization: {
-    label: "Professionalització",
-    description: "Mediana d'anys en càrrecs públics i % de polítics professionals",
-  },
-  idx_enrichment: {
-    label: "Enriquiment",
-    description: "Creixement patrimonial dels càrrecs vs estalvi esperat",
-  },
-  idx_influence: {
-    label: "Influència",
-    description: "Vincles privats i càrrecs institucionals per càpita",
-  },
-  idx_opacity: {
-    label: "Opacitat",
-    description: "Completesa de les declaracions patrimonials",
-  },
+const PARTY_LOGOS: Record<string, string> = {
+  PSC: "/parties/PSC.png",
+  ERC: "/parties/ERC.png",
+  Junts: "/parties/Junts.png",
+  PP: "/parties/PP.png",
+  VOX: "/parties/VOX.png",
+  Comuns: "/parties/Comuns.png",
+  CUP: "/parties/CUP.png",
+  Cs: "/parties/Cs.png",
+  CiU: "/parties/CiU.png",
+  CDC: "/parties/CDC.png",
+  JxCat: "/parties/JxCat.png",
+  "JxSí": "/parties/JxSi.png",
+  PDeCAT: "/parties/PDeCAT.png",
+};
+
+const DIM_KEYS = [
+  "idx_professionalization",
+  "idx_enrichment",
+  "idx_pes_institucional",
+  "idx_vinculacions",
+  "idx_incompletesa",
+] as const;
+
+const DIM_SHORT: Record<string, string> = {
+  idx_professionalization: "Prof.",
+  idx_enrichment: "Ef.Càr.",
+  idx_pes_institucional: "Pes",
+  idx_vinculacions: "Vinc.",
+  idx_incompletesa: "Incomp.",
 };
 
 function scoreColor(score: number): string {
-  if (score >= 75) return "var(--color-score-molt-alt)";
-  if (score >= 50) return "var(--color-score-alt)";
-  if (score >= 25) return "var(--color-score-moderat)";
+  if (score >= 80) return "var(--color-score-molt-alt)";
+  if (score >= 60) return "var(--color-score-alt)";
+  if (score >= 40) return "var(--color-score-moderat)";
+  if (score >= 20) return "var(--color-score-mig-baix)";
   return "var(--color-score-baix)";
 }
 
 function scoreBg(score: number): string {
-  if (score >= 75) return "bg-[var(--color-score-molt-alt)]/10";
-  if (score >= 50) return "bg-[var(--color-score-alt)]/10";
-  if (score >= 25) return "bg-[var(--color-score-moderat)]/10";
+  if (score >= 80) return "bg-[var(--color-score-molt-alt)]/10";
+  if (score >= 60) return "bg-[var(--color-score-alt)]/10";
+  if (score >= 40) return "bg-[var(--color-score-moderat)]/10";
+  if (score >= 20) return "bg-[var(--color-score-mig-baix)]/10";
   return "bg-[var(--color-score-baix)]/10";
 }
 
 function scoreLabel(score: number): string {
-  if (score >= 75) return "Molt Alt";
-  if (score >= 50) return "Alt";
-  if (score >= 25) return "Moderat";
+  if (score >= 80) return "Molt Alt";
+  if (score >= 60) return "Alt";
+  if (score >= 40) return "Moderat";
+  if (score >= 20) return "Mig-baix";
   return "Baix";
 }
 
-// Simple SVG radar chart
-function RadarChart({
-  parties,
-  selectedParty,
-}: {
-  parties: PartyScore[];
-  selectedParty: string | null;
-}) {
-  const dims = ["idx_professionalization", "idx_enrichment", "idx_influence", "idx_opacity"] as const;
-  const labels = ["Prof.", "Enriq.", "Influ.", "Opac."];
-  const cx = 140;
-  const cy = 140;
-  const r = 100;
-  const rings = [25, 50, 75, 100];
-
-  function pointOnAxis(axisIdx: number, value: number): [number, number] {
-    const angle = (Math.PI * 2 * axisIdx) / dims.length - Math.PI / 2;
-    const dist = (value / 100) * r;
-    return [cx + dist * Math.cos(angle), cy + dist * Math.sin(angle)];
-  }
-
-  function polygonPoints(party: PartyScore): string {
-    return dims
-      .map((d, i) => {
-        const val = party[d] ?? 0;
-        const [x, y] = pointOnAxis(i, val);
-        return `${x},${y}`;
-      })
-      .join(" ");
-  }
-
-  const PARTY_COLORS: Record<string, string> = {
-    PSC: "#E8342E",
-    Junts: "#00B2A9",
-    ERC: "#FFB81C",
-    PP: "#0055A4",
-    VOX: "#63BE21",
-    Comuns: "#6B2D8B",
-    CUP: "#FFED00",
-  };
-
-  return (
-    <svg viewBox="0 0 280 280" className="w-full max-w-[320px] mx-auto">
-      {/* Grid rings */}
-      {rings.map((ring) => (
-        <polygon
-          key={ring}
-          points={dims.map((_, i) => pointOnAxis(i, ring).join(",")).join(" ")}
-          fill="none"
-          stroke="rgba(0,0,0,0.06)"
-          strokeWidth={ring === 50 ? 0.8 : 0.4}
-        />
-      ))}
-      {/* Axes */}
-      {dims.map((_, i) => {
-        const [x, y] = pointOnAxis(i, 100);
-        return (
-          <line
-            key={i}
-            x1={cx}
-            y1={cy}
-            x2={x}
-            y2={y}
-            stroke="rgba(0,0,0,0.08)"
-            strokeWidth={0.4}
-          />
-        );
-      })}
-      {/* Axis labels */}
-      {labels.map((label, i) => {
-        const [x, y] = pointOnAxis(i, 115);
-        return (
-          <text
-            key={i}
-            x={x}
-            y={y}
-            textAnchor="middle"
-            dominantBaseline="middle"
-            className="fill-foreground-muted"
-            fontSize={9}
-            fontWeight={500}
-          >
-            {label}
-          </text>
-        );
-      })}
-      {/* Party polygons */}
-      {parties.map((p) => {
-        const isSelected = selectedParty === p.party;
-        const isAnySelected = selectedParty !== null;
-        const color = PARTY_COLORS[p.party] ?? "#999";
-        const opacity = isAnySelected ? (isSelected ? 0.35 : 0.05) : 0.15;
-        const strokeOpacity = isAnySelected ? (isSelected ? 1 : 0.1) : 0.6;
-        return (
-          <polygon
-            key={p.party}
-            points={polygonPoints(p)}
-            fill={color}
-            fillOpacity={opacity}
-            stroke={color}
-            strokeOpacity={strokeOpacity}
-            strokeWidth={isSelected ? 2 : 1}
-            className="transition-all duration-300"
-          />
-        );
-      })}
-    </svg>
-  );
-}
-
 export default function PartyRanking({ parties }: { parties: PartyScore[] }) {
-  const [selectedParty, setSelectedParty] = useState<string | null>(null);
   const [expandedParty, setExpandedParty] = useState<string | null>(null);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-      {/* Radar Chart */}
-      <div className="glass p-6 lg:col-span-1">
-        <h3 className="text-xs uppercase tracking-[0.15em] text-foreground-muted mb-4">
-          Perfil comparatiu
-        </h3>
-        <RadarChart parties={parties} selectedParty={selectedParty} />
-        <div className="flex flex-wrap gap-2 mt-4 justify-center">
-          {parties.map((p) => (
-            <button
-              key={p.party}
-              onClick={() =>
-                setSelectedParty(selectedParty === p.party ? null : p.party)
-              }
-              className={`text-xs px-2.5 py-1 rounded-full transition-all duration-200 ${
-                selectedParty === p.party
-                  ? "glass-pill-active"
-                  : "glass-pill hover:bg-foreground/5"
-              }`}
-            >
-              {p.party}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="space-y-3">
+      {parties.map((p, idx) => {
+        const isExpanded = expandedParty === p.party;
+        const logo = PARTY_LOGOS[p.party];
 
-      {/* Party Cards */}
-      <div className="lg:col-span-2 space-y-3">
-        {parties.map((p, idx) => (
+        return (
           <div
             key={p.party}
-            className={`glass glass-hover p-4 sm:p-5 cursor-pointer transition-all duration-200 ${
-              selectedParty === p.party ? "ring-2 ring-primary/30" : ""
-            }`}
-            onClick={() => {
-              setSelectedParty(selectedParty === p.party ? null : p.party);
-              setExpandedParty(expandedParty === p.party ? null : p.party);
-            }}
-            onMouseEnter={() => setSelectedParty(p.party)}
-            onMouseLeave={() => setSelectedParty(null)}
+            className="glass glass-hover p-4 sm:p-5 cursor-pointer transition-all duration-200"
+            onClick={() => setExpandedParty(isExpanded ? null : p.party)}
           >
-            <div className="flex items-center gap-4">
+            {/* Main row: rank + logo + name + score */}
+            <div className="flex items-center gap-3 sm:gap-4">
               {/* Rank */}
-              <span className="font-mono text-2xl font-bold text-foreground-subtle w-8 text-right tabular-nums">
+              <span className="font-mono text-xl font-bold text-foreground-subtle/50 w-6 text-right tabular-nums flex-shrink-0">
                 {idx + 1}
               </span>
 
-              {/* Score */}
+              {/* Logo */}
+              {logo && (
+                <img
+                  src={logo}
+                  alt=""
+                  className="h-8 w-8 object-contain flex-shrink-0 rounded"
+                />
+              )}
+
+              {/* Name + meta */}
+              <div className="flex-1 min-w-0">
+                <Link
+                  href={`/politics/partit/${encodeURIComponent(p.party)}`}
+                  className="font-heading text-lg font-semibold truncate hover:text-primary transition-colors block"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {p.party}
+                </Link>
+                <div className="text-xs text-foreground-muted">
+                  {p.politician_count} càrrecs
+                  <span className="text-foreground-subtle"> · </span>
+                  {p.median_years_in_office.toFixed(1)} anys med.
+                </div>
+              </div>
+
+              {/* Score badge */}
               <div
-                className={`w-14 h-14 rounded-xl flex flex-col items-center justify-center ${scoreBg(p.idx_menjometre)}`}
+                className={`w-14 h-14 rounded-xl flex flex-col items-center justify-center flex-shrink-0 ${scoreBg(p.idx_menjometre)}`}
               >
                 <span
-                  className="font-mono text-lg font-bold tabular-nums"
+                  className="font-mono text-xl font-bold tabular-nums leading-none"
                   style={{ color: scoreColor(p.idx_menjometre) }}
                 >
                   {p.idx_menjometre.toFixed(0)}
                 </span>
-                <span className="text-[8px] uppercase tracking-wider text-foreground-muted">
+                <span className="text-[7px] uppercase tracking-wider text-foreground-muted mt-0.5">
                   {scoreLabel(p.idx_menjometre)}
                 </span>
               </div>
 
-              {/* Party name + meta */}
-              <div className="flex-1 min-w-0">
-                <h3 className="font-heading text-lg font-semibold truncate">
-                  {p.party}
-                </h3>
-                <div className="flex items-center gap-3 text-xs text-foreground-muted">
-                  <span>N={p.politician_count}</span>
-                  <span className="text-foreground-subtle">·</span>
-                  <span>{p.pct_highlighted.toFixed(0)}% destacats</span>
-                  <span className="text-foreground-subtle">·</span>
-                  <span>Mediana {p.median_years_in_office.toFixed(1)} anys</span>
-                </div>
-              </div>
-
-              {/* Dimension bars */}
-              <div className="hidden sm:flex items-center gap-1.5">
-                {(
-                  [
-                    "idx_professionalization",
-                    "idx_enrichment",
-                    "idx_influence",
-                    "idx_opacity",
-                  ] as const
-                ).map((dim) => (
-                  <div key={dim} className="w-12">
-                    <div className="text-[7px] uppercase tracking-wider text-foreground-subtle text-center mb-0.5">
-                      {DIMENSION_LABELS[dim].label.slice(0, 4)}.
-                    </div>
-                    <div className="h-1.5 rounded-full bg-foreground/5 overflow-hidden">
-                      <div
-                        className="h-full rounded-full gauge-animate"
-                        style={{
-                          width: `${p[dim]}%`,
-                          backgroundColor: scoreColor(p[dim]),
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
+              {/* Expand chevron */}
+              <svg
+                className={`w-4 h-4 text-foreground-subtle/40 flex-shrink-0 transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
+                viewBox="0 0 20 20"
+                fill="currentColor"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                  clipRule="evenodd"
+                />
+              </svg>
             </div>
 
-            {/* Expanded detail */}
-            {expandedParty === p.party && (
-              <div className="mt-4 pt-4 border-t border-foreground/5 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-                {(
-                  [
-                    "idx_professionalization",
-                    "idx_enrichment",
-                    "idx_influence",
-                    "idx_opacity",
-                  ] as const
-                ).map((dim) => (
-                  <div key={dim}>
-                    <div className="text-foreground-muted uppercase tracking-[0.1em] mb-1">
-                      {DIMENSION_LABELS[dim].label}
-                    </div>
-                    <div
-                      className="font-mono text-xl font-bold tabular-nums"
-                      style={{ color: scoreColor(p[dim]) }}
-                    >
-                      {p[dim].toFixed(0)}
-                    </div>
-                    <div className="text-foreground-subtle mt-0.5">
-                      {DIMENSION_LABELS[dim].description}
-                    </div>
-                  </div>
-                ))}
-                <div className="col-span-2 sm:col-span-4 grid grid-cols-3 gap-3 mt-2 pt-2 border-t border-foreground/5">
+            {/* Expanded: 5 dimension bars + key stats */}
+            {isExpanded && (
+              <div className="mt-4 pt-4 border-t border-foreground/5">
+                {/* 5 dimensions */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-x-4 gap-y-3 mb-4">
+                  {DIM_KEYS.map((dim) => {
+                    const value = p[dim] ?? 0;
+                    return (
+                      <div key={dim}>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-foreground-muted">{DIM_SHORT[dim]}</span>
+                          <span className="tabular-nums font-semibold" style={{ color: scoreColor(value) }}>
+                            {value.toFixed(0)}
+                          </span>
+                        </div>
+                        <div className="h-2 rounded-full bg-foreground/5 overflow-hidden">
+                          <div
+                            className="h-full rounded-full gauge-animate"
+                            style={{
+                              width: `${Math.min(value, 100)}%`,
+                              backgroundColor: scoreColor(value),
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Stats row */}
+                <div className="grid grid-cols-3 gap-3 text-xs">
                   <div>
                     <span className="text-foreground-muted">Mediana sou</span>
                     <div className="font-mono tabular-nums">
-                      {p.median_salary > 0
-                        ? `${(p.median_salary / 1000).toFixed(0)}K EUR`
-                        : "—"}
-                    </div>
-                  </div>
-                  <div>
-                    <span className="text-foreground-muted">Efecte càrrec</span>
-                    <div className="font-mono tabular-nums">
-                      {p.median_efecte_ratio > 0
-                        ? `×${p.median_efecte_ratio.toFixed(1)}`
-                        : "—"}
+                      {p.median_salary > 0 ? `${(p.median_salary / 1000).toFixed(0)}K EUR` : "—"}
                     </div>
                   </div>
                   <div>
@@ -331,12 +202,21 @@ export default function PartyRanking({ parties }: { parties: PartyScore[] }) {
                       {p.private_ties_per_capita.toFixed(2)}
                     </div>
                   </div>
+                  <div className="text-right">
+                    <Link
+                      href={`/politics/partit/${encodeURIComponent(p.party)}`}
+                      className="text-primary hover:underline font-medium"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      Veure fitxa →
+                    </Link>
+                  </div>
                 </div>
               </div>
             )}
           </div>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }

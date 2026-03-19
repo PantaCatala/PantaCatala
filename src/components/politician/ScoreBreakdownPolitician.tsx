@@ -3,14 +3,15 @@ interface Props {
   xarxaControl: number | null;
   efecteCarrec: number | null;
   acumulacio: number | null;
-  retribucio: number | null;
+  retribucio: number | null; // kept for backwards compat, not displayed
   scoreTotal: number;
 }
 
 function scoreColor(score: number): string {
-  if (score >= 75) return "var(--color-score-molt-alt)";
-  if (score >= 50) return "var(--color-score-alt)";
-  if (score >= 25) return "var(--color-score-moderat)";
+  if (score >= 80) return "var(--color-score-molt-alt)";
+  if (score >= 60) return "var(--color-score-alt)";
+  if (score >= 40) return "var(--color-score-moderat)";
+  if (score >= 20) return "var(--color-score-mig-baix)";
   return "var(--color-score-baix)";
 }
 
@@ -24,26 +25,20 @@ const COMPONENTS = [
   {
     key: "efecteCarrec" as const,
     label: "Efecte Càrrec",
-    weight: "25%",
-    info: "Creixement patrimonial entre declaracions vs estalvi esperat del sou. Percentil dins del grup de referència (President, Conseller, Diputat, etc.).",
+    weight: "27.5%",
+    info: "Salt de percentil patrimonial entre la primera i última legislatura declarada, comparat amb tots els càrrecs del mateix període.",
   },
   {
     key: "xarxaControl" as const,
-    label: "Xarxa de Control",
+    label: "Xarxa d'Influència",
     weight: "30%",
     info: "Vincles privats amb empreses que reben fons públics + acumulació de càrrecs institucionals. Vincles retribuïts pesen 100%, no retribuïts 70%.",
   },
   {
     key: "opacitat" as const,
     label: "Opacitat",
-    weight: "10%",
+    weight: "12.5%",
     info: "Completesa de la declaració patrimonial respecte la mediana del grup de referència. Si tots els parells tenen el mateix nivell, score 0 (el sistema és el problema, no l'individu).",
-  },
-  {
-    key: "retribucio" as const,
-    label: "Retribució Relativa",
-    weight: "5%",
-    info: "Sou respecte la mediana del grup de referència. Si tots cobren igual (ex: diputats amb sou fix), score 0 per a tots.",
   },
 ];
 
@@ -52,7 +47,6 @@ export default function ScoreBreakdownPolitician({
   xarxaControl,
   efecteCarrec,
   acumulacio,
-  retribucio,
   scoreTotal,
 }: Props) {
   const scores: Record<string, number | null> = {
@@ -60,7 +54,6 @@ export default function ScoreBreakdownPolitician({
     efecteCarrec,
     xarxaControl,
     opacitat,
-    retribucio,
   };
 
   return (
@@ -108,7 +101,7 @@ export default function ScoreBreakdownPolitician({
                     hasValue ? { color: scoreColor(score) } : undefined
                   }
                 >
-                  {hasValue ? score.toFixed(0) : "—"}
+                  {hasValue ? score.toFixed(0) : "\u2014"}
                 </span>
               </div>
 

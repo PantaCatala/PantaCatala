@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 
 interface Politician {
@@ -25,9 +25,10 @@ interface Politician {
 type SortField = "score_total" | "score_acumulacio" | "years_in_office" | "salary_eur";
 
 function scoreColor(score: number): string {
-  if (score >= 75) return "text-[var(--color-score-molt-alt)]";
-  if (score >= 50) return "text-[var(--color-score-alt)]";
-  if (score >= 25) return "text-[var(--color-score-moderat)]";
+  if (score >= 80) return "text-[var(--color-score-molt-alt)]";
+  if (score >= 60) return "text-[var(--color-score-alt)]";
+  if (score >= 40) return "text-[var(--color-score-moderat)]";
+  if (score >= 20) return "text-[var(--color-score-mig-baix)]";
   return "text-[var(--color-score-baix)]";
 }
 
@@ -38,22 +39,51 @@ function formatPosition(p: Politician): string {
 }
 
 export default function PoliticianTable({
-  politicians,
+  politicians: initialPoliticians,
+  parties,
 }: {
   politicians: Politician[];
+  parties: string[];
 }) {
   const [sortBy, setSortBy] = useState<SortField>("score_total");
   const [partyFilter, setPartyFilter] = useState<string | null>(null);
+  const [politicians, setPoliticians] = useState<Politician[]>(initialPoliticians);
+  const [loading, setLoading] = useState(false);
 
-  const parties = [...new Set(politicians.map((p) => p.party))].sort();
+  const fetchPoliticians = useCallback(async (party: string | null, sort: SortField) => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({
+        view: "politicians",
+        limit: "200",
+        sort_by: sort,
+      });
+      if (party) params.set("party", party);
+      const res = await fetch(`/api/politics?${params}`);
+      if (res.ok) {
+        const data = await res.json();
+        setPoliticians(data.politicians ?? []);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const sorted = [...politicians]
-    .filter((p) => !partyFilter || p.party === partyFilter)
-    .sort((a, b) => {
-      const av = a[sortBy] ?? 0;
-      const bv = b[sortBy] ?? 0;
-      return (bv as number) - (av as number);
-    });
+  useEffect(() => {
+    // On filter/sort change, fetch from API (skip initial render with no filter)
+    if (partyFilter !== null || sortBy !== "score_total") {
+      fetchPoliticians(partyFilter, sortBy);
+    } else {
+      // Reset to SSR data
+      setPoliticians(initialPoliticians);
+    }
+  }, [partyFilter, sortBy, fetchPoliticians, initialPoliticians]);
+
+  const sorted = [...politicians].sort((a, b) => {
+    const av = a[sortBy] ?? 0;
+    const bv = b[sortBy] ?? 0;
+    return (bv as number) - (av as number);
+  });
 
   const sortHeaders: { field: SortField; label: string; shortLabel: string }[] = [
     { field: "score_total", label: "Score Total", shortLabel: "Score" },
@@ -91,7 +121,7 @@ export default function PoliticianTable({
       </div>
 
       {/* Table */}
-      <div className="glass overflow-x-auto">
+      <div className={`glass overflow-x-auto transition-opacity duration-200 ${loading ? "opacity-50" : ""}`}>
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-foreground/5">
@@ -118,7 +148,7 @@ export default function PoliticianTable({
                   }`}
                 >
                   {shortLabel}
-                  {sortBy === field && " ↓"}
+                  {sortBy === field && " \u2193"}
                 </th>
               ))}
             </tr>
@@ -161,17 +191,17 @@ export default function PoliticianTable({
                   {p.score_total.toFixed(1)}
                 </td>
                 <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground-muted">
-                  {p.score_acumulacio != null ? p.score_acumulacio.toFixed(0) : "—"}
+                  {p.score_acumulacio != null ? p.score_acumulacio.toFixed(0) : "\u2014"}
                 </td>
                 <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground-muted">
                   {p.years_in_office != null
                     ? p.years_in_office.toFixed(1)
-                    : "—"}
+                    : "\u2014"}
                 </td>
                 <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground-muted">
                   {p.salary_eur
                     ? `${(p.salary_eur / 1000).toFixed(0)}K`
-                    : "—"}
+                    : "\u2014"}
                 </td>
               </tr>
             ))}

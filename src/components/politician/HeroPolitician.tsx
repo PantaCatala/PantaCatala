@@ -1,8 +1,14 @@
 import { Tooltip } from "@/components/ui/Tooltip";
 
+interface PartyHistoryEntry {
+  party: string;
+  source: string;
+}
+
 interface Props {
   name: string;
   party: string | null;
+  partyHistory: PartyHistoryEntry[] | null;
   peerGroup: string;
   position: string | null;
   department: string | null;
@@ -24,31 +30,68 @@ interface Props {
   narrative: string;
 }
 
+/**
+ * Build a party label from party_history: "CiU > JxCat" for multi-party politicians.
+ * Deduplicates and orders by source priority.
+ */
+function formatPartyHistory(party: string | null, history: PartyHistoryEntry[] | null): string | null {
+  if (!history || history.length <= 1) {
+    return party && party !== "NA" ? party : null;
+  }
+  // Deduplicate party names while preserving order
+  const SOURCE_ORDER: Record<string, number> = {
+    wikipedia: 1, // oldest affiliations
+    parlament: 2,
+    "3cat": 3,
+    gobierto: 4,
+    activitats: 5,
+    retribucions: 6, // most recent
+  };
+  const sorted = [...history]
+    .filter((h) => h.party && h.party !== "NA")
+    .sort((a, b) => (SOURCE_ORDER[a.source] ?? 99) - (SOURCE_ORDER[b.source] ?? 99));
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const h of sorted) {
+    if (!seen.has(h.party)) {
+      seen.add(h.party);
+      unique.push(h.party);
+    }
+  }
+  if (unique.length === 0) return party && party !== "NA" ? party : null;
+  if (unique.length === 1) return unique[0];
+  return unique.join(" \u203A "); // › separator for party progression
+}
+
 function getScoreColor(score: number) {
-  if (score > 75) return "text-score-molt-alt border-score-molt-alt";
-  if (score > 50) return "text-score-alt border-score-alt";
-  if (score > 25) return "text-score-moderat border-score-moderat";
+  if (score >= 80) return "text-score-molt-alt border-score-molt-alt";
+  if (score >= 60) return "text-score-alt border-score-alt";
+  if (score >= 40) return "text-score-moderat border-score-moderat";
+  if (score >= 20) return "text-score-baix border-score-baix";
   return "text-score-baix border-score-baix";
 }
 
 function getScoreLabel(score: number) {
-  if (score > 75) return "Molt alt";
-  if (score > 50) return "Alt";
-  if (score > 25) return "Moderat";
+  if (score >= 80) return "Molt alt";
+  if (score >= 60) return "Alt";
+  if (score >= 40) return "Moderat";
+  if (score >= 20) return "Mig-baix";
   return "Baix";
 }
 
 function getScoreStrokeColor(score: number) {
-  if (score > 75) return "#E8342E";
-  if (score > 50) return "#E05A00";
-  if (score > 25) return "#D9A825";
+  if (score >= 80) return "#E8342E";
+  if (score >= 60) return "#E05A00";
+  if (score >= 40) return "#D9A825";
+  if (score >= 20) return "#6B8E5A";
   return "#2D9B52";
 }
 
 function getBarColor(value: number) {
-  if (value > 75) return "#E8342E";
-  if (value > 50) return "#E05A00";
-  if (value > 25) return "#D9A825";
+  if (value >= 80) return "#E8342E";
+  if (value >= 60) return "#E05A00";
+  if (value >= 40) return "#D9A825";
+  if (value >= 20) return "#6B8E5A";
   return "#2D9B52";
 }
 
@@ -77,7 +120,7 @@ const SCORE_METRICS: { key: string; label: string; description: string; propKey:
   {
     key: "efecte_carrec",
     label: "Efecte Càrrec",
-    description: "Variació patrimonial entre legislatures vs estalvi esperat del sou.",
+    description: "Salt de percentil patrimonial entre primera i última legislatura declarada.",
     propKey: "scoreEfecteCarrec",
   },
   {
@@ -92,23 +135,19 @@ const SCORE_METRICS: { key: string; label: string; description: string; propKey:
     description: "Completesa de la declaració patrimonial respecte el grup de referència.",
     propKey: "scoreOpacitat",
   },
-  {
-    key: "retribucio",
-    label: "Retribució",
-    description: "Sou respecte la mediana del grup de referència (entre iguals).",
-    propKey: "scoreRetribucio",
-  },
 ];
 
 export default function HeroPolitician(props: Props) {
   const {
-    name, party, peerGroup, position,
+    name, party, partyHistory, peerGroup, position,
     appointmentDate, cessationDate, scoreTotal,
     scoreOpacitat, scoreXarxaControl, scoreEfecteCarrec,
     scoreAcumulacio, scoreRetribucio,
     isHighlighted, yearsInOffice, salaryEur, scoreComponents,
     source, narrative,
   } = props;
+
+  const partyLabel = formatPartyHistory(party, partyHistory);
 
   const score = scoreTotal ?? 0;
   const strokeColor = getScoreStrokeColor(score);
@@ -183,8 +222,8 @@ export default function HeroPolitician(props: Props) {
             {name}
           </h1>
           <p className="text-foreground-muted text-sm mt-2">
-            {party && party !== "NA" && <span>{party}</span>}
-            {party && party !== "NA" && <span> · </span>}
+            {partyLabel && <span>{partyLabel}</span>}
+            {partyLabel && <span> · </span>}
             {positionText}
           </p>
           {(startDate || endDate) && (
@@ -206,7 +245,7 @@ export default function HeroPolitician(props: Props) {
       {/* Score breakdown bars — BIGGER */}
       {score > 0 && (
         <div className="mt-6 pt-5 border-t border-white/30">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
             {SCORE_METRICS.map(({ key, label, description, propKey }) => {
               const value = scores[propKey];
               const hasValue = value != null;
@@ -238,8 +277,8 @@ export default function HeroPolitician(props: Props) {
             <div className="flex items-center gap-2 self-end">
               <span className="text-xs uppercase tracking-[0.1em] text-foreground-subtle">Dades</span>
               <div className="flex items-center gap-1">
-                {Array.from({ length: 5 }, (_, i) => {
-                  const componentValues = [scoreAcumulacio, scoreEfecteCarrec, scoreXarxaControl, scoreOpacitat, scoreRetribucio];
+                {Array.from({ length: 4 }, (_, i) => {
+                  const componentValues = [scoreAcumulacio, scoreEfecteCarrec, scoreXarxaControl, scoreOpacitat];
                   const hasDatum = componentValues[i] != null;
                   return (
                     <span
@@ -249,7 +288,7 @@ export default function HeroPolitician(props: Props) {
                   );
                 })}
               </div>
-              <span className="text-xs text-foreground-subtle">{scoreComponents}/5</span>
+              <span className="text-xs text-foreground-subtle">{scoreComponents}/4</span>
             </div>
           </div>
         </div>
@@ -274,7 +313,7 @@ export default function HeroPolitician(props: Props) {
           </p>
         </div>
         <div className="glass-subtle p-3 text-center overflow-hidden">
-          <p className="text-xl sm:text-2xl tabular-nums font-heading truncate">
+          <p className="text-sm sm:text-base tabular-nums font-heading truncate" title={positionText}>
             {positionText}
           </p>
           <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 truncate">
@@ -286,7 +325,7 @@ export default function HeroPolitician(props: Props) {
       {/* Watermark for screenshots */}
       <div className="text-right mt-3">
         <span className="text-xs tracking-[0.15em] text-foreground-subtle/60">
-          mamellometre.cat
+          menjometre.cat
         </span>
       </div>
     </div>

@@ -4,14 +4,16 @@
  * Computes 5-component political scoring using peer-group percentile comparison.
  * Detects outliers — does NOT criminalise. Most politicians will score low.
  *
- * Components (weighted):
- *   1. Acumulació Temporal (30%) — Years living from public funds
- *   2. Xarxa de Control   (30%) — Private ties + institutional accumulation (clientelism core signal)
- *   3. Efecte Càrrec      (25%) — Patrimony growth vs expected savings
- *   4. Opacitat           (10%) — Declaration completeness vs peers
- *   5. Retribució Relativa( 5%) — Salary vs peers of same rank
+ * Components (weighted, 4 total):
+ *   1. Acumulació Temporal (30%)   — Years living from public funds
+ *   2. Xarxa de Control   (30%)   — Private ties + institutional accumulation (clientelism core signal)
+ *   3. Efecte Càrrec      (27.5%) — Patrimony growth vs expected savings
+ *   4. Opacitat           (12.5%) — Declaration completeness vs peers
  *
- * "Destacat" flag: ≥2 components in top 10% OR 1 component in top 2%
+ * Retribució eliminated: salary set by law/decree, not personal choice.
+ * Already captured by Efecte Càrrec (patrimony change vs expected savings from salary).
+ *
+ * "Destacat" flag: ≥3 components, ≥2 in top 10% OR 1 in top 2%
  *
  * Usage:
  *   npx tsx scripts/calculate-political-scores.ts
@@ -22,6 +24,19 @@
 import { execSync } from "child_process";
 import { readFileSync, existsSync } from "fs";
 import { join } from "path";
+
+// ---------------------------------------------------------------------------
+// Name normalization (must match import-political-data.ts)
+// ---------------------------------------------------------------------------
+function normalizeName(name: string): string {
+  return name
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Z0-9]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 const args = process.argv.slice(2);
 const DRY_RUN = args.includes("--dry-run");
@@ -118,8 +133,9 @@ interface Declaration {
 
 function loadDeclarations(): Map<string, Declaration[]> {
   const map = new Map<string, Declaration[]>();
+  // ONLY load source='live' declarations for opacity scoring (consistent format, no parsing gaps)
   for (const r of rows(
-    `SELECT politician_id, legislature, real_estate_count, real_estate_total, financial_assets_total, vehicles_count, debts_total, total_assets, total_patrimony_net, declaration_date FROM political_declarations ORDER BY politician_id, legislature`
+    `SELECT politician_id, legislature, real_estate_count, real_estate_total, financial_assets_total, vehicles_count, debts_total, total_assets, total_patrimony_net, declaration_date FROM political_declarations WHERE source = 'live' ORDER BY politician_id, legislature`
   )) {
     const pid = r[0];
     const d: Declaration = {
@@ -170,16 +186,18 @@ function loadConflicts(): Map<string, Conflict[]> {
 interface EfecteCàrrec {
   change_eur: number;
   efecte_ratio: number | null;
+  salt_percentil: number | null;
 }
 
 function loadEfecteCàrrec(): Map<string, EfecteCàrrec> {
   const map = new Map();
   for (const r of rows(
-    `SELECT politician_id, change_eur, efecte_ratio FROM political_efecte_carrec`
+    `SELECT politician_id, change_eur, efecte_ratio, salt_percentil FROM political_efecte_carrec`
   )) {
     map.set(r[0], {
       change_eur: parseFloat(r[1]) || 0,
       efecte_ratio: r[2] ? parseFloat(r[2]) : null,
+      salt_percentil: r[3] ? parseFloat(r[3]) : null,
     });
   }
   return map;
@@ -326,6 +344,185 @@ function getYearsInOffice(p: Politician): number | null {
 }
 
 // ---------------------------------------------------------------------------
+// Accumulated years: merge intervals from ALL sources for each person
+// ---------------------------------------------------------------------------
+
+interface DateInterval {
+  start: Date;
+  end: Date; // Date() = now if still in office
+}
+
+/**
+ * Merge overlapping/adjacent intervals into non-overlapping ones.
+ * Input: array of [start, end] intervals (may overlap).
+ * Output: merged intervals sorted by start.
+ */
+function mergeIntervals(intervals: DateInterval[]): DateInterval[] {
+  if (intervals.length === 0) return [];
+  const sorted = [...intervals].sort((a, b) => a.start.getTime() - b.start.getTime());
+  const merged: DateInterval[] = [{ ...sorted[0] }];
+  for (let i = 1; i < sorted.length; i++) {
+    const last = merged[merged.length - 1];
+    if (sorted[i].start.getTime() <= last.end.getTime()) {
+      // Overlapping or adjacent — extend
+      if (sorted[i].end.getTime() > last.end.getTime()) {
+        last.end = sorted[i].end;
+      }
+    } else {
+      merged.push({ ...sorted[i] });
+    }
+  }
+  return merged;
+}
+
+function totalYearsFromIntervals(intervals: DateInterval[]): number {
+  const MS_PER_YEAR = 365.25 * 24 * 60 * 60 * 1000;
+  return intervals.reduce((sum, iv) => {
+    return sum + Math.max(0, (iv.end.getTime() - iv.start.getTime()) / MS_PER_YEAR);
+  }, 0);
+}
+
+/** Legislature start/end date approximations for Catalan Parliament */
+const LEGISLATURE_DATES: Record<number, { start: string; end: string | null }> = {
+  8:  { start: "2006-11-01", end: "2010-11-28" },
+  9:  { start: "2010-12-17", end: "2012-10-27" },
+  10: { start: "2012-12-17", end: "2015-09-27" },
+  11: { start: "2015-11-09", end: "2017-10-27" },
+  12: { start: "2018-01-17", end: "2021-02-14" },
+  13: { start: "2021-03-12", end: "2024-05-12" },
+  14: { start: "2024-06-10", end: null }, // current
+};
+
+interface GobiertoPosition {
+  start_date?: string;
+  end_date?: string | null;
+}
+
+type GobiertoLookup = Map<string, GobiertoPosition[]>;
+
+function loadGobiertoPositions(): GobiertoLookup {
+  const filePath = join(process.cwd(), "internal/raw-political-data/gobierto_direccio_publica.json");
+  if (!existsSync(filePath)) {
+    console.warn("  Gobierto file not found, skipping position intervals");
+    return new Map();
+  }
+  const data = JSON.parse(readFileSync(filePath, "utf-8")) as Array<{
+    name: string;
+    filtered_positions?: GobiertoPosition[];
+  }>;
+  const lookup: GobiertoLookup = new Map();
+  for (const person of data) {
+    if (!person.name) continue;
+    const nameNorm = normalizeName(person.name);
+    const positions = (person.filtered_positions || []).filter((p) => p.start_date);
+    if (positions.length > 0) {
+      const existing = lookup.get(nameNorm) || [];
+      existing.push(...positions);
+      lookup.set(nameNorm, existing);
+    }
+  }
+  console.log(`  Gobierto positions: ${lookup.size} unique people loaded`);
+  return lookup;
+}
+
+/**
+ * Load all politician records grouped by name_normalized to collect
+ * appointment/cessation intervals from every source.
+ */
+function loadAllPoliticianIntervals(): Map<string, DateInterval[]> {
+  const result = new Map<string, DateInterval[]>();
+  const allRows = rows(
+    `SELECT name_normalized, appointment_date::text, cessation_date::text FROM politicians WHERE appointment_date IS NOT NULL ORDER BY name_normalized`
+  );
+  for (const r of allRows) {
+    const nameNorm = r[0];
+    const start = r[1];
+    const end = r[2] || null;
+    if (!start) continue;
+    const startDate = new Date(start);
+    const endDate = end ? new Date(end) : new Date();
+    if (isNaN(startDate.getTime())) continue;
+    if (isNaN(endDate.getTime())) continue;
+    const arr = result.get(nameNorm) || [];
+    arr.push({ start: startDate, end: endDate });
+    result.set(nameNorm, arr);
+  }
+  return result;
+}
+
+/**
+ * Load legislature numbers from declarations for each politician name
+ * to add legislature-derived intervals.
+ */
+function loadDeclarationLegislatures(): Map<string, number[]> {
+  const result = new Map<string, number[]>();
+  const allRows = rows(
+    `SELECT p.name_normalized, d.legislature FROM political_declarations d JOIN politicians p ON p.id = d.politician_id ORDER BY p.name_normalized, d.legislature`
+  );
+  for (const r of allRows) {
+    const nameNorm = r[0];
+    const leg = parseInt(r[1], 10);
+    if (isNaN(leg)) continue;
+    const arr = result.get(nameNorm) || [];
+    if (!arr.includes(leg)) arr.push(leg);
+    result.set(nameNorm, arr);
+  }
+  return result;
+}
+
+/**
+ * Compute accumulated years for a politician by merging intervals from:
+ * 1. All politician DB records with the same name_normalized
+ * 2. Gobierto filtered_positions
+ * 3. Legislature-derived intervals from declarations
+ */
+function computeAccumulatedYears(
+  nameNorm: string,
+  allIntervals: Map<string, DateInterval[]>,
+  gobiertoLookup: GobiertoLookup,
+  legislatureLookup: Map<string, number[]>,
+): number | null {
+  const intervals: DateInterval[] = [];
+
+  // 1. Intervals from all politician records (all sources)
+  const dbIntervals = allIntervals.get(nameNorm);
+  if (dbIntervals) {
+    intervals.push(...dbIntervals);
+  }
+
+  // 2. Gobierto positions (multiple per person)
+  const gobPositions = gobiertoLookup.get(nameNorm);
+  if (gobPositions) {
+    for (const pos of gobPositions) {
+      if (!pos.start_date) continue;
+      const start = new Date(pos.start_date);
+      if (isNaN(start.getTime())) continue;
+      const end = pos.end_date ? new Date(pos.end_date) : new Date();
+      if (isNaN(end.getTime())) continue;
+      intervals.push({ start, end });
+    }
+  }
+
+  // 3. Legislature-derived intervals
+  const legislatures = legislatureLookup.get(nameNorm);
+  if (legislatures) {
+    for (const leg of legislatures) {
+      const legDates = LEGISLATURE_DATES[leg];
+      if (!legDates) continue;
+      const start = new Date(legDates.start);
+      const end = legDates.end ? new Date(legDates.end) : new Date();
+      intervals.push({ start, end });
+    }
+  }
+
+  if (intervals.length === 0) return null;
+
+  const merged = mergeIntervals(intervals);
+  const total = totalYearsFromIntervals(merged);
+  return total > 0 ? total : null;
+}
+
+// ---------------------------------------------------------------------------
 // Scoring functions — peer-group percentile based
 // ---------------------------------------------------------------------------
 
@@ -344,6 +541,7 @@ function computeRawScores(
   conflicts: Conflict[] | undefined,
   ec: EfecteCàrrec | undefined,
   bormeRemuneration: RemunerationLookup,
+  accumulatedYears: number | null,
 ): RawScores {
   // Completeness — only score opacity for politicians with declaration obligation
   // Diputats have obligation; alts càrrecs Generalitat have a different regime
@@ -352,8 +550,8 @@ function computeRawScores(
     || p.peer_group === 'Diputat';
   const completeness = declarationCompleteness(decls, hasDeclarationObligation);
 
-  // Years in office
-  const yearsInOffice = getYearsInOffice(p);
+  // Years in office — use accumulated years from all sources (merged intervals)
+  const yearsInOffice = accumulatedYears ?? getYearsInOffice(p);
 
   // Efecte càrrec
   const efecteRatio = ec?.efecte_ratio ?? null;
@@ -420,21 +618,42 @@ function main() {
   const conflicts = loadConflicts();
   const efecteCàrrec = loadEfecteCàrrec();
   const bormeRemuneration = loadBormeRemuneration();
+  const gobiertoLookup = loadGobiertoPositions();
+  const allPoliticianIntervals = loadAllPoliticianIntervals();
+  const legislatureLookup = loadDeclarationLegislatures();
 
   console.log(`  Politicians: ${politicians.length}`);
   console.log(`  With declarations: ${declarations.size}`);
   console.log(`  With conflicts: ${conflicts.size}`);
   console.log(`  With efecte càrrec: ${efecteCàrrec.size}`);
+  console.log(`  With legislatures (for year intervals): ${legislatureLookup.size}`);
 
   // ---- Phase 1: Compute raw scores for all politicians ----
+  // Pre-compute accumulated years per name_normalized (shared across sources)
+  const accumulatedYearsCache = new Map<string, number | null>();
+  for (const p of politicians) {
+    if (!accumulatedYearsCache.has(p.name_normalized)) {
+      accumulatedYearsCache.set(p.name_normalized, computeAccumulatedYears(
+        p.name_normalized,
+        allPoliticianIntervals,
+        gobiertoLookup,
+        legislatureLookup,
+      ));
+    }
+  }
+  const withAccumulated = [...accumulatedYearsCache.values()].filter(v => v != null);
+  console.log(`  Accumulated years computed for ${withAccumulated.length} unique people (median: ${withAccumulated.length > 0 ? withAccumulated.sort((a, b) => a! - b!)[Math.floor(withAccumulated.length / 2)]!.toFixed(1) : '?'} yrs)`);
+
   const rawMap = new Map<string, RawScores>();
   for (const p of politicians) {
+    const accYears = accumulatedYearsCache.get(p.name_normalized) ?? null;
     rawMap.set(p.id, computeRawScores(
       p,
       declarations.get(p.id),
       conflicts.get(p.id),
       efecteCàrrec.get(p.id),
       bormeRemuneration,
+      accYears,
     ));
   }
 
@@ -488,11 +707,12 @@ function main() {
 
   // ---- Phase 3: Compute percentile scores ----
   const WEIGHTS = {
-    acumulacio: 0.30,      // unchanged
-    xarxa_control: 0.30,   // was 0.20 → 0.30 (clientelism is core signal)
-    efecte_carrec: 0.25,   // unchanged
-    opacitat: 0.10,        // was 0.15 → 0.10
-    retribucio: 0.05,      // was 0.10 → 0.05
+    acumulacio: 0.30,
+    xarxa_control: 0.30,
+    efecte_carrec: 0.275,
+    opacitat: 0.125,
+    // Retribució eliminated: salary is set by law/decree, not personal choice.
+    // Already captured implicitly by Efecte Càrrec (patrimony vs expected savings).
   };
 
   const updates: string[] = [];
@@ -549,11 +769,22 @@ function main() {
       scoreXarxa = Math.max(privateScore, instAccumScore);
     }
 
-    // 3. Efecte Càrrec (25%) — patrimony growth percentile within peer group
+    // 3. Efecte Càrrec (27.5%) — percentile of salt_percentil among all with 2+ declarations
+    //    If salt_percentil available (v2), use it; else fall back to efecte_ratio
     let scoreEfecte: number | null = null;
-    if (raw.efecteRatio != null && effectiveDist.efecteRatio.length >= 3) {
+    const ec = efecteCàrrec.get(p.id);
+    if (ec?.salt_percentil != null) {
+      // Use salt_percentil: percentile among ALL politicians with salt_percentil data
+      const allSalts = [...efecteCàrrec.values()]
+        .map(e => e.salt_percentil)
+        .filter((v): v is number => v != null);
+      if (allSalts.length >= 3) {
+        scoreEfecte = percentile(ec.salt_percentil, allSalts);
+      }
+    } else if (raw.efecteRatio != null && effectiveDist.efecteRatio.length >= 3) {
+      // Legacy fallback
       if (raw.efecteRatio <= 0) {
-        scoreEfecte = 0; // Patrimony decreased or unchanged
+        scoreEfecte = 0;
       } else {
         const allSame = new Set(effectiveDist.efecteRatio).size === 1;
         scoreEfecte = allSame ? 0 : percentile(raw.efecteRatio, effectiveDist.efecteRatio);
@@ -572,20 +803,16 @@ function main() {
       }
     }
 
-    // 5. Retribució Relativa (5%) — salary percentile within peer group
-    let scoreRetribucio: number | null = null;
-    if (raw.salary != null && effectiveDist.salary.length >= 3) {
-      const allSame = new Set(effectiveDist.salary).size === 1;
-      scoreRetribucio = allSame ? 0 : percentile(raw.salary, effectiveDist.salary);
-    }
+    // Retribució eliminated from scoring — salary set by law, not personal choice.
+    // Kept in DB as informative data but does not contribute to score.
+    const scoreRetribucio: number | null = null;
 
-    // Composite score with weighted average (only available components)
+    // Composite score with weighted average (only available components — 4 max)
     const components: { name: string; score: number; weight: number }[] = [];
     if (scoreAcumulacio != null) components.push({ name: 'acumulacio', score: scoreAcumulacio, weight: WEIGHTS.acumulacio });
     if (scoreEfecte != null) components.push({ name: 'efecte_carrec', score: scoreEfecte, weight: WEIGHTS.efecte_carrec });
     components.push({ name: 'xarxa_control', score: scoreXarxa, weight: WEIGHTS.xarxa_control });
     if (scoreOpacitat != null) components.push({ name: 'opacitat', score: scoreOpacitat, weight: WEIGHTS.opacitat });
-    if (scoreRetribucio != null) components.push({ name: 'retribucio', score: scoreRetribucio, weight: WEIGHTS.retribucio });
 
     const totalWeight = components.reduce((s, c) => s + c.weight, 0);
     const rawScore = totalWeight > 0
@@ -594,20 +821,20 @@ function main() {
 
     // Confidence discount: fewer components = hard cap on maximum score.
     // With incomplete data we CANNOT reliably rank someone highly.
-    // 5 = 100%, 4 = 75%, 3 = 50%, 2 = 20%, 1 = 5%
+    // 4 = 100% (full data), 3 = 65%, 2 = 30%, 1 = 5%
     // Pull toward neutral 25 so incomplete profiles cluster low.
-    const confidenceMap: Record<number, number> = { 1: 0.05, 2: 0.20, 3: 0.50, 4: 0.75, 5: 1.0 };
+    const confidenceMap: Record<number, number> = { 1: 0.05, 2: 0.30, 3: 0.65, 4: 1.0 };
     const confidence = confidenceMap[components.length] ?? 0.05;
     const neutralScore = 25; // Pull toward low (incomplete data = low score)
     const totalScore = rawScore * confidence + neutralScore * (1 - confidence);
     const roundedTotal = Math.round(totalScore * 100) / 100;
 
-    // Highlighted flag: require ≥4 components to be highlighted
+    // Highlighted flag: require ≥3 of 4 components to be highlighted
     // (can't reliably flag someone with incomplete data)
     const componentPercentiles = components.map(c => c.score);
     const top10Count = componentPercentiles.filter(s => s >= 90).length;
     const top2Count = componentPercentiles.filter(s => s >= 98).length;
-    const isHighlighted = components.length >= 4 && (top10Count >= 2 || top2Count >= 1);
+    const isHighlighted = components.length >= 3 && (top10Count >= 2 || top2Count >= 1);
 
     // Compute years_in_office and continuity for DB
     const yearsInOffice = raw.yearsInOffice != null ? Math.round(raw.yearsInOffice * 100) / 100 : null;
@@ -696,7 +923,7 @@ function printSummary(allScores: Array<any>) {
   }
 
   // Component averages
-  const compNames = ['opacitat', 'xarxa_control', 'efecte_carrec', 'acumulacio', 'retribucio'];
+  const compNames = ['opacitat', 'xarxa_control', 'efecte_carrec', 'acumulacio'];
   console.log("\nComponent averages:");
   for (const name of compNames) {
     const values = allScores
@@ -762,7 +989,7 @@ function printDistributions(allScores: Array<any>) {
   }
 
   // Sanity checks
-  const compNames = ['opacitat', 'xarxa_control', 'efecte_carrec', 'acumulacio', 'retribucio'];
+  const compNames = ['opacitat', 'xarxa_control', 'efecte_carrec', 'acumulacio'];
   console.log("\nSanity checks:");
   for (const name of compNames) {
     const values = allScores

@@ -17,16 +17,18 @@ function fallback(request: Request) {
 }
 
 function getScoreColor(score: number) {
-  if (score > 75) return "#E8342E";
-  if (score > 50) return "#E05A00";
-  if (score > 25) return "#D9A825";
+  if (score >= 80) return "#E8342E";
+  if (score >= 60) return "#E05A00";
+  if (score >= 40) return "#D9A825";
+  if (score >= 20) return "#6B8E5A";
   return "#2D9B52";
 }
 
 function getScoreLabel(score: number) {
-  if (score > 75) return "MOLT ALT";
-  if (score > 50) return "ALT";
-  if (score > 25) return "MODERAT";
+  if (score >= 80) return "MOLT ALT";
+  if (score >= 60) return "ALT";
+  if (score >= 40) return "MODERAT";
+  if (score >= 20) return "MIG-BAIX";
   return "BAIX";
 }
 
@@ -71,13 +73,12 @@ export async function GET(request: Request) {
       ? politician.party
       : "";
 
-    // Score component bars
+    // Score component bars (4 components — retribució eliminated)
     const components = [
       { label: "Acum.", value: politician.score_acumulacio },
       { label: "Ef.Carr.", value: politician.score_efecte_carrec },
       { label: "Xarxa", value: politician.score_xarxa_control },
       { label: "Opac.", value: politician.score_opacitat },
-      { label: "Retrib.", value: politician.score_retribucio },
     ];
 
     return new ImageResponse(
@@ -128,16 +129,16 @@ export async function GET(request: Request) {
             display: "flex",
           }} />
 
-          {/* Top bar: Mamellometre brand + score badge */}
+          {/* Top bar: Menjometre brand + score badge */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "40px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
               <div style={{ width: "36px", height: "36px", borderRadius: "8px", background: "#E8342E", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "24px", fontWeight: 700, color: "white", fontFamily: "Fraunces" }}>M</div>
               <div style={{ display: "flex", flexDirection: "column" }}>
                 <span style={{ fontSize: "22px", color: "#E8342E", letterSpacing: "0.15em", fontFamily: "Fraunces", fontWeight: 700, textTransform: "uppercase" as const }}>
-                  Mamellometre
+                  Menjometre
                 </span>
                 <span style={{ fontSize: "12px", color: "#8A8580", letterSpacing: "0.2em", textTransform: "uppercase" as const, marginTop: "2px" }}>
-                  Index dels carrecs publics
+                  Carrecs Publics
                 </span>
               </div>
             </div>
@@ -196,7 +197,7 @@ export async function GET(request: Request) {
               </div>
               <div style={{ display: "flex", flexDirection: "column" }}>
                 <span style={{ fontSize: "32px", fontFamily: "Fraunces", color: "#E8E4DE" }}>
-                  {politician.score_components ?? 0}/5
+                  {politician.score_components ?? 0}/4
                 </span>
                 <span style={{ fontSize: "11px", color: "#8A8580", letterSpacing: "0.2em", textTransform: "uppercase" as const, marginTop: "4px" }}>
                   Components
@@ -241,7 +242,7 @@ export async function GET(request: Request) {
             textTransform: "uppercase" as const,
           }}>
             <span>Fitxa publica de carrec electe</span>
-            <span>mamellometre.cat</span>
+            <span>menjometre.cat</span>
           </div>
         </div>
       ),

@@ -564,6 +564,27 @@ function step1_importPoliticians(): void {
   executeBatch(sqlStatements);
   console.log(`  Done. Imported politicians from all sources.`);
 
+  // --- Unify party_history across all sources for each person ---
+  console.log("  Building party_history from all sources...");
+  if (!DRY_RUN) {
+    runSQL(`
+      UPDATE politicians p SET party_history = sub.history
+      FROM (
+        SELECT name_normalized,
+          jsonb_agg(DISTINCT jsonb_build_object('party', party, 'source', source))
+            FILTER (WHERE party IS NOT NULL AND party != 'NA') AS history
+        FROM politicians
+        GROUP BY name_normalized
+        HAVING COUNT(DISTINCT party) FILTER (WHERE party IS NOT NULL AND party != 'NA') > 0
+      ) sub
+      WHERE p.name_normalized = sub.name_normalized
+    `);
+    const withHistory = runSQL("SELECT COUNT(*) FROM politicians WHERE party_history IS NOT NULL AND jsonb_array_length(party_history) > 1;");
+    console.log(`  Politicians with multi-party history: ${withHistory}`);
+  } else {
+    console.log("  [DRY-RUN] Would build party_history for all politicians.");
+  }
+
   // Print count
   if (!DRY_RUN) {
     const count = runSQL("SELECT COUNT(*) FROM politicians;");
@@ -799,7 +820,7 @@ function step3_importConflicts(): void {
 // Step 4: Compute Efecte Carrec
 // ---------------------------------------------------------------------------
 function step4_computeEfecteCarrec(): void {
-  console.log("\n=== Step 4: Compute Efecte Carrec ===\n");
+  console.log("\n=== Step 4: Compute Efecte Carrec (v2 — salt percentil) ===\n");
 
   if (DRY_RUN) {
     console.log("  [DRY-RUN] Would compute efecte carrec from declarations with 2+ legislatures.");
@@ -807,11 +828,11 @@ function step4_computeEfecteCarrec(): void {
   }
 
   // Find politicians with 2+ declarations across different legislatures
-  const rows = runSQL(
+  const declRows = runSQL(
     "SELECT politician_id, deputy_code, legislature, total_patrimony_net FROM political_declarations WHERE total_patrimony_net IS NOT NULL ORDER BY politician_id, legislature ASC;"
   );
 
-  if (!rows) {
+  if (!declRows) {
     console.log("  No declarations found — skipping.");
     return;
   }
@@ -822,18 +843,43 @@ function step4_computeEfecteCarrec(): void {
     Array<{ legislature: number; net: number; deputyCode: number }>
   >();
 
-  for (const line of rows.split("\n")) {
+  // Also group ALL declarations by legislature for percentile calculation
+  const byLegislature = new Map<number, number[]>(); // legislature → array of net values
+
+  for (const line of declRows.split("\n")) {
     if (!line.trim()) continue;
     const [pid, dcode, leg, net] = line.split("|");
+    const legNum = parseInt(leg, 10);
+    const netNum = parseFloat(net);
+    if (isNaN(legNum) || isNaN(netNum)) continue;
+
     if (!byPolitician.has(pid)) byPolitician.set(pid, []);
     byPolitician.get(pid)!.push({
-      legislature: parseInt(leg, 10),
-      net: parseFloat(net),
+      legislature: legNum,
+      net: netNum,
       deputyCode: parseInt(dcode, 10),
     });
+
+    if (!byLegislature.has(legNum)) byLegislature.set(legNum, []);
+    byLegislature.get(legNum)!.push(netNum);
   }
 
-  // Get salary data for estimating total income
+  console.log("  Declarations by legislature:");
+  for (const [leg, nets] of [...byLegislature.entries()].sort((a, b) => a[0] - b[0])) {
+    console.log(`    Legislature ${leg}: ${nets.length} declarations`);
+  }
+
+  // Helper: compute percentile rank of value within array
+  function percentileOf(value: number, allValues: number[]): number {
+    if (allValues.length === 0) return 50;
+    const below = allValues.filter(v => v < value).length;
+    return (below / allValues.length) * 100;
+  }
+
+  // Average salary for salaris_equivalents context
+  const SALARI_MITJA_CATALUNYA = 28_500; // EUR/year, INE 2024
+
+  // Get salary data for legacy efecte_ratio (kept for backwards compat)
   const salaryRows = runSQL(
     "SELECT name_normalized, salary_eur FROM politicians WHERE salary_eur IS NOT NULL AND source = 'retribucions';"
   );
@@ -844,7 +890,6 @@ function step4_computeEfecteCarrec(): void {
     salaryByNorm.set(nameNorm, parseFloat(sal));
   }
 
-  // Get politician name_normalized for salary lookup
   const pidToNorm = new Map<string, string>();
   const pidRows = runSQL("SELECT id, name_normalized FROM politicians;");
   for (const line of pidRows.split("\n")) {
@@ -853,57 +898,94 @@ function step4_computeEfecteCarrec(): void {
     pidToNorm.set(id, nameNorm);
   }
 
-  // Default salary estimate for deputies without retribucions data
   const DEFAULT_DEPUTY_SALARY = 80000;
 
   let sqlStatements: string[] = [];
   sqlStatements.push("DELETE FROM political_efecte_carrec;");
 
-  let computed = 0;
+  // First pass: compute salt_percentil for all politicians with 2+ legislatures
+  const allSaltPercentils: number[] = [];
+  const politicianData: Array<{
+    pid: string;
+    earliest: { legislature: number; net: number };
+    latest: { legislature: number; net: number };
+    changeEur: number;
+    percentilInicial: number;
+    percentilFinal: number;
+    saltPercentil: number;
+    efecteRatio: number | null;
+    estimatedSalaryTotal: number;
+    salaris: number;
+    dataConfidence: 'high' | 'partial';
+  }> = [];
 
   for (const [pid, decls] of byPolitician.entries()) {
     if (decls.length < 2) continue;
 
-    // Unique legislatures
-    const uniqueLegs = [...new Set(decls.map((d) => d.legislature))].sort(
-      (a, b) => a - b
-    );
+    const uniqueLegs = [...new Set(decls.map((d) => d.legislature))].sort((a, b) => a - b);
     if (uniqueLegs.length < 2) continue;
 
     const earliest = decls.find((d) => d.legislature === uniqueLegs[0])!;
-    const latest = decls.find(
-      (d) => d.legislature === uniqueLegs[uniqueLegs.length - 1]
-    )!;
+    const latest = decls.find((d) => d.legislature === uniqueLegs[uniqueLegs.length - 1])!;
 
     const changeEur = latest.net - earliest.net;
-    const changePct =
-      earliest.net !== 0
-        ? (changeEur / Math.abs(earliest.net)) * 100
-        : null;
 
-    // Estimate salary total: salary × years between legislatures
-    // Each legislature ~4 years
+    // Percentile jump: where was this politician in their first vs last legislature?
+    const firstLegValues = byLegislature.get(earliest.legislature) || [];
+    const lastLegValues = byLegislature.get(latest.legislature) || [];
+
+    const percentilInicial = percentileOf(earliest.net, firstLegValues);
+    const percentilFinal = percentileOf(latest.net, lastLegValues);
+    const saltPercentil = percentilFinal - percentilInicial;
+
+    // Data confidence: 'high' if both legislatures have ≥20 peers
+    const dataConfidence: 'high' | 'partial' =
+      firstLegValues.length >= 20 && lastLegValues.length >= 20 ? 'high' : 'partial';
+
+    // Legacy efecte_ratio (kept for backwards compat)
     const yearsBetween = (uniqueLegs.length - 1) * 4;
     const nameNorm = pidToNorm.get(pid);
-    const salary =
-      (nameNorm ? salaryByNorm.get(nameNorm) : null) ?? DEFAULT_DEPUTY_SALARY;
+    const salary = (nameNorm ? salaryByNorm.get(nameNorm) : null) ?? DEFAULT_DEPUTY_SALARY;
     const estimatedSalaryTotal = salary * yearsBetween;
-
-    // Efecte ratio: patrimony change / (expected savings at 30% savings rate)
     const expectedSavings = estimatedSalaryTotal * 0.3;
-    const efecteRatio =
-      expectedSavings > 0 ? changeEur / expectedSavings : null;
+    const efecteRatio = expectedSavings > 0 ? changeEur / expectedSavings : null;
 
-    sqlStatements.push(
-      `INSERT INTO political_efecte_carrec (politician_id, earliest_legislature, latest_legislature, earliest_net, latest_net, change_eur, change_pct, estimated_salary_total, efecte_ratio) VALUES ('${pid}', ${earliest.legislature}, ${latest.legislature}, ${sqlNum(earliest.net)}, ${sqlNum(latest.net)}, ${sqlNum(changeEur)}, ${sqlNum(changePct != null ? Math.round(changePct * 100) / 100 : null)}, ${sqlNum(estimatedSalaryTotal)}, ${sqlNum(efecteRatio != null ? Math.round(efecteRatio * 100) / 100 : null)}) ON CONFLICT (politician_id) DO UPDATE SET earliest_legislature = EXCLUDED.earliest_legislature, latest_legislature = EXCLUDED.latest_legislature, earliest_net = EXCLUDED.earliest_net, latest_net = EXCLUDED.latest_net, change_eur = EXCLUDED.change_eur, change_pct = EXCLUDED.change_pct, estimated_salary_total = EXCLUDED.estimated_salary_total, efecte_ratio = EXCLUDED.efecte_ratio;`
-    );
-    computed++;
+    const salaris = changeEur / SALARI_MITJA_CATALUNYA;
+
+    allSaltPercentils.push(saltPercentil);
+    politicianData.push({
+      pid, earliest, latest, changeEur,
+      percentilInicial, percentilFinal, saltPercentil,
+      efecteRatio, estimatedSalaryTotal, salaris, dataConfidence,
+    });
   }
 
-  console.log(`  ${byPolitician.size} politicians with declarations, ${computed} with 2+ legislatures.`);
-  if (computed > 0) {
-    console.log(`  Executing ${sqlStatements.length} statements...`);
+  // Second pass: generate SQL with all computed values
+  // Also update data_confidence on politicians table
+  const confidenceUpdates: string[] = [];
+
+  for (const pd of politicianData) {
+    const changePct = pd.earliest.net !== 0
+      ? (pd.changeEur / Math.abs(pd.earliest.net)) * 100
+      : null;
+
+    sqlStatements.push(
+      `INSERT INTO political_efecte_carrec (politician_id, earliest_legislature, latest_legislature, earliest_net, latest_net, change_eur, change_pct, estimated_salary_total, efecte_ratio, percentil_inicial, percentil_final, salt_percentil, salaris_equivalents) VALUES ('${pd.pid}', ${pd.earliest.legislature}, ${pd.latest.legislature}, ${sqlNum(pd.earliest.net)}, ${sqlNum(pd.latest.net)}, ${sqlNum(pd.changeEur)}, ${sqlNum(changePct != null ? Math.round(changePct * 100) / 100 : null)}, ${sqlNum(pd.estimatedSalaryTotal)}, ${sqlNum(pd.efecteRatio != null ? Math.round(pd.efecteRatio * 100) / 100 : null)}, ${sqlNum(Math.round(pd.percentilInicial * 100) / 100)}, ${sqlNum(Math.round(pd.percentilFinal * 100) / 100)}, ${sqlNum(Math.round(pd.saltPercentil * 100) / 100)}, ${sqlNum(Math.round(pd.salaris * 100) / 100)}) ON CONFLICT (politician_id) DO UPDATE SET earliest_legislature = EXCLUDED.earliest_legislature, latest_legislature = EXCLUDED.latest_legislature, earliest_net = EXCLUDED.earliest_net, latest_net = EXCLUDED.latest_net, change_eur = EXCLUDED.change_eur, change_pct = EXCLUDED.change_pct, estimated_salary_total = EXCLUDED.estimated_salary_total, efecte_ratio = EXCLUDED.efecte_ratio, percentil_inicial = EXCLUDED.percentil_inicial, percentil_final = EXCLUDED.percentil_final, salt_percentil = EXCLUDED.salt_percentil, salaris_equivalents = EXCLUDED.salaris_equivalents;`
+    );
+
+    confidenceUpdates.push(
+      `UPDATE politicians SET data_confidence = '${pd.dataConfidence}' WHERE id = '${pd.pid}';`
+    );
+  }
+
+  console.log(`  ${byPolitician.size} politicians with declarations, ${politicianData.length} with 2+ legislatures.`);
+  console.log(`  Salt percentil range: ${Math.min(...allSaltPercentils).toFixed(1)} to ${Math.max(...allSaltPercentils).toFixed(1)}`);
+
+  if (politicianData.length > 0) {
+    console.log(`  Executing ${sqlStatements.length} efecte carrec statements...`);
     executeBatch(sqlStatements);
+    console.log(`  Executing ${confidenceUpdates.length} data_confidence updates...`);
+    executeBatch(confidenceUpdates);
   } else {
     console.log("  No politicians with multiple legislatures — nothing to compute.");
   }

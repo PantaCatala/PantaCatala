@@ -1,7 +1,7 @@
 export default function PoliticianDisclaimer() {
   return (
     <div className="bg-foreground/[0.03] rounded-xl p-4 text-xs text-foreground-subtle leading-relaxed">
-      Les puntuacions del Mamellometre reflecteixen patrons estadístics basats en
+      Les puntuacions reflecteixen patrons estadístics basats en
       dades públiques oficials (declaracions patrimonials del Parlament de
       Catalunya, Portal de Transparència de la Generalitat, Butlletí Oficial del
       Registre Mercantil). Una puntuació elevada no implica conducta irregular ni
