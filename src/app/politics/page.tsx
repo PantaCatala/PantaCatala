@@ -68,7 +68,7 @@ export default async function PoliticsPage() {
       )
       .not("score_total", "is", null)
       .order("score_total", { ascending: false, nullsFirst: false })
-      .limit(50),
+      .limit(200),
   ]);
 
   const parties: PartyScore[] = partiesRes.data ?? [];
