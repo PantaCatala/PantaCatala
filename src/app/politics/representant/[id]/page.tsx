@@ -1,0 +1,198 @@
+import { createServerClient } from "@/lib/supabase/server";
+import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import HeroPolitician from "@/components/politician/HeroPolitician";
+import PeerComparison from "@/components/politician/PeerComparison";
+import PatrimonyTimeline from "@/components/politician/PatrimonyTimeline";
+import BusinessTies from "@/components/politician/BusinessTies";
+import PoliticianDisclaimer from "@/components/politician/PoliticianDisclaimer";
+
+interface Props {
+  params: Promise<{ id: string }>;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = createServerClient();
+  const { data } = await supabase
+    .from("politicians")
+    .select("name, party, peer_group")
+    .eq("id", id)
+    .single();
+
+  if (!data) return { title: "Polític no trobat — Menjometre.cat" };
+
+  const partyLabel = data.party && data.party !== "NA" ? ` (${data.party})` : "";
+  return {
+    title: `${data.name}${partyLabel} — Mamellometre | Menjometre.cat`,
+    description: `Perfil de ${data.name}${partyLabel} al Mamellometre. Puntuació, patrimoni, vinculacions i trajectòria basats en dades públiques oficials.`,
+  };
+}
+
+export default async function PoliticianPage({ params }: Props) {
+  const { id } = await params;
+  const supabase = createServerClient();
+
+  // Fetch all data in parallel
+  const [politicianRes, declarationsRes, conflictsRes, efecteRes, peersRes] =
+    await Promise.all([
+      supabase.from("politicians").select("*").eq("id", id).single(),
+      supabase
+        .from("political_declarations")
+        .select("*")
+        .eq("politician_id", id)
+        .order("legislature", { ascending: true }),
+      supabase
+        .from("political_conflicts")
+        .select("*, entities!political_conflicts_entity_id_fkey(slug)")
+        .eq("politician_id", id)
+        .order("total_public_funds", { ascending: false, nullsFirst: false }),
+      supabase
+        .from("political_efecte_carrec")
+        .select("*")
+        .eq("politician_id", id)
+        .maybeSingle(),
+      // Peer distribution: get all scores in same peer group
+      supabase
+        .from("politicians")
+        .select("score_total")
+        .not("score_total", "is", null),
+    ]);
+
+  const politician = politicianRes.data;
+  if (!politician) notFound();
+
+  const declarations = declarationsRes.data ?? [];
+  const conflicts = conflictsRes.data ?? [];
+  const efecte = efecteRes.data;
+
+  // Compute peer stats from same peer_group
+  const allPeerScores = (peersRes.data ?? [])
+    .map((r: { score_total: number }) => r.score_total)
+    .filter((s: number) => s != null);
+
+  // Filter to same peer group for percentile
+  const peerGroupScoresRes = await supabase
+    .from("politicians")
+    .select("score_total")
+    .eq("peer_group", politician.peer_group)
+    .not("score_total", "is", null);
+
+  const peerScores = (peerGroupScoresRes.data ?? []).map(
+    (r: { score_total: number }) => r.score_total
+  );
+
+  // Build histogram buckets
+  const buckets = Array.from({ length: 10 }, (_, i) => ({
+    min: i * 10,
+    max: (i + 1) * 10,
+    count: 0,
+  }));
+  for (const s of peerScores) {
+    const idx = Math.min(9, Math.floor(s / 10));
+    buckets[idx].count++;
+  }
+
+  const peerMedian =
+    peerScores.length > 0
+      ? [...peerScores].sort((a, b) => a - b)[
+          Math.floor(peerScores.length / 2)
+        ]
+      : 0;
+  const peerAvg =
+    peerScores.length > 0
+      ? peerScores.reduce((s: number, v: number) => s + v, 0) / peerScores.length
+      : 0;
+  const peerPercentile =
+    politician.score_total != null && peerScores.length > 0
+      ? (peerScores.filter((s: number) => s < politician.score_total).length /
+          peerScores.length) *
+        100
+      : null;
+
+  return (
+    <main className="min-h-screen">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+        {/* Hero — shareable screenshot section */}
+        <section className="mb-6 fade-up">
+          <HeroPolitician
+            name={politician.name}
+            party={politician.party}
+            peerGroup={politician.peer_group}
+            position={politician.position}
+            department={politician.department}
+            appointmentDate={politician.appointment_date}
+            cessationDate={politician.cessation_date}
+            scoreTotal={politician.score_total}
+            scoreOpacitat={politician.score_opacitat}
+            scoreXarxaControl={politician.score_xarxa_control}
+            scoreEfecteCarrec={politician.score_efecte_carrec}
+            scoreAcumulacio={politician.score_acumulacio}
+            scoreRetribucio={politician.score_retribucio}
+            isHighlighted={politician.is_highlighted}
+            yearsInOffice={politician.years_in_office}
+            salaryEur={politician.salary_eur}
+            scoreComponents={politician.score_components ?? 0}
+            source={politician.source}
+            conflictCount={conflicts.length}
+            declarationCount={declarations.length}
+          />
+        </section>
+
+        {/* Score info box — explains what the components mean */}
+        {politician.score_total != null && (
+          <section className="mb-6 fade-up fade-up-delay-1">
+            <div className="glass p-4 sm:p-5">
+              <p className="text-xs text-foreground-muted leading-relaxed">
+                Cada component (0-100) mesura un patró estadístic comparat amb el
+                grup de referència ({politician.peer_group}). El score total combina els
+                components disponibles ({politician.score_components ?? 0}/5) amb pesos
+                desiguals: Acumulació 30%, Xarxa de Control 30%, Efecte Càrrec 25%, Opacitat 10%, Retribució 5%.
+                {(politician.score_components ?? 0) < 5 && (
+                  <span className="font-medium"> Amb menys de 5 components, s&apos;aplica un factor de confiança que modera el score total.</span>
+                )}
+              </p>
+            </div>
+          </section>
+        )}
+
+        {/* Peer Comparison */}
+        {peerScores.length >= 5 && politician.score_total != null && (
+          <section className="mb-6 fade-up fade-up-delay-2">
+            <PeerComparison
+              politicianScore={politician.score_total}
+              peerGroup={politician.peer_group}
+              buckets={buckets}
+              peerCount={peerScores.length}
+              peerMedian={peerMedian}
+              peerAvg={peerAvg}
+              peerPercentile={peerPercentile}
+            />
+          </section>
+        )}
+
+        {/* Patrimony Timeline */}
+        {declarations.length >= 2 && (
+          <section className="mb-6 fade-up fade-up-delay-2">
+            <PatrimonyTimeline
+              declarations={declarations}
+              efecte={efecte}
+            />
+          </section>
+        )}
+
+        {/* Business Ties */}
+        {conflicts.length > 0 && (
+          <section className="mb-6 fade-up fade-up-delay-2">
+            <BusinessTies conflicts={conflicts} />
+          </section>
+        )}
+
+        {/* Disclaimer */}
+        <section className="mb-8 fade-up fade-up-delay-2">
+          <PoliticianDisclaimer />
+        </section>
+      </div>
+    </main>
+  );
+}
