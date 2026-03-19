@@ -269,7 +269,20 @@ function declarationCompleteness(decls: Declaration[] | undefined, hasDeclaratio
     // Non-diputat: different regime, can't score opacity
     return null;
   }
-  const best = decls[decls.length - 1]; // Most recent
+  // Pick the MOST COMPLETE declaration (not just latest by insertion order).
+  // 3cat declarations only have totals; 'live' and 'wayback' have category detail.
+  // For the same legislature, prefer the one with more filled categories.
+  const scored = decls.map(d => {
+    let cats = 0;
+    if (d.real_estate_count > 0 || d.real_estate_total > 0) cats++;
+    if (d.financial_assets_total > 0) cats++;
+    if (d.debts_total > 0 || d.total_patrimony_net < d.total_assets) cats++;
+    if (d.vehicles_count > 0) cats++;
+    return { decl: d, cats, leg: d.legislature };
+  });
+  // Sort: most categories filled first, then highest legislature
+  scored.sort((a, b) => b.cats - a.cats || b.leg - a.leg);
+  const best = scored[0].decl;
 
   // A declaration EXISTS = the politician declared.
   // Completeness measures how many EUR-valued categories have data.

@@ -21,6 +21,7 @@ interface Props {
   source: string;
   conflictCount: number;
   declarationCount: number;
+  narrative: string;
 }
 
 function getScoreColor(score: number) {
@@ -52,7 +53,7 @@ function getBarColor(value: number) {
 }
 
 function formatPosition(source: string, position: string | null, peerGroup: string): string {
-  if (source === "parlament") return "Diputat/da al Parlament de Catalunya";
+  if (source === "parlament") return "Diputat/da";
   if (position) return position;
   return peerGroup;
 }
@@ -101,12 +102,12 @@ const SCORE_METRICS: { key: string; label: string; description: string; propKey:
 
 export default function HeroPolitician(props: Props) {
   const {
-    name, party, peerGroup, position, department,
+    name, party, peerGroup, position,
     appointmentDate, cessationDate, scoreTotal,
     scoreOpacitat, scoreXarxaControl, scoreEfecteCarrec,
     scoreAcumulacio, scoreRetribucio,
     isHighlighted, yearsInOffice, salaryEur, scoreComponents,
-    source, conflictCount, declarationCount,
+    source, narrative,
   } = props;
 
   const score = scoreTotal ?? 0;
@@ -117,7 +118,7 @@ export default function HeroPolitician(props: Props) {
   const endDate = formatDate(cessationDate);
   const isCurrent = !cessationDate;
 
-  // SVG donut gauge
+  // SVG donut gauge — BIGGER
   const radius = 44;
   const circumference = 2 * Math.PI * radius;
   const progress = (Math.min(score, 100) / 100) * circumference;
@@ -128,36 +129,37 @@ export default function HeroPolitician(props: Props) {
   };
 
   return (
-    <div className="glass p-4 sm:p-6 md:p-8 glass-in max-w-full">
-      <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-stretch md:items-start w-full">
-        {/* Score gauge — left */}
+    <div className="glass p-5 sm:p-6 md:p-8 glass-in max-w-full">
+      {/* Top row: Score donut + Name + Metadata */}
+      <div className="flex flex-col sm:flex-row gap-5 sm:gap-6 items-center sm:items-start">
+        {/* Score gauge — BIGGER (w-36) */}
         {score > 0 && (
-          <div className="flex-shrink-0 self-center md:self-start">
-            <div className="relative w-28 h-28">
+          <div className="flex-shrink-0">
+            <div className="relative w-36 h-36">
               <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
                 <circle
                   cx="50" cy="50" r={radius}
                   fill="none"
                   stroke="rgba(0,0,0,0.05)"
-                  strokeWidth="6"
+                  strokeWidth="5"
                 />
                 <circle
                   cx="50" cy="50" r={radius}
                   fill="none"
                   stroke={strokeColor}
-                  strokeWidth="6"
+                  strokeWidth="5"
                   strokeLinecap="round"
                   strokeDasharray={circumference}
                   strokeDashoffset={circumference - progress}
                   className="transition-all duration-1000 ease-out"
-                  style={{ filter: `drop-shadow(0 0 4px ${strokeColor}40)` }}
+                  style={{ filter: `drop-shadow(0 0 6px ${strokeColor}40)` }}
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className={`text-2xl font-heading tabular-nums font-semibold ${scoreClasses.split(" ")[0]}`}>
+                <span className={`text-4xl font-heading tabular-nums font-bold ${scoreClasses.split(" ")[0]}`}>
                   {score.toFixed(1)}
                 </span>
-                <span className="text-xs uppercase tracking-[0.1em] text-foreground-subtle">
+                <span className="text-xs uppercase tracking-[0.1em] text-foreground-subtle mt-0.5">
                   {getScoreLabel(score)}
                 </span>
               </div>
@@ -165,9 +167,9 @@ export default function HeroPolitician(props: Props) {
           </div>
         )}
 
-        {/* Politician info — center */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-2 flex-wrap">
+        {/* Name + metadata */}
+        <div className="flex-1 min-w-0 text-center sm:text-left">
+          <div className="flex items-center gap-2 mb-1 flex-wrap justify-center sm:justify-start">
             <span className="text-xs uppercase tracking-[0.2em] text-foreground-subtle">
               Fitxa pública
             </span>
@@ -177,122 +179,113 @@ export default function HeroPolitician(props: Props) {
               </span>
             )}
           </div>
-          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-heading leading-tight break-words">
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-heading leading-tight break-words">
             {name}
           </h1>
-          <p className="text-foreground-muted text-xs mt-2">
+          <p className="text-foreground-muted text-sm mt-2">
             {party && party !== "NA" && <span>{party}</span>}
             {party && party !== "NA" && <span> · </span>}
-            {peerGroup}
-            {department && <span> · {department}</span>}
+            {positionText}
           </p>
           {(startDate || endDate) && (
-            <p className="text-foreground-subtle text-[10px] mt-1">
+            <p className="text-foreground-subtle text-xs mt-1">
               {isCurrent && startDate && `En el càrrec des de ${startDate}`}
               {!isCurrent && startDate && endDate && `${startDate} — ${endDate}`}
             </p>
           )}
+
+          {/* THE NARRATIVE LINE — viral element */}
+          {narrative && (
+            <p className="text-sm font-medium mt-3 leading-snug text-foreground">
+              {narrative}
+            </p>
+          )}
         </div>
+      </div>
 
-        {/* Score breakdown — right column on desktop */}
-        {score > 0 && (
-          <div className="w-full md:w-64 lg:w-72 border-t md:border-t-0 md:border-l border-white/30 pt-4 md:pt-0 md:pl-6 mt-2 md:mt-0">
-            <div className="space-y-2">
-              {SCORE_METRICS.map(({ key, label, description, propKey }) => {
-                const value = scores[propKey];
-                const hasValue = value != null;
-                const displayValue = hasValue ? value : 0;
+      {/* Score breakdown bars — BIGGER */}
+      {score > 0 && (
+        <div className="mt-6 pt-5 border-t border-white/30">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
+            {SCORE_METRICS.map(({ key, label, description, propKey }) => {
+              const value = scores[propKey];
+              const hasValue = value != null;
+              const displayValue = hasValue ? value : 0;
 
-                return (
-                  <div key={key}>
-                    <div className="flex justify-between text-xs mb-0.5">
-                      <Tooltip label={label} description={description} />
-                      <span className="tabular-nums">
-                        {hasValue ? displayValue.toFixed(1) : "—"}
-                      </span>
-                    </div>
-                    <div className="h-2 bg-black/5 rounded-full overflow-hidden gauge-bar">
-                      {hasValue && (
-                        <div
-                          className="h-full rounded-full gauge-animate"
-                          style={{
-                            width: `${Math.min(displayValue, 100)}%`,
-                            backgroundColor: getBarColor(displayValue),
-                          }}
-                        />
-                      )}
-                    </div>
+              return (
+                <div key={key}>
+                  <div className="flex justify-between text-sm mb-1">
+                    <Tooltip label={label} description={description} />
+                    <span className="tabular-nums font-medium">
+                      {hasValue ? displayValue.toFixed(1) : "—"}
+                    </span>
                   </div>
-                );
-              })}
-            </div>
-            <div className="mt-3 pt-3 border-t border-white/20">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] uppercase tracking-[0.1em] text-foreground-subtle mr-1">Dades</span>
+                  <div className="h-3 bg-black/5 rounded-full overflow-hidden gauge-bar">
+                    {hasValue && (
+                      <div
+                        className="h-full rounded-full gauge-animate"
+                        style={{
+                          width: `${Math.min(displayValue, 100)}%`,
+                          backgroundColor: getBarColor(displayValue),
+                        }}
+                      />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            {/* Data completeness indicator */}
+            <div className="flex items-center gap-2 self-end">
+              <span className="text-xs uppercase tracking-[0.1em] text-foreground-subtle">Dades</span>
+              <div className="flex items-center gap-1">
                 {Array.from({ length: 5 }, (_, i) => {
                   const componentValues = [scoreAcumulacio, scoreEfecteCarrec, scoreXarxaControl, scoreOpacitat, scoreRetribucio];
                   const hasDatum = componentValues[i] != null;
                   return (
                     <span
                       key={i}
-                      className={`w-2 h-2 rounded-full ${hasDatum ? "bg-primary" : "bg-foreground-subtle/20"}`}
+                      className={`w-2.5 h-2.5 rounded-full ${hasDatum ? "bg-primary" : "bg-foreground-subtle/20"}`}
                     />
                   );
                 })}
-                <span className="text-[10px] text-foreground-subtle ml-1">{scoreComponents}/5</span>
               </div>
+              <span className="text-xs text-foreground-subtle">{scoreComponents}/5</span>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Stats row */}
-      <div className="grid grid-cols-3 sm:grid-cols-5 gap-3 mt-6 pt-6 border-t border-white/30">
-        <div className="glass-subtle p-2 sm:p-3 text-center overflow-hidden">
-          <p className="text-base sm:text-lg tabular-nums font-heading truncate">
+      {/* Stats row — 3 KEY numbers, BIGGER */}
+      <div className="grid grid-cols-3 gap-3 mt-5 pt-5 border-t border-white/30">
+        <div className="glass-subtle p-3 text-center overflow-hidden">
+          <p className="text-xl sm:text-2xl tabular-nums font-heading truncate">
+            {yearsInOffice != null ? `${yearsInOffice.toFixed(1)}` : "—"}
+          </p>
+          <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 truncate">
+            Anys en càrrec
+          </p>
+        </div>
+        <div className="glass-subtle p-3 text-center overflow-hidden">
+          <p className="text-xl sm:text-2xl tabular-nums font-heading truncate">
+            {salaryEur ? `${(salaryEur / 1000).toFixed(0)}K` : "—"}
+          </p>
+          <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 truncate">
+            Retribució (EUR)
+          </p>
+        </div>
+        <div className="glass-subtle p-3 text-center overflow-hidden">
+          <p className="text-xl sm:text-2xl tabular-nums font-heading truncate">
             {positionText}
           </p>
-          <p className="text-[10px] sm:text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 truncate">
+          <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 truncate">
             Càrrec
-          </p>
-        </div>
-        <div className="glass-subtle p-2 sm:p-3 text-center overflow-hidden">
-          <p className="text-base sm:text-lg tabular-nums font-heading truncate">
-            {yearsInOffice != null ? `${yearsInOffice.toFixed(1)} anys` : "—"}
-          </p>
-          <p className="text-[10px] sm:text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 truncate">
-            Temps en càrrec
-          </p>
-        </div>
-        <div className="glass-subtle p-2 sm:p-3 text-center overflow-hidden">
-          <p className="text-base sm:text-lg tabular-nums font-heading truncate">
-            {salaryEur ? `${(salaryEur / 1000).toFixed(0)}K EUR` : "—"}
-          </p>
-          <p className="text-[10px] sm:text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 truncate">
-            Retribució
-          </p>
-        </div>
-        <div className="glass-subtle p-2 sm:p-3 text-center overflow-hidden">
-          <p className="text-base sm:text-lg tabular-nums font-heading truncate">
-            {declarationCount}
-          </p>
-          <p className="text-[10px] sm:text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 truncate">
-            Declaracions
-          </p>
-        </div>
-        <div className="glass-subtle p-2 sm:p-3 text-center overflow-hidden">
-          <p className="text-base sm:text-lg tabular-nums font-heading truncate">
-            {conflictCount}
-          </p>
-          <p className="text-[10px] sm:text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 truncate">
-            Vincles BORME
           </p>
         </div>
       </div>
 
       {/* Watermark for screenshots */}
-      <div className="text-right mt-2">
-        <span className="text-[10px] uppercase tracking-[0.2em] text-foreground-subtle/50">
+      <div className="text-right mt-3">
+        <span className="text-xs tracking-[0.15em] text-foreground-subtle/60">
           mamellometre.cat
         </span>
       </div>
