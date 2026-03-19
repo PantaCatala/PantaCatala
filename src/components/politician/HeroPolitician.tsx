@@ -128,7 +128,7 @@ export default function HeroPolitician(props: Props) {
   };
 
   return (
-    <div className="glass p-4 sm:p-6 md:p-8 glass-in overflow-hidden max-w-full">
+    <div className="glass p-4 sm:p-6 md:p-8 glass-in max-w-full">
       <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-stretch md:items-start w-full">
         {/* Score gauge — left */}
         {score > 0 && (
@@ -196,7 +196,7 @@ export default function HeroPolitician(props: Props) {
 
         {/* Score breakdown — right column on desktop */}
         {score > 0 && (
-          <div className="w-full md:w-64 lg:w-72 border-t md:border-t-0 md:border-l border-white/30 pt-4 md:pt-0 md:pl-6 mt-2 md:mt-0 overflow-hidden">
+          <div className="w-full md:w-64 lg:w-72 border-t md:border-t-0 md:border-l border-white/30 pt-4 md:pt-0 md:pl-6 mt-2 md:mt-0">
             <div className="space-y-2">
               {SCORE_METRICS.map(({ key, label, description, propKey }) => {
                 const value = scores[propKey];

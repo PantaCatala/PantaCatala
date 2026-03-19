@@ -100,14 +100,20 @@ export default async function PoliticianPage({ params }: Props) {
     (r: { score_total: number }) => r.score_total
   );
 
-  // Build histogram buckets
-  const buckets = Array.from({ length: 10 }, (_, i) => ({
-    min: i * 10,
-    max: (i + 1) * 10,
+  // Build histogram buckets — adaptive range based on actual data
+  // Instead of fixed 0-100, use the actual min-max range of peer scores
+  const scoreMin = peerScores.length > 0 ? Math.floor(Math.min(...peerScores) / 5) * 5 : 0;
+  const scoreMax = peerScores.length > 0 ? Math.ceil(Math.max(...peerScores, politician.score_total ?? 0) / 5) * 5 : 100;
+  const range = Math.max(scoreMax - scoreMin, 10);
+  const bucketSize = Math.max(Math.ceil(range / 10), 1);
+  const numBuckets = Math.ceil(range / bucketSize);
+  const buckets = Array.from({ length: numBuckets }, (_, i) => ({
+    min: scoreMin + i * bucketSize,
+    max: scoreMin + (i + 1) * bucketSize,
     count: 0,
   }));
   for (const s of peerScores) {
-    const idx = Math.min(9, Math.floor(s / 10));
+    const idx = Math.min(numBuckets - 1, Math.floor((s - scoreMin) / bucketSize));
     buckets[idx].count++;
   }
 

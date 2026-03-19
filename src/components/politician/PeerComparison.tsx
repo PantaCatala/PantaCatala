@@ -50,7 +50,11 @@ export default function PeerComparison({
   const padding = 2;
 
   // Which bucket contains this politician's score
-  const politicianBucket = Math.min(9, Math.floor(politicianScore / 10));
+  const politicianBucket = buckets.findIndex(
+    (b) => politicianScore >= b.min && politicianScore < b.max
+  );
+  // If score equals max of last bucket, put in last bucket
+  const effectiveBucket = politicianBucket >= 0 ? politicianBucket : buckets.length - 1;
 
   return (
     <div className="glass p-5 sm:p-6">
@@ -71,7 +75,7 @@ export default function PeerComparison({
           const barHeight = maxCount > 0 ? (b.count / maxCount) * height : 0;
           const x = i * (barWidth + 4) + padding;
           const y = height - barHeight;
-          const isHighlighted = i === politicianBucket;
+          const isHighlighted = i === effectiveBucket;
 
           return (
             <g key={i}>
@@ -101,33 +105,47 @@ export default function PeerComparison({
         })}
 
         {/* Score marker line */}
-        {politicianScore != null && (
-          <line
-            x1={(politicianScore / 100) * width}
-            y1={0}
-            x2={(politicianScore / 100) * width}
-            y2={height}
-            stroke={scoreColor(politicianScore)}
-            strokeWidth={1.5}
-            strokeDasharray="3,3"
-            opacity={0.7}
-          />
-        )}
+        {politicianScore != null && buckets.length > 0 && (() => {
+          const rangeMin = buckets[0].min;
+          const rangeMax = buckets[buckets.length - 1].max;
+          const range = rangeMax - rangeMin;
+          const xPos = range > 0 ? ((politicianScore - rangeMin) / range) * width : width / 2;
+          return (
+            <line
+              x1={xPos}
+              y1={0}
+              x2={xPos}
+              y2={height}
+              stroke={scoreColor(politicianScore)}
+              strokeWidth={1.5}
+              strokeDasharray="3,3"
+              opacity={0.7}
+            />
+          );
+        })()}
 
-        {/* X-axis labels */}
-        {[0, 25, 50, 75, 100].map((v) => (
-          <text
-            key={v}
-            x={(v / 100) * width}
-            y={height + 14}
-            textAnchor="middle"
-            fontSize={9}
-            fill="var(--color-foreground-subtle)"
-            fontFamily="var(--font-mono)"
-          >
-            {v}
-          </text>
-        ))}
+        {/* X-axis labels — adaptive to actual range */}
+        {buckets.length > 0 && (() => {
+          const rangeMin = buckets[0].min;
+          const rangeMax = buckets[buckets.length - 1].max;
+          const step = Math.max(Math.round((rangeMax - rangeMin) / 4), 1);
+          const labels: number[] = [];
+          for (let v = rangeMin; v <= rangeMax; v += step) labels.push(v);
+          if (labels[labels.length - 1] !== rangeMax) labels.push(rangeMax);
+          return labels.map((v) => (
+            <text
+              key={v}
+              x={((v - rangeMin) / (rangeMax - rangeMin)) * width}
+              y={height + 14}
+              textAnchor="middle"
+              fontSize={9}
+              fill="var(--color-foreground-subtle)"
+              fontFamily="var(--font-mono)"
+            >
+              {v}
+            </text>
+          ));
+        })()}
       </svg>
 
       {/* Stats row */}
