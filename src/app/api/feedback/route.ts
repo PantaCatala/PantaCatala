@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { rateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 
-const GITHUB_API = "https://api.github.com";
+const GITLAB_API = "https://gitlab.com/api/v4";
 
 function sanitize(input: string): string {
   return input
@@ -20,9 +20,9 @@ export async function POST(request: NextRequest) {
   const limited = rateLimit(request, "feedback", RATE_LIMITS.sensitive);
   if (limited) return limited;
 
-  const { GITHUB_PAT, GITHUB_REPO } = process.env;
+  const { GITLAB_PAT, GITLAB_PROJECT_ID } = process.env;
 
-  if (!GITHUB_PAT || !GITHUB_REPO) {
+  if (!GITLAB_PAT || !GITLAB_PROJECT_ID) {
     return Response.json(
       { error: "Server configuration incomplete" },
       { status: 500 }
@@ -72,35 +72,33 @@ export async function POST(request: NextRequest) {
     other: "Altres",
   };
 
-  const bodyParts = [
+  const descriptionParts = [
     `**Categoria:** ${categoryLabels[category]}`,
     "",
     "**Descripció:**",
     cleanDescription,
   ];
 
-  // Create GitHub Issue
+  // Create GitLab Issue
   const issueRes = await fetch(
-    `${GITHUB_API}/repos/${GITHUB_REPO}/issues`,
+    `${GITLAB_API}/projects/${GITLAB_PROJECT_ID}/issues`,
     {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${GITHUB_PAT}`,
-        Accept: "application/vnd.github+json",
+        "PRIVATE-TOKEN": GITLAB_PAT,
         "Content-Type": "application/json",
-        "X-GitHub-Api-Version": "2022-11-28",
       },
       body: JSON.stringify({
         title,
-        body: bodyParts.join("\n"),
-        labels: [`feedback:${category}`],
+        description: descriptionParts.join("\n"),
+        labels: `feedback::${category}`,
       }),
     }
   );
 
   if (!issueRes.ok) {
     const err = await issueRes.text();
-    console.error("GitHub API error:", issueRes.status, err);
+    console.error("GitLab API error:", issueRes.status, err);
     return Response.json(
       { error: "No s'ha pogut crear la incidència" },
       { status: 502 }
@@ -111,6 +109,6 @@ export async function POST(request: NextRequest) {
 
   return Response.json({
     success: true,
-    issueNumber: issue.number,
+    issueNumber: issue.iid,
   });
 }

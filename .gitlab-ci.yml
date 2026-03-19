@@ -1,0 +1,23 @@
+stages:
+  - build
+
+build:
+  stage: build
+  image: node:22
+  tags:
+    - saas-linux-small-amd64
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+  cache:
+    key: $CI_COMMIT_REF_SLUG
+    paths:
+      - node_modules/
+      - .next/cache/
+  variables:
+    NEXT_PUBLIC_SUPABASE_URL: "https://placeholder.supabase.co"
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "placeholder"
+    SUPABASE_SERVICE_ROLE_KEY: "placeholder"
+  script:
+    - npm ci
+    - npm run build
