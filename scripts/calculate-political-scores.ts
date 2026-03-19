@@ -248,8 +248,27 @@ function remunerationModifier(
 // Scoring: Raw value extraction (before peer-group percentile)
 // ---------------------------------------------------------------------------
 
-function declarationCompleteness(decls: Declaration[] | undefined): number | null {
-  if (!decls || decls.length === 0) return null;
+/**
+ * Declaration completeness for opacity scoring.
+ *
+ * IMPORTANT: Only apply opacity to politicians with a LEGAL OBLIGATION to declare.
+ * - Diputats (source=parlament): must declare per Reglament del Parlament
+ * - Diputats from 3cat data: parliamentary declarations
+ * - Alts càrrecs Generalitat (source=gobierto,retribucions,activitats,wikipedia):
+ *   have a DIFFERENT declaration regime (Llei 13/2005), data not in our DB → null
+ *
+ * @param hasDeclarationObligation - true if politician must declare (diputat)
+ */
+function declarationCompleteness(decls: Declaration[] | undefined, hasDeclarationObligation: boolean): number | null {
+  if (!decls || decls.length === 0) {
+    // No declaration found in DB
+    if (hasDeclarationObligation) {
+      // Diputat who SHOULD have declared but we have no data = maximum opacity
+      return 0; // 0 completeness → will score high on opacity
+    }
+    // Non-diputat: different regime, can't score opacity
+    return null;
+  }
   const best = decls[decls.length - 1]; // Most recent
 
   // A declaration EXISTS = the politician declared.
@@ -313,8 +332,12 @@ function computeRawScores(
   ec: EfecteCàrrec | undefined,
   bormeRemuneration: RemunerationLookup,
 ): RawScores {
-  // Completeness
-  const completeness = declarationCompleteness(decls);
+  // Completeness — only score opacity for politicians with declaration obligation
+  // Diputats have obligation; alts càrrecs Generalitat have a different regime
+  const SOURCES_WITH_DECLARATION_OBLIGATION = ['parlament', '3cat'];
+  const hasDeclarationObligation = SOURCES_WITH_DECLARATION_OBLIGATION.includes(p.source)
+    || p.peer_group === 'Diputat';
+  const completeness = declarationCompleteness(decls, hasDeclarationObligation);
 
   // Years in office
   const yearsInOffice = getYearsInOffice(p);

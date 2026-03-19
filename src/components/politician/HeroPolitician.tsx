@@ -226,20 +226,28 @@ export default function HeroPolitician(props: Props) {
                 );
               })}
             </div>
-            {scoreComponents < 5 && (
-              <div className="mt-3 pt-3 border-t border-white/20">
-                <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.1em] px-2 py-1 rounded-full bg-yellow-500/10 text-yellow-700">
-                  <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                  {scoreComponents}/5 components
-                </span>
+            <div className="mt-3 pt-3 border-t border-white/20">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] uppercase tracking-[0.1em] text-foreground-subtle mr-1">Dades</span>
+                {Array.from({ length: 5 }, (_, i) => {
+                  const componentValues = [scoreAcumulacio, scoreEfecteCarrec, scoreXarxaControl, scoreOpacitat, scoreRetribucio];
+                  const hasDatum = componentValues[i] != null;
+                  return (
+                    <span
+                      key={i}
+                      className={`w-2 h-2 rounded-full ${hasDatum ? "bg-primary" : "bg-foreground-subtle/20"}`}
+                    />
+                  );
+                })}
+                <span className="text-[10px] text-foreground-subtle ml-1">{scoreComponents}/5</span>
               </div>
-            )}
+            </div>
           </div>
         )}
       </div>
 
       {/* Stats row */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-6 pt-6 border-t border-white/30">
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-3 mt-6 pt-6 border-t border-white/30">
         <div className="glass-subtle p-2 sm:p-3 text-center overflow-hidden">
           <p className="text-base sm:text-lg tabular-nums font-heading truncate">
             {positionText}
@@ -284,7 +292,7 @@ export default function HeroPolitician(props: Props) {
 
       {/* Watermark for screenshots */}
       <div className="text-right mt-2">
-        <span className="text-[8px] uppercase tracking-[0.2em] text-foreground-subtle/30">
+        <span className="text-[10px] uppercase tracking-[0.2em] text-foreground-subtle/50">
           mamellometre.cat
         </span>
       </div>

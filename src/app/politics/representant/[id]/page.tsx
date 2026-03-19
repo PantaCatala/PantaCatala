@@ -6,6 +6,11 @@ import PeerComparison from "@/components/politician/PeerComparison";
 import PatrimonyTimeline from "@/components/politician/PatrimonyTimeline";
 import BusinessTies from "@/components/politician/BusinessTies";
 import PoliticianDisclaimer from "@/components/politician/PoliticianDisclaimer";
+import { ShareButtons } from "@/components/sharing/ShareButtons";
+import { FloatingShareButton } from "@/components/sharing/FloatingShareButton";
+import Breadcrumbs from "@/components/Breadcrumbs";
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -23,9 +28,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!data) return { title: "Polític no trobat — Menjometre.cat" };
 
   const partyLabel = data.party && data.party !== "NA" ? ` (${data.party})` : "";
+  const title = `${data.name}${partyLabel} — Mamellometre | Menjometre.cat`;
+  const description = `Perfil de ${data.name}${partyLabel} al Mamellometre. Puntuació, patrimoni, vinculacions i trajectòria basats en dades públiques oficials.`;
   return {
-    title: `${data.name}${partyLabel} — Mamellometre | Menjometre.cat`,
-    description: `Perfil de ${data.name}${partyLabel} al Mamellometre. Puntuació, patrimoni, vinculacions i trajectòria basats en dades públiques oficials.`,
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      images: [{ url: `/api/og/politician?id=${id}`, width: 1200, height: 630 }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [{ url: `/api/og/politician?id=${id}`, width: 1200, height: 630 }],
+    },
   };
 }
 
@@ -110,9 +128,29 @@ export default async function PoliticianPage({ params }: Props) {
         100
       : null;
 
+  const partyLabel = politician.party && politician.party !== "NA" ? politician.party : null;
+  const shareText = `${politician.name}${partyLabel ? ` (${partyLabel})` : ""} te un score de ${politician.score_total?.toFixed(1) ?? "—"} al Mamellometre.\n#Mamellometre #TransparenciaCat`;
+  const shareUrl = `https://mamellometre.cat/politics/representant/${politician.id}`;
+  const ogImageUrl = `/api/og/politician?id=${politician.id}`;
+
+  // Format updated_at for "last updated" display
+  const updatedAt = politician.updated_at
+    ? new Date(politician.updated_at).toLocaleDateString("ca-ES", { day: "2-digit", month: "2-digit", year: "numeric" })
+    : null;
+
   return (
     <main className="min-h-screen">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+        {/* Breadcrumbs */}
+        <section className="mb-4 fade-up">
+          <Breadcrumbs items={[
+            { label: "Inici", href: "/" },
+            { label: "Partits", href: "/politics" },
+            ...(partyLabel ? [{ label: partyLabel, href: `/politics?party=${encodeURIComponent(partyLabel)}` }] : []),
+            { label: politician.name },
+          ]} />
+        </section>
+
         {/* Hero — shareable screenshot section */}
         <section className="mb-6 fade-up">
           <HeroPolitician
@@ -156,6 +194,14 @@ export default async function PoliticianPage({ params }: Props) {
           </section>
         )}
 
+        {/* Share buttons */}
+        <section className="mb-6 fade-up fade-up-delay-1">
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-foreground-subtle uppercase tracking-[0.1em]">Comparteix:</span>
+            <ShareButtons url={shareUrl} text={shareText} ogImageUrl={ogImageUrl} />
+          </div>
+        </section>
+
         {/* Peer Comparison */}
         {peerScores.length >= 5 && politician.score_total != null && (
           <section className="mb-6 fade-up fade-up-delay-2">
@@ -192,7 +238,17 @@ export default async function PoliticianPage({ params }: Props) {
         <section className="mb-8 fade-up fade-up-delay-2">
           <PoliticianDisclaimer />
         </section>
+
+        {/* Last updated timestamp */}
+        {updatedAt && (
+          <p className="text-xs text-foreground-subtle text-center">
+            Darrera actualitzacio: {updatedAt}
+          </p>
+        )}
       </div>
+
+      {/* Floating share button */}
+      <FloatingShareButton url={shareUrl} text={shareText} />
     </main>
   );
 }
