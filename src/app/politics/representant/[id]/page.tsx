@@ -235,7 +235,7 @@ export default async function PoliticianPage({ params }: Props) {
             scoreAcumulacio={politician.score_acumulacio}
             scoreRetribucio={politician.score_retribucio}
             isHighlighted={politician.is_highlighted}
-            yearsInOffice={politician.years_in_office}
+            yearsInOffice={politician.total_public_years ?? politician.years_in_office}
             salaryEur={politician.salary_eur}
             scoreComponents={politician.score_components ?? 0}
             source={politician.source}
@@ -265,7 +265,7 @@ export default async function PoliticianPage({ params }: Props) {
               acumulacio={politician.score_acumulacio}
               retribucio={politician.score_retribucio}
               scoreTotal={politician.score_total}
-              yearsInOffice={politician.years_in_office}
+              yearsInOffice={politician.total_public_years ?? politician.years_in_office}
               peerGroup={politician.peer_group ?? "Càrrec públic"}
               isDiputat={isDiputat}
               efecteData={efecte ? {
@@ -346,7 +346,7 @@ export default async function PoliticianPage({ params }: Props) {
               score={politician.score_total ?? 0}
               scoreAcumulacio={politician.score_acumulacio}
               scoreEfecteCarrec={(isDiputat || hasEfecteData) ? politician.score_efecte_carrec : null}
-              yearsInOffice={politician.years_in_office}
+              yearsInOffice={politician.total_public_years ?? politician.years_in_office}
               salaryEur={politician.salary_eur}
             />
             <div className="mt-3">
