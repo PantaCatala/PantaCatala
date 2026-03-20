@@ -13,6 +13,7 @@
 import { execSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
+import { batchUpsertPositions, type PositionInput } from "./lib/position-upsert";
 
 // ---------------------------------------------------------------------------
 // CLI flags
@@ -289,52 +290,22 @@ async function main() {
   console.log(`  Skipped (pre-${MIN_YEAR}): ${skippedOld}`);
   console.log(`  Ready to insert: ${filteredPositions}`);
 
-  // Step 4: Insert into politician_positions
+  // Step 4: Insert into politician_positions (with cross-source dedup)
   console.log("\n=== Step 4: Inserting positions ===");
   if (inserts.length === 0) {
     console.log("  No positions to insert.");
   } else {
-    const BATCH_SIZE = 100;
-    let inserted = 0;
-    let skipped = 0;
-
-    for (let i = 0; i < inserts.length; i += BATCH_SIZE) {
-      const batch = inserts.slice(i, i + BATCH_SIZE);
-      const values = batch
-        .map(
-          (r) =>
-            `(${sqlStr(r.politician_id)}, ${sqlStr(r.position)}, ${sqlStr(r.department)}, ${sqlDate(r.start_date)}, ${sqlDate(r.end_date)}, NULL, 'wikidata')`
-        )
-        .join(",\n");
-
-      const sql = `
-INSERT INTO politician_positions (politician_id, position, department, start_date, end_date, salary_eur, source)
-VALUES ${values}
-ON CONFLICT (politician_id, source, COALESCE(position,''), COALESCE(start_date, '1900-01-01')) DO NOTHING;`;
-
-      if (DRY_RUN) {
-        console.log(`[DRY-RUN] Batch ${Math.floor(i / BATCH_SIZE) + 1}: ${batch.length} rows`);
-        inserted += batch.length;
-      } else {
-        try {
-          runSQL(sql);
-          inserted += batch.length;
-        } catch {
-          // Try one by one
-          for (const r of batch) {
-            try {
-              runSQL(
-                `INSERT INTO politician_positions (politician_id, position, department, start_date, end_date, salary_eur, source) VALUES (${sqlStr(r.politician_id)}, ${sqlStr(r.position)}, ${sqlStr(r.department)}, ${sqlDate(r.start_date)}, ${sqlDate(r.end_date)}, NULL, 'wikidata') ON CONFLICT (politician_id, source, COALESCE(position,''), COALESCE(start_date, '1900-01-01')) DO NOTHING;`
-              );
-              inserted++;
-            } catch {
-              skipped++;
-            }
-          }
-        }
-      }
-    }
-    console.log(`  Inserted: ${inserted}, Skipped (dedup/error): ${skipped}`);
+    const positionInputs: PositionInput[] = inserts.map((r) => ({
+      politician_id: r.politician_id,
+      position: r.position,
+      department: r.department,
+      start_date: r.start_date,
+      end_date: r.end_date,
+      salary_eur: null,
+      source: "wikidata",
+    }));
+    const stats = batchUpsertPositions(positionInputs, DRY_RUN);
+    console.log(`  Processed: ${stats.inserted}, Skipped: ${stats.skipped}`);
   }
 
   // Step 5: Verification — check Illa

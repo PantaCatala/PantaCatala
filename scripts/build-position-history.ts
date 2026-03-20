@@ -13,6 +13,7 @@ import { execSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
 import { normalizeName } from "./lib/normalize";
+import { batchUpsertPositions, type PositionInput } from "./lib/position-upsert";
 
 // ---------------------------------------------------------------------------
 // CLI flags
@@ -606,7 +607,7 @@ function extractExpresidentsPositions(
 }
 
 // ---------------------------------------------------------------------------
-// Phase 3: Insert into politician_positions
+// Phase 3: Insert into politician_positions (with cross-source dedup)
 // ---------------------------------------------------------------------------
 function insertPositions(allPositions: PositionRow[]): void {
   console.log(`\n=== Phase 3: Inserting ${allPositions.length} positions ===`);
@@ -616,40 +617,19 @@ function insertPositions(allPositions: PositionRow[]): void {
     return;
   }
 
-  // Build batch INSERT with ON CONFLICT DO NOTHING
-  const BATCH_SIZE = 200;
-  let inserted = 0;
-  let skipped = 0;
+  // Convert to PositionInput format and use shared upsert with dedup
+  const inputs: PositionInput[] = allPositions.map((p) => ({
+    politician_id: p.politician_id,
+    position: p.position,
+    department: p.department,
+    start_date: p.start_date?.replace(/^'|'$/g, "") ?? null, // Strip SQL quotes
+    end_date: p.end_date === "NULL" ? null : p.end_date?.replace(/^'|'$/g, "") ?? null,
+    salary_eur: p.salary_eur,
+    source: p.source,
+  }));
 
-  for (let i = 0; i < allPositions.length; i += BATCH_SIZE) {
-    const batch = allPositions.slice(i, i + BATCH_SIZE);
-    const values = batch
-      .map((p) => {
-        return `(${sqlStr(p.politician_id)}, ${sqlStr(p.position)}, ${sqlStr(p.department)}, ${p.start_date}, ${p.end_date}, ${sqlNum(p.salary_eur)}, ${sqlStr(p.source)})`;
-      })
-      .join(",\n");
-
-    const sql = `
-INSERT INTO politician_positions (politician_id, position, department, start_date, end_date, salary_eur, source)
-VALUES ${values}
-ON CONFLICT (politician_id, source, COALESCE(position,''), COALESCE(start_date, '1900-01-01')) DO NOTHING;`;
-
-    if (DRY_RUN) {
-      console.log(
-        `[DRY-RUN] Batch ${Math.floor(i / BATCH_SIZE) + 1}: ${batch.length} rows`
-      );
-      inserted += batch.length;
-    } else {
-      const result = runSQL(sql);
-      // Parse INSERT count from result
-      const countMatch = result.match(/INSERT\s+\d+\s+(\d+)/);
-      const batchInserted = countMatch ? parseInt(countMatch[1], 10) : batch.length;
-      inserted += batchInserted;
-      skipped += batch.length - batchInserted;
-    }
-  }
-
-  console.log(`  Inserted: ${inserted}, Skipped (dedup): ${skipped}`);
+  const stats = batchUpsertPositions(inputs, DRY_RUN);
+  console.log(`  Processed: ${stats.inserted}, Skipped: ${stats.skipped}`);
 }
 
 // ---------------------------------------------------------------------------
