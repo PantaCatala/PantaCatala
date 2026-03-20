@@ -7,9 +7,9 @@ interface RegistryProfileProps {
 export function RegistryProfile({ entity }: RegistryProfileProps) {
   if (!entity.registry_enriched_at) return null;
 
-  const address = [
-    entity.registry_address,
-    [entity.registry_postal_code, entity.registry_municipality].filter(Boolean).join(" "),
+  // Only show municipality/province (no street address for privacy)
+  const location = [
+    entity.registry_municipality,
     entity.registry_province,
   ]
     .filter(Boolean)
@@ -83,10 +83,10 @@ export function RegistryProfile({ entity }: RegistryProfileProps) {
           </div>
         )}
 
-        {address && (
+        {location && (
           <div className="sm:col-span-2">
-            <dt className="text-foreground-subtle uppercase tracking-[0.15em]">Adreca</dt>
-            <dd className="text-foreground mt-0.5">{address}</dd>
+            <dt className="text-foreground-subtle uppercase tracking-[0.15em]">Localitat</dt>
+            <dd className="text-foreground mt-0.5">{location}</dd>
           </div>
         )}
 
@@ -106,19 +106,6 @@ export function RegistryProfile({ entity }: RegistryProfileProps) {
           </div>
         )}
 
-        {entity.registry_phone && (
-          <div>
-            <dt className="text-foreground-subtle uppercase tracking-[0.15em]">Telefon</dt>
-            <dd className="text-foreground mt-0.5">
-              <a
-                href={`tel:${entity.registry_phone}`}
-                className="text-primary hover:text-primary-light underline underline-offset-2 transition-colors"
-              >
-                {entity.registry_phone}
-              </a>
-            </dd>
-          </div>
-        )}
 
         {entity.registry_fundadors && (
           <div className="sm:col-span-2">

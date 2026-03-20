@@ -11,7 +11,7 @@ const CONFIDENCE_COLORS: Record<string, string> = {
 };
 
 export function EntityContact({ entity }: EntityContactProps) {
-  const hasData = entity.website || entity.email || entity.phone ||
+  const hasData = entity.website ||
     entity.org_type || entity.org_description || entity.member_count ||
     entity.classification_general || entity.registration_date;
 
@@ -42,26 +42,6 @@ export function EntityContact({ entity }: EntityContactProps) {
                 className="text-primary hover:text-primary-light underline underline-offset-2 transition-colors"
               >
                 {entity.website.replace(/^https?:\/\//, "")}
-              </a>
-            </dd>
-          </div>
-        )}
-        {entity.email && (
-          <div>
-            <dt className="text-foreground-subtle uppercase tracking-[0.15em]">Email</dt>
-            <dd className="text-foreground mt-0.5">
-              <a href={`mailto:${entity.email}`} className="text-primary hover:text-primary-light underline underline-offset-2 transition-colors">
-                {entity.email}
-              </a>
-            </dd>
-          </div>
-        )}
-        {entity.phone && (
-          <div>
-            <dt className="text-foreground-subtle uppercase tracking-[0.15em]">Telefon</dt>
-            <dd className="text-foreground mt-0.5">
-              <a href={`tel:${entity.phone}`} className="text-primary hover:text-primary-light underline underline-offset-2 transition-colors">
-                {entity.phone}
               </a>
             </dd>
           </div>
