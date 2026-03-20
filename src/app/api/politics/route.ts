@@ -20,11 +20,12 @@ export async function GET(request: NextRequest) {
   if (view === "parties") {
     const { data, error } = await supabase
       .from("party_scores")
-      .select("*")
-      .order("idx_menjometre", { ascending: false, nullsFirst: false });
+      .select("id, party, entity_slug, politician_count, median_years_in_office, median_salary, total_salary_mass, active_count")
+      .order("total_salary_mass", { ascending: false, nullsFirst: false });
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500, headers: CORS_HEADERS });
+      console.error("Politics API error (parties):", error.message);
+      return NextResponse.json({ error: "Error intern del servidor" }, { status: 500, headers: CORS_HEADERS });
     }
 
     return NextResponse.json({ parties: data }, { headers: CORS_HEADERS });
@@ -32,25 +33,26 @@ export async function GET(request: NextRequest) {
 
   if (view === "politicians") {
     const party = sp.get("party");
-    const limit = Math.min(Math.max(1, parseInt(sp.get("limit") ?? "50", 10) || 50), 500);
-    const sortBy = sp.get("sort_by") ?? "score_total";
+    const limit = Math.min(Math.max(1, parseInt(sp.get("limit") ?? "50", 10) || 50), 1000);
+    const sortBy = sp.get("sort_by") ?? "years_in_office";
 
     let query = supabase
       .from("politicians")
-      .select("id, name, party, peer_group, position, department, salary_eur, score_opacitat, score_xarxa_control, score_efecte_carrec, score_acumulacio, score_retribucio, score_total, is_highlighted, years_in_office, source")
+      .select("id, name, party, peer_group, position, department, salary_eur, score_total, years_in_office, accumulated_years, source")
       .not("score_total", "is", null);
 
     if (party) {
       query = query.eq("party", party);
     }
 
-    const validSorts = ["score_total", "score_acumulacio", "score_efecte_carrec", "score_xarxa_control", "salary_eur", "years_in_office"];
-    const sortField = validSorts.includes(sortBy) ? sortBy : "score_total";
+    const validSorts = ["years_in_office", "salary_eur"];
+    const sortField = validSorts.includes(sortBy) ? sortBy : "years_in_office";
     query = query.order(sortField, { ascending: false, nullsFirst: false }).limit(limit);
 
     const { data, error } = await query;
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500, headers: CORS_HEADERS });
+      console.error("Politics API error (politicians):", error.message);
+      return NextResponse.json({ error: "Error intern del servidor" }, { status: 500, headers: CORS_HEADERS });
     }
 
     return NextResponse.json({ politicians: data }, {

@@ -2,15 +2,26 @@ import { createServerClient } from "@/lib/supabase/server";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import HeroPolitician from "@/components/politician/HeroPolitician";
+
+function displayName(name: string): string {
+  if (name !== name.toUpperCase() || name.length <= 3) return name;
+  return name
+    .toLowerCase()
+    .replace(/(^|\s|'|-)\p{L}/gu, (c) => c.toUpperCase())
+    .replace(/\b(De|Del|Dels|La|Les|El|Els|D|L|I)\b/g, (m) => m.toLowerCase())
+    .replace(/^./, (c) => c.toUpperCase());
+}
 import PatrimonyTimeline from "@/components/politician/PatrimonyTimeline";
 import BusinessTies from "@/components/politician/BusinessTies";
 import ScoreBreakdownPolitician from "@/components/politician/ScoreBreakdownPolitician";
+import PositionHistory from "@/components/politician/PositionHistory";
 import PoliticianDisclaimer from "@/components/politician/PoliticianDisclaimer";
 import { PoliticianShareCard } from "@/components/sharing/PoliticianShareCard";
 import { ShareButtons } from "@/components/sharing/ShareButtons";
 import { FloatingShareButton } from "@/components/sharing/FloatingShareButton";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { Header } from "@/components/layout/Header";
+import { PARTY_LOGOS } from "@/lib/political/party-entity-mapping";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -36,35 +47,29 @@ interface EfecteData {
 interface NarrativeInput {
   yearsInOffice: number | null;
   conflictCount: number;
-  scoreOpacitat: number | null;
   salaryEur: number | null;
 }
 
 function buildNarrative(input: NarrativeInput, efecte: EfecteData | null): string {
   const parts: string[] = [];
 
-  // Patrimony change (if available) — most impactful
+  // Years in office — core "menjometre" concept
+  if (input.yearsInOffice != null && input.yearsInOffice > 5) {
+    parts.push(`${input.yearsInOffice.toFixed(0)} anys-càrrec`);
+  }
+
+  // Patrimony change (if available)
   if (efecte?.change_eur != null && efecte.change_eur !== 0) {
     const sign = efecte.change_eur > 0 ? "+" : "-";
     const amount = formatEurosNarrative(efecte.change_eur);
     parts.push(`Patrimoni ${sign}${amount} durant el mandat`);
   }
 
-  // Years in office (if significant)
-  if (input.yearsInOffice != null && input.yearsInOffice > 5) {
-    parts.push(`${input.yearsInOffice.toFixed(0)} anys en càrrecs públics`);
-  }
-
   // BORME ties (if any)
   if (input.conflictCount > 0) {
     parts.push(
-      `${input.conflictCount} vincle${input.conflictCount > 1 ? "s" : ""} empresarial${input.conflictCount > 1 ? "s" : ""} amb fons públics`
+      `${input.conflictCount} vincle${input.conflictCount > 1 ? "s" : ""} empresarial${input.conflictCount > 1 ? "s" : ""}`
     );
-  }
-
-  // High opacity
-  if (input.scoreOpacitat != null && input.scoreOpacitat >= 80) {
-    parts.push("Declaració patrimonial incompleta");
   }
 
   return parts.join(" \u00b7 ");
@@ -82,8 +87,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!data) return { title: "Polític no trobat — Menjometre.cat" };
 
   const partyLabel = data.party && data.party !== "NA" ? ` (${data.party})` : "";
-  const title = `${data.name}${partyLabel} — Càrrecs Públics | Menjometre.cat`;
-  const description = `Perfil de dades públiques de ${data.name}${partyLabel}. Puntuació, patrimoni, vinculacions i trajectòria basats en dades públiques oficials.`;
+  const cleanName = displayName(data.name);
+  const title = `${cleanName}${partyLabel} — Càrrecs Públics | Menjometre.cat`;
+  const description = `Perfil de dades públiques de ${cleanName}${partyLabel}. Puntuació, patrimoni, vinculacions i trajectòria basats en dades públiques oficials.`;
   return {
     title,
     description,
@@ -106,9 +112,9 @@ export default async function PoliticianPage({ params }: Props) {
   const supabase = createServerClient();
 
   // Fetch all data in parallel
-  const [politicianRes, declarationsRes, conflictsRes, efecteRes] =
+  const [politicianRes, declarationsRes, conflictsRes, efecteRes, positionsRes] =
     await Promise.all([
-      supabase.from("politicians").select("*").eq("id", id).single(),
+      supabase.from("politicians").select("id, name, party, party_history, peer_group, position, department, appointment_date, cessation_date, score_total, score_opacitat, score_xarxa_control, score_efecte_carrec, score_acumulacio, score_retribucio, is_highlighted, years_in_office, salary_eur, score_components, source, updated_at, total_public_years, total_public_years_pctl, accumulated_years, accumulated_years_pctl").eq("id", id).single(),
       supabase
         .from("political_declarations")
         .select("*")
@@ -116,7 +122,7 @@ export default async function PoliticianPage({ params }: Props) {
         .order("legislature", { ascending: true }),
       supabase
         .from("political_conflicts")
-        .select("*, entities!political_conflicts_entity_id_fkey(slug)")
+        .select("*")
         .eq("politician_id", id)
         .order("total_public_funds", { ascending: false, nullsFirst: false }),
       supabase
@@ -124,26 +130,64 @@ export default async function PoliticianPage({ params }: Props) {
         .select("*")
         .eq("politician_id", id)
         .maybeSingle(),
+      supabase
+        .from("politician_positions")
+        .select("id, position, department, start_date, end_date, salary_eur, source")
+        .eq("politician_id", id)
+        .order("start_date", { ascending: false }),
     ]);
 
   const politician = politicianRes.data;
   if (!politician) notFound();
 
-  const declarations = declarationsRes.data ?? [];
-  const conflicts = conflictsRes.data ?? [];
+  const rawDeclarations = declarationsRes.data ?? [];
+  const rawConflicts = conflictsRes.data ?? [];
+
+  // Deduplicate declarations by legislature — keep best source per legislature
+  // Priority: live > wayback > 3cat (live has most detailed/accurate data)
+  const SOURCE_PRIORITY: Record<string, number> = { live: 3, wayback: 2, "3cat": 1 };
+  const declByLeg = new Map<number, typeof rawDeclarations[0]>();
+  for (const d of rawDeclarations) {
+    const existing = declByLeg.get(d.legislature);
+    const dPrio = SOURCE_PRIORITY[d.source] ?? 0;
+    const existPrio = existing ? (SOURCE_PRIORITY[existing.source] ?? 0) : -1;
+    if (!existing || dPrio > existPrio) {
+      declByLeg.set(d.legislature, d);
+    }
+  }
+  const declarations = [...declByLeg.values()].sort((a, b) => a.legislature - b.legislature);
+  const positions = positionsRes.data ?? [];
   const efecte = efecteRes.data;
+
+  // Resolve entity slugs for conflicts (no FK exists, so look up separately)
+  let conflicts = rawConflicts;
+  const entityIds = [...new Set(rawConflicts.map(c => c.entity_id).filter(Boolean))];
+  if (entityIds.length > 0) {
+    const { data: entitySlugs } = await supabase
+      .from("entities")
+      .select("id, slug")
+      .in("id", entityIds);
+    const slugMap = new Map((entitySlugs ?? []).map(e => [e.id, e.slug]));
+    conflicts = rawConflicts.map(c => ({
+      ...c,
+      entities: c.entity_id && slugMap.has(c.entity_id) ? { slug: slugMap.get(c.entity_id)! } : null,
+    }));
+  }
 
   const partyLabel = politician.party && politician.party !== "NA" ? politician.party : null;
   const shareText = `${politician.name}${partyLabel ? ` (${partyLabel})` : ""} — perfil de dades públiques al Menjometre.\n#Menjometre #TransparènciaCat`;
   const shareUrl = `https://menjometre.cat/politics/representant/${politician.id}`;
   const ogImageUrl = `/api/og/politician?id=${politician.id}`;
 
-  // Build narrative line
+  const isDiputat = ['parlament', '3cat'].includes(politician.source) || politician.peer_group === 'Diputat';
+  const hasEfecteData = efecte != null && efecte.change_eur != null;
+
+  // Build narrative line — prefer total_public_years (merged intervals) over years_in_office
+  const narrativeYears = politician.total_public_years ?? politician.years_in_office;
   const narrative = buildNarrative(
     {
-      yearsInOffice: politician.years_in_office,
+      yearsInOffice: narrativeYears,
       conflictCount: conflicts.length,
-      scoreOpacitat: politician.score_opacitat,
       salaryEur: politician.salary_eur,
     },
     efecte ? { change_eur: efecte.change_eur, earliest_net: efecte.earliest_net, latest_net: efecte.latest_net } : null
@@ -155,7 +199,6 @@ export default async function PoliticianPage({ params }: Props) {
     : null;
 
   const hasPatrimony = declarations.length >= 2;
-  const hasBusinessTies = conflicts.length > 0;
   const hasScore = politician.score_total != null;
 
   return (
@@ -179,6 +222,7 @@ export default async function PoliticianPage({ params }: Props) {
             name={politician.name}
             party={politician.party}
             partyHistory={politician.party_history ?? null}
+            partyLogoSrc={partyLabel ? (PARTY_LOGOS[partyLabel] ?? null) : null}
             peerGroup={politician.peer_group}
             position={politician.position}
             department={politician.department}
@@ -187,7 +231,7 @@ export default async function PoliticianPage({ params }: Props) {
             scoreTotal={politician.score_total}
             scoreOpacitat={politician.score_opacitat}
             scoreXarxaControl={politician.score_xarxa_control}
-            scoreEfecteCarrec={politician.score_efecte_carrec}
+            scoreEfecteCarrec={(isDiputat || hasEfecteData) ? politician.score_efecte_carrec : null}
             scoreAcumulacio={politician.score_acumulacio}
             scoreRetribucio={politician.score_retribucio}
             isHighlighted={politician.is_highlighted}
@@ -211,14 +255,7 @@ export default async function PoliticianPage({ params }: Props) {
           </section>
         )}
 
-        {/* 3. Vincles Privats — also juicy */}
-        {hasBusinessTies && (
-          <section className="mb-6 fade-up fade-up-delay-2">
-            <BusinessTies conflicts={conflicts} />
-          </section>
-        )}
-
-        {/* 4. Score breakdown — detailed 5-component analysis */}
+        {/* 3. Score breakdown — 2 scored components */}
         {hasScore && (
           <section className="mb-6 fade-up fade-up-delay-2">
             <ScoreBreakdownPolitician
@@ -228,11 +265,72 @@ export default async function PoliticianPage({ params }: Props) {
               acumulacio={politician.score_acumulacio}
               retribucio={politician.score_retribucio}
               scoreTotal={politician.score_total}
+              yearsInOffice={politician.years_in_office}
+              peerGroup={politician.peer_group ?? "Càrrec públic"}
+              isDiputat={isDiputat}
+              efecteData={efecte ? {
+                earliestNet: efecte.earliest_net,
+                latestNet: efecte.latest_net,
+                changeEur: efecte.change_eur,
+                earliestLegislature: efecte.earliest_legislature,
+                latestLegislature: efecte.latest_legislature,
+                changePct: efecte.change_pct,
+                estimatedSalaryTotal: efecte.estimated_salary_total,
+                efecteRatio: efecte.efecte_ratio,
+              } : null}
+              conflictSummary={(() => {
+                const priv = conflicts.filter(c => !c.is_institutional);
+                const top = priv[0]; // already sorted by total_public_funds DESC
+                return {
+                  privateTies: priv.length,
+                  institutionalTies: conflicts.filter(c => c.is_institutional).length,
+                  topCompanyName: top?.company_name ?? null,
+                  topCompanyFunds: top?.total_public_funds ?? null,
+                };
+              })()}
+              declarationCategories={declarations.length > 0 ? (() => {
+                const d = declarations[declarations.length - 1];
+                const hasRealEstate = (d.real_estate_count > 0 || d.real_estate_total > 0);
+                const hasFinancial = d.financial_assets_total > 0;
+                const hasVehicles = d.vehicles_count > 0;
+                const hasDebtInfo = d.debts_total > 0 || d.total_patrimony_net < d.total_assets;
+                return {
+                  hasRealEstate,
+                  hasFinancial,
+                  hasVehicles,
+                  hasDebtInfo,
+                  totalFilled: [hasRealEstate, hasFinancial, hasVehicles, hasDebtInfo].filter(Boolean).length,
+                };
+              })() : null}
+              politicianName={politician.name}
             />
           </section>
         )}
 
-        {/* 5. Social share card */}
+        {/* 4. Trajectòria de càrrecs */}
+        <section className="mb-6 fade-up fade-up-delay-2">
+          <PositionHistory
+            positions={positions}
+            totalPublicYears={politician.total_public_years}
+            totalPublicYearsPctl={politician.total_public_years_pctl}
+            accumulatedYears={politician.accumulated_years}
+            accumulatedYearsPctl={politician.accumulated_years_pctl}
+            fallbackPosition={politician.position}
+            fallbackDepartment={politician.department}
+            fallbackAppointmentDate={politician.appointment_date}
+            fallbackCessationDate={politician.cessation_date}
+            fallbackSalaryEur={politician.salary_eur}
+            fallbackSource={politician.source}
+            peerGroup={politician.peer_group ?? "Carrec public"}
+          />
+        </section>
+
+        {/* 5. Vincles Empresarials — always visible */}
+        <section className="mb-6 fade-up fade-up-delay-2">
+          <BusinessTies conflicts={conflicts} />
+        </section>
+
+        {/* 6. Social share card */}
         {hasScore && (
           <section className="mb-6 fade-up fade-up-delay-2">
             <div className="flex items-baseline justify-between mb-4">
@@ -243,16 +341,13 @@ export default async function PoliticianPage({ params }: Props) {
             <PoliticianShareCard
               name={politician.name}
               party={partyLabel}
+              partyLogoSrc={partyLabel ? (PARTY_LOGOS[partyLabel] ?? null) : null}
               position={politician.source === "parlament" ? "Diputat/da" : politician.position ?? politician.peer_group}
               score={politician.score_total ?? 0}
+              scoreAcumulacio={politician.score_acumulacio}
+              scoreEfecteCarrec={(isDiputat || hasEfecteData) ? politician.score_efecte_carrec : null}
               yearsInOffice={politician.years_in_office}
-              narrative={narrative}
-              scoreComponents={{
-                acumulacio: politician.score_acumulacio,
-                efecteCarrec: politician.score_efecte_carrec,
-                xarxaControl: politician.score_xarxa_control,
-                opacitat: politician.score_opacitat,
-              }}
+              salaryEur={politician.salary_eur}
             />
             <div className="mt-3">
               <ShareButtons url={shareUrl} text={shareText} ogImageUrl={ogImageUrl} />
@@ -260,7 +355,7 @@ export default async function PoliticianPage({ params }: Props) {
           </section>
         )}
 
-        {/* 6. Disclaimer — always last */}
+        {/* 7. Disclaimer — always last */}
         <section className="mb-8 fade-up fade-up-delay-2">
           <PoliticianDisclaimer />
         </section>

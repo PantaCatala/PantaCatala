@@ -14,6 +14,7 @@ import { config } from "dotenv";
 import { execSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
+import { normalizeName } from "./lib/normalize";
 
 config({ path: ".env.local" });
 
@@ -122,16 +123,6 @@ interface BormeMatch {
 // ============================================================
 // Helpers
 // ============================================================
-
-function normalizeName(name: string): string {
-  return name
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^A-Z0-9]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
 
 function parseSalaryString(s: string | undefined): number | null {
   if (!s) return null;

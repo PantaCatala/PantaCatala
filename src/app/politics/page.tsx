@@ -1,13 +1,16 @@
 import { createServerClient } from "@/lib/supabase/server";
 import { Metadata } from "next";
 import { Header } from "@/components/layout/Header";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import PartyRanking from "@/components/politics/PartyRanking";
+import { PartyChart } from "@/components/politics/PartyChart";
 import PoliticianTable from "@/components/politics/PoliticianTable";
+import { AppointeesTimeline } from "@/components/politics/AppointeesTimeline";
 
 export const metadata: Metadata = {
-  title: "Índex dels Partits — Càrrecs Públics | Menjometre.cat",
+  title: "Partits Polítics — Càrrecs Públics | Menjometre.cat",
   description:
-    "Índex de professionalització, transparència patrimonial i vinculacions dels partits polítics catalans. Dades obertes, patrons estadístics, sense judicis.",
+    "Dades agregades dels partits polítics catalans: càrrecs públics, anys en càrrec, retribucions i massa salarial.",
 };
 
 interface PartyScore {
@@ -15,27 +18,10 @@ interface PartyScore {
   party: string;
   entity_slug: string | null;
   politician_count: number;
-  idx_professionalization: number;
-  idx_enrichment: number;
-  idx_influence: number;
-  idx_opacity: number;
-  idx_pes_institucional: number;
-  idx_vinculacions: number;
-  idx_incompletesa: number;
-  idx_menjometre: number;
   median_years_in_office: number;
-  pct_professional_politician: number;
-  median_continuity: number;
-  median_efecte_ratio: number;
-  pct_enrichment_outlier: number;
-  private_ties_per_capita: number;
-  institutional_seats_per_capita: number;
-  controlled_funds_per_capita: number;
-  median_declaration_completeness: number;
-  pct_incomplete_declaration: number;
   median_salary: number;
   total_salary_mass: number;
-  pct_highlighted: number;
+  active_count: number;
 }
 
 interface Politician {
@@ -46,12 +32,6 @@ interface Politician {
   position: string | null;
   department: string | null;
   score_total: number;
-  score_acumulacio: number | null;
-  score_efecte_carrec: number | null;
-  score_xarxa_control: number | null;
-  score_opacitat: number | null;
-  score_retribucio: number | null;
-  is_highlighted: boolean;
   years_in_office: number | null;
   salary_eur: number | null;
   source: string;
@@ -60,63 +40,138 @@ interface Politician {
 export default async function PoliticsPage() {
   const supabase = createServerClient();
 
-  const [partiesRes, politiciansRes] = await Promise.all([
+  const [partiesRes, politiciansRes, timelineRes] = await Promise.all([
     supabase
       .from("party_scores")
-      .select("*")
-      .order("idx_menjometre", { ascending: false, nullsFirst: false }),
+      .select("id, party, entity_slug, politician_count, median_years_in_office, median_salary, total_salary_mass, active_count")
+      .order("total_salary_mass", { ascending: false, nullsFirst: false }),
     supabase
       .from("politicians")
       .select(
-        "id, name, party, peer_group, position, department, score_total, score_acumulacio, score_efecte_carrec, score_xarxa_control, score_opacitat, score_retribucio, is_highlighted, years_in_office, salary_eur, source"
+        "id, name, party, peer_group, position, department, score_total, years_in_office, accumulated_years, salary_eur, source"
       )
       .not("score_total", "is", null)
-      .order("score_total", { ascending: false, nullsFirst: false })
-      .limit(50),
+      .order("years_in_office", { ascending: false, nullsFirst: false })
+      .limit(200),
+    supabase.rpc("appointees_by_year_and_govern"),
   ]);
 
   const parties: PartyScore[] = partiesRes.data ?? [];
   const politicians: Politician[] = politiciansRes.data ?? [];
-  // Build unique party list from party_scores (complete) rather than limited politician query
-  const partyNames = parties.map((p) => p.party).sort();
+  const partyNames = [...parties].sort((a, b) => b.active_count - a.active_count).map((p) => p.party);
+  const timelineData = (timelineRes.data ?? []) as { year: number; govern: string; count: number }[];
+  const totalPoliticians = parties.reduce((s, p) => s + p.politician_count, 0);
 
   return (
     <>
       <Header />
       <main className="min-h-screen">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-        {/* Hero */}
-        <header className="text-center mb-12 fade-up">
-          <p className="text-xs uppercase tracking-[0.2em] text-foreground-muted mb-3">
-            Càrrecs Públics
+        {/* Breadcrumbs + Title */}
+        <div className="fade-up">
+          <Breadcrumbs items={[{ label: "Inici", href: "/" }, { label: "Partits" }]} />
+
+          <header className="mb-8">
+            <h1 className="font-heading text-3xl sm:text-4xl font-bold">
+              Partits polítics
+            </h1>
+            <p className="text-foreground-muted mt-1">
+              {totalPoliticians} càrrecs públics documentats
+            </p>
+          </header>
+        </div>
+
+        {/* Party Chart */}
+        <section className="glass p-5 sm:p-6 glass-in mb-8 fade-up fade-up-delay-1">
+          <div className="flex items-center justify-between mb-1">
+            <h2 className="font-heading text-lg sm:text-xl font-semibold">
+              Nòmina pública per partit
+            </h2>
+          </div>
+          <p className="text-xs text-foreground-subtle mb-4">
+            Diputats, alts càrrecs, directors generals i eventuals amb retribució pública documentada. Fonts: Parlament, Portal de Transparència, Gobierto.
           </p>
-          <h1 className="font-heading text-4xl sm:text-5xl lg:text-6xl font-bold leading-[0.9] mb-4">
-            Índex dels{" "}
-            <span className="text-primary">Partits</span>
-          </h1>
-          <p className="text-foreground-muted max-w-2xl mx-auto text-sm sm:text-base leading-relaxed">
-            Patrons estadístics agregats sobre professionalització, transparència
-            patrimonial i xarxes d&apos;influència institucional.
-            No implica conducta irregular de cap partit ni dels seus representants.
-          </p>
-        </header>
+          <PartyChart parties={parties} />
+        </section>
 
         {/* Party Rankings */}
-        <section className="mb-16 fade-up fade-up-delay-1">
+        <section className="glass p-5 sm:p-6 glass-in mb-8 fade-up fade-up-delay-1">
+          <div className="flex items-center justify-between mb-1">
+            <h2 className="font-heading text-lg sm:text-xl font-semibold">
+              Rànquing de partits
+            </h2>
+          </div>
+          <p className="text-xs text-foreground-subtle mb-4">
+            Ordenats per massa salarial total documentada.
+          </p>
           <PartyRanking parties={parties} />
         </section>
 
+        {/* Appointees Timeline */}
+        {timelineData.length > 0 && (
+          <section className="glass p-5 sm:p-6 glass-in mb-8 fade-up fade-up-delay-2">
+            <div className="flex items-center justify-between mb-1">
+              <h2 className="font-heading text-lg sm:text-xl font-semibold">
+                Nomenaments per any i govern
+              </h2>
+            </div>
+            <p className="text-xs text-foreground-subtle mb-4">
+              Persones nomenades per any. Color = govern que va fer el nomenament (franja lateral = soci de coalició). Deduplicat: cada persona compta una sola vegada per any.
+            </p>
+            <AppointeesTimeline data={timelineData} />
+          </section>
+        )}
+
         {/* Top Politicians */}
-        <section className="fade-up fade-up-delay-2">
-          <div className="flex items-baseline justify-between mb-6">
-            <h2 className="font-heading text-2xl sm:text-3xl font-semibold">
+        <section className="glass p-5 sm:p-6 glass-in mb-8 fade-up fade-up-delay-2">
+          <div className="flex items-center justify-between mb-1">
+            <h2 className="font-heading text-lg sm:text-xl font-semibold">
               Càrrecs destacats
             </h2>
             <span className="text-xs uppercase tracking-[0.15em] text-foreground-muted">
-              Per score total
+              Per anys-càrrec
             </span>
           </div>
-          <PoliticianTable politicians={politicians} parties={partyNames} />
+          <p className="text-xs text-foreground-subtle mb-4">
+            Dades: Parlament, Portal de Transparència, Gobierto, DOGC. Ordenat per anys acumulats.
+          </p>
+          <PoliticianTable politicians={politicians} parties={partyNames} initialSort="years_in_office" />
+        </section>
+        {/* Sources & Disclaimer */}
+        <section className="glass-subtle p-5 sm:p-6 mb-8 fade-up fade-up-delay-2">
+          <h3 className="font-heading text-sm font-semibold mb-3">Fonts de dades oficials</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-foreground-muted">
+            <a href="https://www.parlament.cat" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">
+              Parlament de Catalunya — diputats i retribucions
+            </a>
+            <a href="https://analisi.transparenciacatalunya.cat/dataset/x9au-abcn" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">
+              Portal de Transparència — retribucions alts càrrecs
+            </a>
+            <a href="https://analisi.transparenciacatalunya.cat/dataset/vdss-2ppz" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">
+              Portal de Transparència — activitats alts càrrecs
+            </a>
+            <a href="https://analisi.transparenciacatalunya.cat/dataset/62n8-i8x7" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">
+              Portal de Transparència — directius sector públic
+            </a>
+            <a href="https://analisi.transparenciacatalunya.cat/dataset/ej77-hz8x" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">
+              Portal de Transparència — històric presidents i consellers
+            </a>
+            <a href="https://direcciopublica.transparencia.gencat.cat" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">
+              Direcció Pública — Generalitat de Catalunya
+            </a>
+            <a href="https://analisi.transparenciacatalunya.cat/dataset/rhe4-23ak" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">
+              Portal de Transparència — compensació expresidents
+            </a>
+            <a href="https://dogc.gencat.cat" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">
+              DOGC — Diari Oficial de la Generalitat de Catalunya
+            </a>
+          </div>
+          <p className="text-[10px] text-foreground-subtle mt-4 leading-relaxed">
+            Totes les dades provenen de fonts públiques oficials i registres de transparència.
+            Les retribucions corresponen a la retribució bruta anual prevista del darrer càrrec documentat.
+            La mètrica &quot;anys&quot; és el total agregat de la durada de cada càrrec (càrrecs simultanis sumen).
+            Menjometre no emet judicis de valor — només presenta dades públiques de forma estructurada.
+          </p>
         </section>
       </div>
     </main>

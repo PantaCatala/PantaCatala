@@ -13,6 +13,7 @@
 import { execSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
+import { normalizeName } from "./lib/normalize";
 
 // ---------------------------------------------------------------------------
 // CLI flags
@@ -50,16 +51,6 @@ function runSQL(sql: string): string {
     console.error(`SQL error: ${e.stderr || e.message}`);
     throw e;
   }
-}
-
-function normalizeName(name: string): string {
-  return name
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^A-Z0-9]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 function executeBatch(statements: string[]): void {
@@ -308,7 +299,9 @@ function resolveParty(departmentId: number, startDate: string): string | null {
   const govern = getGovernPeriod(startDate);
   if (!govern) return null;
 
-  const juntsExit = new Date("2022-10-15");
+  // Junts left government on 2022-10-07 (cessament consellers Junts).
+  // Replacements were appointed from 2022-10-10 onwards — all ERC.
+  const juntsExit = new Date("2022-10-07");
   const startD = new Date(startDate);
 
   switch (govern) {
@@ -321,7 +314,7 @@ function resolveParty(departmentId: number, startDate: string): string | null {
 
     case "aragones":
       // Before Junts exit: check both Junts and ERC depts
-      if (startD < juntsExit) {
+      if (startD <= juntsExit) {
         if (ARAGONES_JUNTS_DEPTS.has(departmentId)) return "Junts";
         if (ARAGONES_ERC_DEPTS.has(departmentId)) return "ERC";
       } else {

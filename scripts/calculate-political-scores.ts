@@ -1,19 +1,18 @@
 /**
  * calculate-political-scores.ts
  *
- * Computes 5-component political scoring using peer-group percentile comparison.
+ * Computes political scoring using peer-group percentile comparison.
  * Detects outliers — does NOT criminalise. Most politicians will score low.
  *
- * Components (weighted, 4 total):
- *   1. Acumulació Temporal (30%)   — Years living from public funds
- *   2. Xarxa de Control   (30%)   — Private ties + institutional accumulation (clientelism core signal)
- *   3. Efecte Càrrec      (27.5%) — Patrimony growth vs expected savings
- *   4. Opacitat           (12.5%) — Declaration completeness vs peers
+ * Scoring model:
+ *   Diputats:     60% Acumulació + 40% Variació Patrimonial
+ *   Non-diputats: 100% Acumulació
  *
- * Retribució eliminated: salary set by law/decree, not personal choice.
- * Already captured by Efecte Càrrec (patrimony change vs expected savings from salary).
+ * Informational (kept in DB but NOT in score_total):
+ *   - Vincles Empresarials (score_xarxa_control)
+ *   - Completesa Declarativa (score_opacitat) — flawed metric, see notes
  *
- * "Destacat" flag: ≥3 components, ≥2 in top 10% OR 1 in top 2%
+ * "Destacat" flag: top 10% of score_total within peer_group
  *
  * Usage:
  *   npx tsx scripts/calculate-political-scores.ts
@@ -24,19 +23,7 @@
 import { execSync } from "child_process";
 import { readFileSync, existsSync } from "fs";
 import { join } from "path";
-
-// ---------------------------------------------------------------------------
-// Name normalization (must match import-political-data.ts)
-// ---------------------------------------------------------------------------
-function normalizeName(name: string): string {
-  return name
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^A-Z0-9]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+import { normalizeName } from "./lib/normalize";
 
 const args = process.argv.slice(2);
 const DRY_RUN = args.includes("--dry-run");
@@ -74,14 +61,6 @@ function percentile(value: number, allValues: number[]): number {
   if (allValues.length === 0) return 0;
   const below = allValues.filter(v => v < value).length;
   return (below / allValues.length) * 100;
-}
-
-function iqr(values: number[]): { q1: number; q3: number; iqr: number } {
-  const sorted = [...values].sort((a, b) => a - b);
-  const n = sorted.length;
-  const q1 = sorted[Math.floor(n * 0.25)];
-  const q3 = sorted[Math.floor(n * 0.75)];
-  return { q1, q3, iqr: q3 - q1 };
 }
 
 // ---------------------------------------------------------------------------
@@ -706,20 +685,25 @@ function main() {
   }
 
   // ---- Phase 3: Compute percentile scores ----
-  const WEIGHTS = {
-    acumulacio: 0.30,
-    xarxa_control: 0.30,
-    efecte_carrec: 0.275,
-    opacitat: 0.125,
-    // Retribució eliminated: salary is set by law/decree, not personal choice.
-    // Already captured implicitly by Efecte Càrrec (patrimony vs expected savings).
-  };
+  //
+  // Scoring model (simplified):
+  //   Diputats:     60% Acumulació + 40% Variació Patrimonial
+  //   Non-diputats: 100% Acumulació
+  //
+  // Vincles Empresarials and Completesa Declarativa are kept as informational
+  // data in the DB but do NOT contribute to score_total.
+  //
+  // No confidence discount: each peer group gets the components it can have,
+  // without penalty for "missing" data that doesn't apply.
+
+  const SOURCES_WITH_PATRIMONY = ['parlament', '3cat'];
 
   const updates: string[] = [];
   const allScores: Array<{
     id: string;
     name: string;
     party: string;
+    peerGroup: string;
     total: number;
     components: number;
     isHighlighted: boolean;
@@ -739,62 +723,59 @@ function main() {
       ? dist
       : groupDistributions.get('Altres alts càrrecs') || dist;
 
-    // 1. Opacitat (10%) — inverse of completeness vs peers
+    // Opacitat — kept as informational, NOT in score_total
     let scoreOpacitat: number | null = null;
     if (raw.completeness != null && effectiveDist.completeness.length >= 3) {
-      // If all peers have same completeness → score 0 for everyone
       const allSame = new Set(effectiveDist.completeness).size === 1;
-      if (allSame) {
-        scoreOpacitat = 0;
-      } else {
-        // Inverse percentile: lower completeness = higher opacity score
-        scoreOpacitat = 100 - percentile(raw.completeness, effectiveDist.completeness);
-      }
+      scoreOpacitat = allSame ? 0 : 100 - percentile(raw.completeness, effectiveDist.completeness);
     }
 
-    // 2. Xarxa de Control (30%) — private ties + institutional accumulation
+    // Xarxa de Control — kept as informational, NOT in score_total
     let scoreXarxa: number;
     {
-      // Private ties: percentile among all politicians
       const privateScore = raw.privateTieScore > 0
         ? Math.min(100, percentile(raw.privateTieScore, allPrivateTieScores))
         : 0;
-
-      // Institutional accumulation: 1=normal(0), 2=10, 3=25, 4+=50
       let instAccumScore = 0;
       if (raw.institutionalCount >= 4) instAccumScore = 50;
       else if (raw.institutionalCount === 3) instAccumScore = 25;
       else if (raw.institutionalCount === 2) instAccumScore = 10;
-
       scoreXarxa = Math.max(privateScore, instAccumScore);
     }
 
-    // 3. Efecte Càrrec (27.5%) — percentile of salt_percentil among all with 2+ declarations
-    //    If salt_percentil available (v2), use it; else fall back to efecte_ratio
+    // Efecte Càrrec (Variació Patrimonial) — for diputats and anyone with patrimony data
     let scoreEfecte: number | null = null;
     const ec = efecteCàrrec.get(p.id);
-    if (ec?.salt_percentil != null) {
-      // Use salt_percentil: percentile among ALL politicians with salt_percentil data
-      const allSalts = [...efecteCàrrec.values()]
-        .map(e => e.salt_percentil)
-        .filter((v): v is number => v != null);
-      if (allSalts.length >= 3) {
-        scoreEfecte = percentile(ec.salt_percentil, allSalts);
-      }
-    } else if (raw.efecteRatio != null && effectiveDist.efecteRatio.length >= 3) {
-      // Legacy fallback
-      if (raw.efecteRatio <= 0) {
-        scoreEfecte = 0;
-      } else {
-        const allSame = new Set(effectiveDist.efecteRatio).size === 1;
-        scoreEfecte = allSame ? 0 : percentile(raw.efecteRatio, effectiveDist.efecteRatio);
+    const isDiputat = SOURCES_WITH_PATRIMONY.includes(p.source) || p.peer_group === 'Diputat';
+    const hasPatrimonyData = ec != null;
+    if (isDiputat || hasPatrimonyData) {
+      if (ec?.salt_percentil != null) {
+        const allSalts = [...efecteCàrrec.values()]
+          .map(e => e.salt_percentil)
+          .filter((v): v is number => v != null);
+        if (allSalts.length >= 3) {
+          scoreEfecte = percentile(ec.salt_percentil, allSalts);
+        }
+      } else if (raw.efecteRatio != null) {
+        // Use peer group distribution if available, otherwise fall back to global
+        const allEfecteRatios = [...rawMap.values()]
+          .map(r => r.efecteRatio)
+          .filter((v): v is number => v != null && v > 0);
+        const useDistribution = effectiveDist.efecteRatio.length >= 3
+          ? effectiveDist.efecteRatio
+          : allEfecteRatios;
+        if (raw.efecteRatio <= 0) {
+          scoreEfecte = 0;
+        } else if (useDistribution.length >= 3) {
+          const allSame = new Set(useDistribution).size === 1;
+          scoreEfecte = allSame ? 0 : percentile(raw.efecteRatio, useDistribution);
+        }
       }
     }
 
-    // 4. Acumulació Temporal (30%) — years in office, percentile among all
+    // Acumulació Temporal — percentile among all politicians
     let scoreAcumulacio: number | null = null;
     if (raw.yearsInOffice != null) {
-      // Use all politicians' years distribution (not peer-specific — acumulació is absolute)
       const allYears = [...rawMap.values()]
         .map(r => r.yearsInOffice)
         .filter((y): y is number => y != null);
@@ -803,38 +784,32 @@ function main() {
       }
     }
 
-    // Retribució eliminated from scoring — salary set by law, not personal choice.
-    // Kept in DB as informative data but does not contribute to score.
+    // Retribució — eliminated from scoring
     const scoreRetribucio: number | null = null;
 
-    // Composite score with weighted average (only available components — 4 max)
-    const components: { name: string; score: number; weight: number }[] = [];
-    if (scoreAcumulacio != null) components.push({ name: 'acumulacio', score: scoreAcumulacio, weight: WEIGHTS.acumulacio });
-    if (scoreEfecte != null) components.push({ name: 'efecte_carrec', score: scoreEfecte, weight: WEIGHTS.efecte_carrec });
-    components.push({ name: 'xarxa_control', score: scoreXarxa, weight: WEIGHTS.xarxa_control });
-    if (scoreOpacitat != null) components.push({ name: 'opacitat', score: scoreOpacitat, weight: WEIGHTS.opacitat });
+    // Composite score: 60/40 for diputats, 100% acumulació for non-diputats
+    // No confidence discount — each type gets what it should get.
+    let totalScore: number;
+    let componentCount: number;
 
-    const totalWeight = components.reduce((s, c) => s + c.weight, 0);
-    const rawScore = totalWeight > 0
-      ? components.reduce((s, c) => s + c.score * c.weight, 0) / totalWeight
-      : 0;
+    if ((isDiputat || hasPatrimonyData) && scoreAcumulacio != null && scoreEfecte != null) {
+      // Politician with both components: 60% Acumulació + 40% Var.Patrimonial
+      totalScore = scoreAcumulacio * 0.60 + scoreEfecte * 0.40;
+      componentCount = 2;
+    } else if (scoreAcumulacio != null) {
+      // No patrimony data: 100% Acumulació
+      totalScore = scoreAcumulacio;
+      componentCount = 1;
+    } else {
+      // No data at all
+      totalScore = 0;
+      componentCount = 0;
+    }
 
-    // Confidence discount: fewer components = hard cap on maximum score.
-    // With incomplete data we CANNOT reliably rank someone highly.
-    // 4 = 100% (full data), 3 = 65%, 2 = 30%, 1 = 5%
-    // Pull toward neutral 25 so incomplete profiles cluster low.
-    const confidenceMap: Record<number, number> = { 1: 0.05, 2: 0.30, 3: 0.65, 4: 1.0 };
-    const confidence = confidenceMap[components.length] ?? 0.05;
-    const neutralScore = 25; // Pull toward low (incomplete data = low score)
-    const totalScore = rawScore * confidence + neutralScore * (1 - confidence);
     const roundedTotal = Math.round(totalScore * 100) / 100;
 
-    // Highlighted flag: require ≥3 of 4 components to be highlighted
-    // (can't reliably flag someone with incomplete data)
-    const componentPercentiles = components.map(c => c.score);
-    const top10Count = componentPercentiles.filter(s => s >= 90).length;
-    const top2Count = componentPercentiles.filter(s => s >= 98).length;
-    const isHighlighted = components.length >= 3 && (top10Count >= 2 || top2Count >= 1);
+    // Highlighted flag: placeholder — computed in Phase 4 (top 10% per peer_group)
+    const isHighlighted = false;
 
     // Compute years_in_office and continuity for DB
     const yearsInOffice = raw.yearsInOffice != null ? Math.round(raw.yearsInOffice * 100) / 100 : null;
@@ -855,9 +830,10 @@ function main() {
       id: p.id,
       name: p.name,
       party: p.party,
+      peerGroup: group,
       total: roundedTotal,
-      components: components.length,
-      isHighlighted,
+      components: componentCount,
+      isHighlighted, // placeholder, recalculated in Phase 4
       componentScores: {
         opacitat: scoreOpacitat,
         xarxa_control: scoreXarxa,
@@ -877,11 +853,38 @@ function main() {
     const sqlContinuity = continuityRatio != null ? continuityRatio.toString() : "NULL";
 
     updates.push(
-      `UPDATE politicians SET score_opacitat = ${sqlS1}, score_xarxa_control = ${sqlS2}, score_efecte_carrec = ${sqlS3}, score_acumulacio = ${sqlS4}, score_retribucio = ${sqlS5}, score_total = ${roundedTotal}, score_components = ${components.length}, is_highlighted = ${isHighlighted}, years_in_office = ${sqlYears}, political_seniority = ${sqlSeniority}, continuity_ratio = ${sqlContinuity}, updated_at = NOW() WHERE id = '${p.id}';`
+      `UPDATE politicians SET score_opacitat = ${sqlS1}, score_xarxa_control = ${sqlS2}, score_efecte_carrec = ${sqlS3}, score_acumulacio = ${sqlS4}, score_retribucio = ${sqlS5}, score_total = ${roundedTotal}, score_components = ${componentCount}, is_highlighted = __HIGHLIGHTED__, years_in_office = ${sqlYears}, political_seniority = ${sqlSeniority}, continuity_ratio = ${sqlContinuity}, updated_at = NOW() WHERE id = '${p.id}';`
     );
   }
 
-  // ---- Phase 4: Write to DB ----
+  // ---- Phase 4: Compute is_highlighted (top 10% per peer_group) + Write to DB ----
+  // Group scores by peer_group to compute top 10% threshold
+  const scoresByGroup = new Map<string, number[]>();
+  for (const s of allScores) {
+    const arr = scoresByGroup.get(s.peerGroup) || [];
+    arr.push(s.total);
+    scoresByGroup.set(s.peerGroup, arr);
+  }
+  const thresholds = new Map<string, number>();
+  for (const [group, scores] of scoresByGroup) {
+    const sorted = [...scores].sort((a, b) => a - b);
+    const p90Index = Math.floor(sorted.length * 0.90);
+    thresholds.set(group, sorted[p90Index] ?? 100);
+  }
+  console.log("\nHighlighted thresholds (top 10% per peer_group):");
+  for (const [group, threshold] of thresholds) {
+    console.log(`  ${group}: score >= ${threshold.toFixed(1)}`);
+  }
+
+  // Replace __HIGHLIGHTED__ placeholder in SQL updates
+  for (let i = 0; i < allScores.length; i++) {
+    const s = allScores[i];
+    const threshold = thresholds.get(s.peerGroup) ?? 100;
+    const highlighted = s.total >= threshold && s.total > 0;
+    allScores[i].isHighlighted = highlighted;
+    updates[i] = updates[i].replace('__HIGHLIGHTED__', String(highlighted));
+  }
+
   if (!DRY_RUN && updates.length > 0) {
     console.log(`\nWriting scores for ${updates.length} politicians...`);
     for (let i = 0; i < updates.length; i += 50) {

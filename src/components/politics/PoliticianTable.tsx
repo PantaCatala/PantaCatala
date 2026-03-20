@@ -6,31 +6,19 @@ import Link from "next/link";
 interface Politician {
   id: string;
   name: string;
+  name_normalized?: string;
   party: string;
   peer_group: string;
   position: string | null;
   department: string | null;
   score_total: number;
-  score_acumulacio: number | null;
-  score_efecte_carrec: number | null;
-  score_xarxa_control: number | null;
-  score_opacitat: number | null;
-  score_retribucio: number | null;
-  is_highlighted: boolean;
   years_in_office: number | null;
+  accumulated_years?: number | null;
   salary_eur: number | null;
   source: string;
 }
 
-type SortField = "score_total" | "score_acumulacio" | "years_in_office" | "salary_eur";
-
-function scoreColor(score: number): string {
-  if (score >= 80) return "text-[var(--color-score-molt-alt)]";
-  if (score >= 60) return "text-[var(--color-score-alt)]";
-  if (score >= 40) return "text-[var(--color-score-moderat)]";
-  if (score >= 20) return "text-[var(--color-score-mig-baix)]";
-  return "text-[var(--color-score-baix)]";
-}
+type SortField = "years_in_office" | "salary_eur";
 
 function formatPosition(p: Politician): string {
   if (p.source === "parlament") return "Diputat/da";
@@ -38,24 +26,59 @@ function formatPosition(p: Politician): string {
   return p.peer_group;
 }
 
+/** Title-case a name: "JOAN GARCIA LOPEZ" → "Joan Garcia Lopez" */
+function displayName(name: string): string {
+  if (name !== name.toUpperCase()) return name;
+  return name
+    .toLowerCase()
+    .replace(/(^|\s|[-'])\S/g, (c) => c.toUpperCase());
+}
+
+/** Dedup politicians by name_normalized or uppercased name, keeping the record with most data */
+function dedup(politicians: Politician[]): Politician[] {
+  const byKey = new Map<string, Politician>();
+  for (const p of politicians) {
+    const key = (p.name_normalized ?? p.name).toUpperCase().replace(/[^A-Z\u00C0-\u024F]/g, "");
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, p);
+      continue;
+    }
+    // Keep the one with more data (salary > score > position)
+    const scoreCurrent = (p.salary_eur ? 4 : 0) + (p.score_total ? 2 : 0) + (p.position ? 1 : 0);
+    const scoreExisting = (existing.salary_eur ? 4 : 0) + (existing.score_total ? 2 : 0) + (existing.position ? 1 : 0);
+    if (scoreCurrent > scoreExisting) {
+      byKey.set(key, p);
+    }
+  }
+  return [...byKey.values()];
+}
+
+const PAGE_SIZE = 100;
+
 export default function PoliticianTable({
   politicians: initialPoliticians,
   parties,
+  initialSort = "years_in_office",
+  showAllByDefault = false,
 }: {
   politicians: Politician[];
   parties: string[];
+  initialSort?: SortField;
+  showAllByDefault?: boolean;
 }) {
-  const [sortBy, setSortBy] = useState<SortField>("score_total");
+  const [sortBy, setSortBy] = useState<SortField>(initialSort);
   const [partyFilter, setPartyFilter] = useState<string | null>(null);
   const [politicians, setPoliticians] = useState<Politician[]>(initialPoliticians);
   const [loading, setLoading] = useState(false);
+  const [showAll, setShowAll] = useState(showAllByDefault);
 
   const fetchPoliticians = useCallback(async (party: string | null, sort: SortField) => {
     setLoading(true);
     try {
       const params = new URLSearchParams({
         view: "politicians",
-        limit: "200",
+        limit: "1000",
         sort_by: sort,
       });
       if (party) params.set("party", party);
@@ -70,55 +93,62 @@ export default function PoliticianTable({
   }, []);
 
   useEffect(() => {
-    // On filter/sort change, fetch from API (skip initial render with no filter)
-    if (partyFilter !== null || sortBy !== "score_total") {
+    if (partyFilter !== null || sortBy !== initialSort) {
       fetchPoliticians(partyFilter, sortBy);
     } else {
-      // Reset to SSR data
       setPoliticians(initialPoliticians);
     }
-  }, [partyFilter, sortBy, fetchPoliticians, initialPoliticians]);
+  }, [partyFilter, sortBy, fetchPoliticians, initialPoliticians, initialSort]);
 
-  const sorted = [...politicians].sort((a, b) => {
+  const deduplicated = dedup(politicians);
+
+  const sorted = [...deduplicated].sort((a, b) => {
     const av = a[sortBy] ?? 0;
     const bv = b[sortBy] ?? 0;
     return (bv as number) - (av as number);
   });
 
-  const sortHeaders: { field: SortField; label: string; shortLabel: string }[] = [
-    { field: "score_total", label: "Score Total", shortLabel: "Score" },
-    { field: "score_acumulacio", label: "Acumulació", shortLabel: "Acum." },
-    { field: "years_in_office", label: "Anys càrrec", shortLabel: "Anys" },
-    { field: "salary_eur", label: "Retribució", shortLabel: "Sou" },
+  const displayed = showAll ? sorted : sorted.slice(0, PAGE_SIZE);
+  const hasMore = sorted.length > PAGE_SIZE && !showAll;
+
+  // Check if enough salary data exists to show the column
+  const salaryCount = sorted.filter(p => p.salary_eur != null).length;
+  const showSalaryColumn = salaryCount >= sorted.length * 0.3;
+
+  const sortHeaders: { field: SortField; label: string; shortLabel: string; show: boolean; hint: string }[] = [
+    { field: "years_in_office", label: "Anys-Càrrec", shortLabel: "Anys", show: true, hint: "Total agregat d'anys en càrrecs públics (càrrecs simultanis sumen)" },
+    { field: "salary_eur", label: "Retribució", shortLabel: "Sou", show: showSalaryColumn, hint: "Retribució bruta anual de l'últim càrrec documentat" },
   ];
 
   return (
     <div>
       {/* Filter bar */}
-      <div className="glass-subtle p-3 mb-4 flex flex-wrap gap-2 items-center">
-        <span className="text-xs uppercase tracking-[0.12em] text-foreground-muted mr-1">
-          Partit:
-        </span>
-        <button
-          onClick={() => setPartyFilter(null)}
-          className={`text-xs px-2.5 py-1 rounded-full transition-colors ${
-            !partyFilter ? "glass-pill-active" : "glass-pill"
-          }`}
-        >
-          Tots
-        </button>
-        {parties.map((party) => (
+      {parties.length > 1 && (
+        <div className="glass-subtle p-3 mb-4 flex flex-wrap gap-2 items-center">
+          <span className="text-xs uppercase tracking-[0.12em] text-foreground-muted mr-1">
+            Partit:
+          </span>
           <button
-            key={party}
-            onClick={() => setPartyFilter(partyFilter === party ? null : party)}
+            onClick={() => setPartyFilter(null)}
             className={`text-xs px-2.5 py-1 rounded-full transition-colors ${
-              partyFilter === party ? "glass-pill-active" : "glass-pill"
+              !partyFilter ? "glass-pill-active" : "glass-pill"
             }`}
           >
-            {party}
+            Tots
           </button>
-        ))}
-      </div>
+          {parties.map((party) => (
+            <button
+              key={party}
+              onClick={() => setPartyFilter(partyFilter === party ? null : party)}
+              className={`text-xs px-2.5 py-1 rounded-full transition-colors ${
+                partyFilter === party ? "glass-pill-active" : "glass-pill"
+              }`}
+            >
+              {party}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Table */}
       <div className={`glass overflow-x-auto transition-opacity duration-200 ${loading ? "opacity-50" : ""}`}>
@@ -137,11 +167,11 @@ export default function PoliticianTable({
               <th className="text-left px-4 py-3 text-xs uppercase tracking-[0.1em] text-foreground-muted font-medium hidden md:table-cell">
                 Càrrec
               </th>
-              {sortHeaders.map(({ field, shortLabel }) => (
+              {sortHeaders.filter(h => h.show).map(({ field, shortLabel, hint }) => (
                 <th
                   key={field}
                   onClick={() => setSortBy(field)}
-                  className={`text-right px-3 py-3 text-xs uppercase tracking-[0.1em] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                  className={`text-right px-3 py-3 text-xs uppercase tracking-[0.1em] font-medium cursor-pointer transition-colors whitespace-nowrap group relative ${
                     sortBy === field
                       ? "text-primary"
                       : "text-foreground-muted hover:text-foreground"
@@ -149,17 +179,18 @@ export default function PoliticianTable({
                 >
                   {shortLabel}
                   {sortBy === field && " \u2193"}
+                  <span className="absolute right-0 top-full mt-1 z-10 hidden group-hover:block bg-foreground text-background text-[10px] font-normal normal-case tracking-normal px-2.5 py-1.5 rounded shadow-lg whitespace-normal w-48 text-left leading-relaxed">
+                    {hint}
+                  </span>
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {sorted.map((p, idx) => (
+            {displayed.map((p, idx) => (
               <tr
                 key={p.id}
-                className={`border-b border-foreground/3 hover:bg-foreground/[0.02] transition-colors ${
-                  p.is_highlighted ? "bg-primary/[0.02]" : ""
-                }`}
+                className="border-b border-foreground/3 hover:bg-foreground/[0.02] transition-colors"
               >
                 <td className="px-4 py-2.5 font-mono text-foreground-subtle tabular-nums">
                   {idx + 1}
@@ -170,39 +201,28 @@ export default function PoliticianTable({
                       href={`/politics/representant/${p.id}`}
                       className="font-medium truncate max-w-[200px] hover:text-primary transition-colors"
                     >
-                      {p.name}
+                      {displayName(p.name)}
                     </Link>
-                    {p.is_highlighted && (
-                      <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold whitespace-nowrap">
-                        Destacat
-                      </span>
-                    )}
                   </div>
                 </td>
                 <td className="px-4 py-2.5 text-foreground-muted hidden sm:table-cell">
-                  {p.party}
+                  {p.party && p.party !== "NA" ? p.party : "—"}
                 </td>
-                <td className="px-4 py-2.5 text-foreground-subtle text-xs hidden md:table-cell truncate max-w-[180px]">
-                  {formatPosition(p)}
-                </td>
-                <td
-                  className={`px-3 py-2.5 text-right font-mono tabular-nums font-semibold ${scoreColor(p.score_total)}`}
-                >
-                  {p.score_total.toFixed(1)}
+                <td className="px-4 py-2.5 text-foreground-muted text-sm hidden md:table-cell max-w-[300px]" title={formatPosition(p)}>
+                  <span className="block truncate">{formatPosition(p)}</span>
                 </td>
                 <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground-muted">
-                  {p.score_acumulacio != null ? p.score_acumulacio.toFixed(0) : "\u2014"}
-                </td>
-                <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground-muted">
-                  {p.years_in_office != null
-                    ? p.years_in_office.toFixed(1)
+                  {(p.accumulated_years ?? p.years_in_office) != null
+                    ? (p.accumulated_years ?? p.years_in_office)!.toFixed(1)
                     : "\u2014"}
                 </td>
-                <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground-muted">
-                  {p.salary_eur
-                    ? `${(p.salary_eur / 1000).toFixed(0)}K`
-                    : "\u2014"}
-                </td>
+                {showSalaryColumn && (
+                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground-muted">
+                    {p.salary_eur
+                      ? `${(p.salary_eur / 1000).toFixed(0)}K`
+                      : "\u2014"}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -214,9 +234,21 @@ export default function PoliticianTable({
         )}
       </div>
 
+      {/* Show more button */}
+      {hasMore && (
+        <div className="mt-4 text-center">
+          <button
+            onClick={() => setShowAll(true)}
+            className="glass-pill px-5 py-2 text-sm hover:text-primary transition-colors"
+          >
+            Veure tots els {sorted.length} càrrecs
+          </button>
+        </div>
+      )}
+
       {/* Count */}
       <div className="mt-3 text-xs text-foreground-subtle text-right">
-        {sorted.length} càrrecs
+        {displayed.length}{showAll ? "" : ` de ${sorted.length}`} càrrecs
         {partyFilter && ` de ${partyFilter}`}
       </div>
     </div>

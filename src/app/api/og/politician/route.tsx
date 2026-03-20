@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase/server";
+import { scoreHexColor, scoreLabel as scoreLabelFn } from "@/lib/political/score-display";
 
 export const runtime = "edge";
 
@@ -14,22 +15,6 @@ function fetchWithTimeout(url: string, timeoutMs = 3000): Promise<ArrayBuffer> {
 
 function fallback(request: Request) {
   return NextResponse.redirect(new URL("/og-default.png", request.url), 302);
-}
-
-function getScoreColor(score: number) {
-  if (score >= 80) return "#E8342E";
-  if (score >= 60) return "#E05A00";
-  if (score >= 40) return "#D9A825";
-  if (score >= 20) return "#6B8E5A";
-  return "#2D9B52";
-}
-
-function getScoreLabel(score: number) {
-  if (score >= 80) return "MOLT ALT";
-  if (score >= 60) return "ALT";
-  if (score >= 40) return "MODERAT";
-  if (score >= 20) return "MIG-BAIX";
-  return "BAIX";
 }
 
 export async function GET(request: Request) {
@@ -59,7 +44,7 @@ export async function GET(request: Request) {
 
     const score = politician.score_total ?? 0;
     const hasScore = score > 0;
-    const scoreColor = getScoreColor(score);
+    const scoreColor = scoreHexColor(score);
 
     const displayName = politician.name.length > 50
       ? politician.name.slice(0, 47) + "..."
@@ -73,13 +58,14 @@ export async function GET(request: Request) {
       ? politician.party
       : "";
 
-    // Score component bars (4 components — retribució eliminated)
-    const components = [
-      { label: "Acum.", value: politician.score_acumulacio },
-      { label: "Ef.Carr.", value: politician.score_efecte_carrec },
-      { label: "Xarxa", value: politician.score_xarxa_control },
-      { label: "Opac.", value: politician.score_opacitat },
+    // Score component bars (2 scored components)
+    const isDiputat = politician.source === 'parlament' || politician.source === '3cat' || politician.peer_group === 'Diputat';
+    const components: { label: string; value: number | null }[] = [
+      { label: "Trajectòria", value: politician.score_acumulacio },
     ];
+    if (isDiputat) {
+      components.push({ label: "Var.Patrim.", value: politician.score_efecte_carrec });
+    }
 
     return new ImageResponse(
       (
@@ -157,7 +143,7 @@ export async function GET(request: Request) {
                   {score.toFixed(1)}
                 </span>
                 <span style={{ fontSize: "11px", color: scoreColor, letterSpacing: "0.2em", textTransform: "uppercase" as const }}>
-                  {getScoreLabel(score)}
+                  {scoreLabelFn(score).toUpperCase()}
                 </span>
               </div>
             )}
@@ -197,7 +183,7 @@ export async function GET(request: Request) {
               </div>
               <div style={{ display: "flex", flexDirection: "column" }}>
                 <span style={{ fontSize: "32px", fontFamily: "Fraunces", color: "#E8E4DE" }}>
-                  {politician.score_components ?? 0}/4
+                  {Math.min(politician.score_components ?? 0, 2)}/2
                 </span>
                 <span style={{ fontSize: "11px", color: "#8A8580", letterSpacing: "0.2em", textTransform: "uppercase" as const, marginTop: "4px" }}>
                   Components
@@ -218,7 +204,7 @@ export async function GET(request: Request) {
                         width: `${Math.min(c.value, 100)}%`,
                         height: "100%",
                         borderRadius: "3px",
-                        backgroundColor: getScoreColor(c.value),
+                        backgroundColor: scoreHexColor(c.value),
                       }} />
                     )}
                   </div>
@@ -241,7 +227,7 @@ export async function GET(request: Request) {
             letterSpacing: "0.15em",
             textTransform: "uppercase" as const,
           }}>
-            <span>Fitxa publica de carrec electe</span>
+            <span>Dades publiques oficials · Parlament · BORME · Portal Transparencia</span>
             <span>menjometre.cat</span>
           </div>
         </div>

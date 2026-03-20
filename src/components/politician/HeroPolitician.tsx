@@ -1,4 +1,15 @@
 import { Tooltip } from "@/components/ui/Tooltip";
+import { scoreClasses as getScoreClasses, scoreLabel, scoreHexColor, formatCostTotal } from "@/lib/political/score-display";
+
+/** Convert ALL CAPS names to Title Case, preserving Catalan particles */
+function displayName(name: string): string {
+  if (name !== name.toUpperCase() || name.length <= 3) return name;
+  return name
+    .toLowerCase()
+    .replace(/(^|\s|'|-)\p{L}/gu, (c) => c.toUpperCase())
+    .replace(/\b(De|Del|Dels|La|Les|El|Els|D|L|I)\b/g, (m) => m.toLowerCase())
+    .replace(/^./, (c) => c.toUpperCase()); // Ensure first char is uppercase
+}
 
 interface PartyHistoryEntry {
   party: string;
@@ -9,6 +20,7 @@ interface Props {
   name: string;
   party: string | null;
   partyHistory: PartyHistoryEntry[] | null;
+  partyLogoSrc: string | null;
   peerGroup: string;
   position: string | null;
   department: string | null;
@@ -63,37 +75,6 @@ function formatPartyHistory(party: string | null, history: PartyHistoryEntry[] |
   return unique.join(" \u203A "); // › separator for party progression
 }
 
-function getScoreColor(score: number) {
-  if (score >= 80) return "text-score-molt-alt border-score-molt-alt";
-  if (score >= 60) return "text-score-alt border-score-alt";
-  if (score >= 40) return "text-score-moderat border-score-moderat";
-  if (score >= 20) return "text-score-baix border-score-baix";
-  return "text-score-baix border-score-baix";
-}
-
-function getScoreLabel(score: number) {
-  if (score >= 80) return "Molt alt";
-  if (score >= 60) return "Alt";
-  if (score >= 40) return "Moderat";
-  if (score >= 20) return "Mig-baix";
-  return "Baix";
-}
-
-function getScoreStrokeColor(score: number) {
-  if (score >= 80) return "#E8342E";
-  if (score >= 60) return "#E05A00";
-  if (score >= 40) return "#D9A825";
-  if (score >= 20) return "#6B8E5A";
-  return "#2D9B52";
-}
-
-function getBarColor(value: number) {
-  if (value >= 80) return "#E8342E";
-  if (value >= 60) return "#E05A00";
-  if (value >= 40) return "#D9A825";
-  if (value >= 20) return "#6B8E5A";
-  return "#2D9B52";
-}
 
 function formatPosition(source: string, position: string | null, peerGroup: string): string {
   if (source === "parlament") return "Diputat/da";
@@ -113,33 +94,21 @@ function formatDate(d: string | null): string | null {
 const SCORE_METRICS: { key: string; label: string; description: string; propKey: string }[] = [
   {
     key: "acumulacio",
-    label: "Acumulació",
-    description: "Anys en càrrecs públics. Percentil respecte tots els càrrecs amb dades.",
+    label: "Anys-Càrrec",
+    description: "Suma dels anys en cada càrrec públic ocupat. No és seqüencial: un any en dos càrrecs compta com a dos.",
     propKey: "scoreAcumulacio",
   },
   {
     key: "efecte_carrec",
-    label: "Efecte Càrrec",
-    description: "Salt de percentil patrimonial entre primera i última legislatura declarada.",
+    label: "Var. Patrimonial",
+    description: "Variació del patrimoni net declarat entre primera i última legislatura. Només diputats.",
     propKey: "scoreEfecteCarrec",
-  },
-  {
-    key: "xarxa_control",
-    label: "Xarxa de Control",
-    description: "Vincles privats amb entitats receptores de fons públics + acumulació institucional.",
-    propKey: "scoreXarxaControl",
-  },
-  {
-    key: "opacitat",
-    label: "Opacitat",
-    description: "Completesa de la declaració patrimonial respecte el grup de referència.",
-    propKey: "scoreOpacitat",
   },
 ];
 
 export default function HeroPolitician(props: Props) {
   const {
-    name, party, partyHistory, peerGroup, position,
+    name, party, partyHistory, partyLogoSrc, peerGroup, position,
     appointmentDate, cessationDate, scoreTotal,
     scoreOpacitat, scoreXarxaControl, scoreEfecteCarrec,
     scoreAcumulacio, scoreRetribucio,
@@ -150,8 +119,8 @@ export default function HeroPolitician(props: Props) {
   const partyLabel = formatPartyHistory(party, partyHistory);
 
   const score = scoreTotal ?? 0;
-  const strokeColor = getScoreStrokeColor(score);
-  const scoreClasses = getScoreColor(score);
+  const strokeColor = scoreHexColor(score);
+  const sc = getScoreClasses(score);
   const positionText = formatPosition(source, position, peerGroup);
   const startDate = formatDate(appointmentDate);
   const endDate = formatDate(cessationDate);
@@ -195,11 +164,11 @@ export default function HeroPolitician(props: Props) {
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className={`text-4xl font-heading tabular-nums font-bold ${scoreClasses.split(" ")[0]}`}>
+                <span className={`text-4xl font-heading tabular-nums font-bold ${sc.text}`}>
                   {score.toFixed(1)}
                 </span>
                 <span className="text-xs uppercase tracking-[0.1em] text-foreground-subtle mt-0.5">
-                  {getScoreLabel(score)}
+                  {scoreLabel(score)}
                 </span>
               </div>
             </div>
@@ -217,11 +186,23 @@ export default function HeroPolitician(props: Props) {
                 Destacat
               </span>
             )}
+            {yearsInOffice != null && yearsInOffice >= 8 && (
+              <span className="text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-foreground/5 text-foreground-muted font-semibold">
+                Polític de carrera
+              </span>
+            )}
           </div>
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-heading leading-tight break-words">
-            {name}
+            {displayName(name)}
           </h1>
-          <p className="text-foreground-muted text-sm mt-2">
+          <p className="text-foreground-muted text-sm mt-2 flex items-center gap-1.5 justify-center sm:justify-start">
+            {partyLogoSrc && (
+              <img
+                src={partyLogoSrc}
+                alt=""
+                className="h-5 w-5 object-contain rounded-sm flex-shrink-0"
+              />
+            )}
             {partyLabel && <span>{partyLabel}</span>}
             {partyLabel && <span> · </span>}
             {positionText}
@@ -265,7 +246,7 @@ export default function HeroPolitician(props: Props) {
                         className="h-full rounded-full gauge-animate"
                         style={{
                           width: `${Math.min(displayValue, 100)}%`,
-                          backgroundColor: getBarColor(displayValue),
+                          backgroundColor: scoreHexColor(displayValue),
                         }}
                       />
                     )}
@@ -274,21 +255,17 @@ export default function HeroPolitician(props: Props) {
               );
             })}
             {/* Data completeness indicator */}
-            <div className="flex items-center gap-2 self-end">
+            <div className="flex items-center gap-2 self-end" title="Components amb dades disponibles de 2 possibles.">
               <span className="text-xs uppercase tracking-[0.1em] text-foreground-subtle">Dades</span>
               <div className="flex items-center gap-1">
-                {Array.from({ length: 4 }, (_, i) => {
-                  const componentValues = [scoreAcumulacio, scoreEfecteCarrec, scoreXarxaControl, scoreOpacitat];
-                  const hasDatum = componentValues[i] != null;
-                  return (
-                    <span
-                      key={i}
-                      className={`w-2.5 h-2.5 rounded-full ${hasDatum ? "bg-primary" : "bg-foreground-subtle/20"}`}
-                    />
-                  );
-                })}
+                {[scoreAcumulacio, scoreEfecteCarrec].map((val, i) => (
+                  <span
+                    key={i}
+                    className={`w-2.5 h-2.5 rounded-full ${val != null ? "bg-primary" : "bg-foreground-subtle/20"}`}
+                  />
+                ))}
               </div>
-              <span className="text-xs text-foreground-subtle">{scoreComponents}/4</span>
+              <span className="text-xs text-foreground-subtle">{Math.min(scoreComponents, 2)}/2</span>
             </div>
           </div>
         </div>
@@ -296,21 +273,29 @@ export default function HeroPolitician(props: Props) {
 
       {/* Stats row — 3 KEY numbers, BIGGER */}
       <div className="grid grid-cols-3 gap-3 mt-5 pt-5 border-t border-white/30">
-        <div className="glass-subtle p-3 text-center overflow-hidden">
+        <div className="glass-subtle p-3 text-center overflow-hidden group relative">
           <p className="text-xl sm:text-2xl tabular-nums font-heading truncate">
             {yearsInOffice != null ? `${yearsInOffice.toFixed(1)}` : "—"}
           </p>
           <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 truncate">
-            Anys en càrrec
+            Anys-Càrrec
           </p>
+          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 p-2 bg-background/95 backdrop-blur border border-foreground/10 rounded-lg text-[10px] text-foreground-muted leading-relaxed opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-10">
+            Suma dels anys en cada càrrec públic ocupat. Un any en dos càrrecs simultanis compta com a dos.
+          </div>
         </div>
         <div className="glass-subtle p-3 text-center overflow-hidden">
           <p className="text-xl sm:text-2xl tabular-nums font-heading truncate">
-            {salaryEur ? `${(salaryEur / 1000).toFixed(0)}K` : "—"}
+            {salaryEur ? `${formatCostTotal(salaryEur)}` : "—"}
           </p>
           <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 truncate">
-            Retribució (EUR)
+            Cost real (EUR)
           </p>
+          {salaryEur && (
+            <p className="text-[9px] text-foreground-subtle mt-0.5">
+              {(salaryEur / 1000).toFixed(0)}K salari + SS
+            </p>
+          )}
         </div>
         <div className="glass-subtle p-3 text-center overflow-hidden">
           <p className="text-sm sm:text-base tabular-nums font-heading truncate" title={positionText}>

@@ -401,7 +401,7 @@ export default function MethodologyPage() {
               Xarxa de connexions
             </h2>
             <p className="text-foreground-muted leading-relaxed">
-              La secció <strong>Xarxa</strong> identifica persones vinculades a múltiples
+              La secció <strong>Vincles</strong> identifica persones vinculades a múltiples
               entitats receptores de subvencions. Les connexions es calculen a partir dels
               càrrecs declarats per les entitats, obtinguts del{" "}
               <strong>Registre d&apos;Entitats de Catalunya</strong> (dataset obert de{" "}

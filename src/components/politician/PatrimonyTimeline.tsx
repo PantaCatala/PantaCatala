@@ -27,13 +27,6 @@ function formatEUR(n: number): string {
   return `${n.toFixed(0)} EUR`;
 }
 
-function scoreColor(score: number): string {
-  if (score >= 75) return "var(--color-score-molt-alt)";
-  if (score >= 50) return "var(--color-score-alt)";
-  if (score >= 25) return "var(--color-score-moderat)";
-  return "var(--color-score-baix)";
-}
-
 const LEG_NAMES: Record<number, string> = {
   6: "VI", 7: "VII", 8: "VIII", 9: "IX", 10: "X",
   11: "XI", 12: "XII", 13: "XIII", 14: "XIV", 15: "XV",
@@ -55,10 +48,9 @@ export default function PatrimonyTimeline({ declarations, efecte }: Props) {
   // Data
   const nets = declarations.map((d) => d.total_patrimony_net);
   const assets = declarations.map((d) => d.total_assets);
-  const debts = declarations.map((d) => d.debts_total);
 
   const maxVal = Math.max(...assets, ...nets, 1);
-  const minVal = Math.min(...nets.map((n) => -Math.abs(0)), 0); // Always include 0
+  const minVal = 0;
   const range = maxVal - minVal || 1;
 
   const barGroupWidth = chartW / declarations.length;
@@ -213,7 +205,7 @@ export default function PatrimonyTimeline({ declarations, efecte }: Props) {
         </span>
       </div>
 
-      {/* Efecte càrrec summary */}
+      {/* Patrimony change summary */}
       {efecte && (
         <div className="mt-4 pt-4 border-t border-foreground/5">
           <div className="flex items-baseline gap-3 flex-wrap">
@@ -223,20 +215,9 @@ export default function PatrimonyTimeline({ declarations, efecte }: Props) {
             <span
               className="font-mono text-lg font-bold tabular-nums"
               style={{
-                color:
-                  efecte.change_eur <= 0
-                    ? "var(--color-score-baix)"
-                    : efecte.efecte_ratio != null
-                      ? scoreColor(
-                          efecte.efecte_ratio < 1
-                            ? 0
-                            : efecte.efecte_ratio < 2
-                              ? 20
-                              : efecte.efecte_ratio < 5
-                                ? 50
-                                : 80
-                        )
-                      : undefined,
+                color: efecte.change_eur <= 0
+                  ? "var(--color-foreground-muted)"
+                  : "var(--color-foreground)",
               }}
             >
               {efecte.change_eur >= 0 ? "+" : ""}
@@ -249,12 +230,6 @@ export default function PatrimonyTimeline({ declarations, efecte }: Props) {
               </span>
             )}
           </div>
-          {efecte.efecte_ratio != null && (
-            <p className="text-[10px] text-foreground-subtle mt-1">
-              Ratio efecte càrrec: {efecte.efecte_ratio.toFixed(2)} (variació
-              patrimonial / estalvi esperat del sou)
-            </p>
-          )}
         </div>
       )}
 

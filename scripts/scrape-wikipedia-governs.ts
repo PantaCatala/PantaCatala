@@ -16,6 +16,7 @@
 
 import { writeFileSync, readFileSync, mkdirSync, existsSync } from "fs";
 import { join } from "path";
+import { normalizeName } from "./lib/normalize";
 
 // ---------------------------------------------------------------------------
 // CLI flags
@@ -209,16 +210,6 @@ interface WikipediaGovernEntry {
 // ---------------------------------------------------------------------------
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function normalizeName(name: string): string {
-  return name
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^A-Z0-9]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 /**

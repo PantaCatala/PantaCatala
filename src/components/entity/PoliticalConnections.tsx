@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { scoreHexColor } from "@/lib/political/score-display";
 
 export interface PoliticalConnection {
   politician_id: string;
@@ -49,10 +50,9 @@ function formatDate(dateStr: string | null): string {
   });
 }
 
-function scoreColor(score: number): string {
-  if (score >= 70) return "bg-red-500/20 text-red-400";
-  if (score >= 40) return "bg-amber-500/20 text-amber-400";
-  return "bg-emerald-500/20 text-emerald-400";
+function scoreBadgeStyle(score: number): { backgroundColor: string; color: string } {
+  const hex = scoreHexColor(score);
+  return { backgroundColor: `${hex}33`, color: hex };
 }
 
 export function PoliticalConnections({ connections }: { connections: PoliticalConnection[] }) {
@@ -123,7 +123,7 @@ export function PoliticalConnections({ connections }: { connections: PoliticalCo
                 </td>
                 <td className="py-2.5 pr-4 text-right">
                   {conn.score_total != null && conn.score_total > 0 ? (
-                    <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] tabular-nums font-medium ${scoreColor(conn.score_total)}`}>
+                    <span className="inline-block px-1.5 py-0.5 rounded text-[11px] tabular-nums font-medium" style={scoreBadgeStyle(conn.score_total)}>
                       {conn.score_total.toFixed(1)}
                     </span>
                   ) : (
@@ -151,7 +151,7 @@ export function PoliticalConnections({ connections }: { connections: PoliticalCo
                 {conn.politician_name}
               </Link>
               {conn.score_total != null && conn.score_total > 0 && (
-                <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] tabular-nums font-medium ${scoreColor(conn.score_total)}`}>
+                <span className="inline-block px-1.5 py-0.5 rounded text-[11px] tabular-nums font-medium" style={scoreBadgeStyle(conn.score_total)}>
                   {conn.score_total.toFixed(1)}
                 </span>
               )}

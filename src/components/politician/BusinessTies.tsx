@@ -63,17 +63,57 @@ function bormeSearchUrl(companyName: string): string {
   return `https://www.boe.es/diario_borme/buscar.php?campo%5B0%5D=TXT&dato%5B0%5D=${q}&operador%5B0%5D=AND&acession=&formato=html&boton_borme=Buscar`;
 }
 
+interface CompanyGroup {
+  company_name: string;
+  company_nif: string;
+  is_institutional: boolean;
+  grants_eur: number;
+  contracts_eur: number;
+  total_public_funds: number;
+  roles: { role: string; date_start: string | null; date_end: string | null }[];
+  entities: { slug: string } | null;
+}
+
+function groupByCompany(items: Conflict[]): CompanyGroup[] {
+  const map = new Map<string, CompanyGroup>();
+  for (const c of items) {
+    const key = c.company_nif || c.company_name;
+    if (!map.has(key)) {
+      map.set(key, {
+        company_name: c.company_name,
+        company_nif: c.company_nif,
+        is_institutional: c.is_institutional,
+        grants_eur: c.grants_eur ?? 0,
+        contracts_eur: c.contracts_eur ?? 0,
+        total_public_funds: c.total_public_funds ?? 0,
+        roles: [],
+        entities: c.entities ?? null,
+      });
+    }
+    const group = map.get(key)!;
+    // Don't duplicate roles
+    const roleKey = `${c.borme_role}__${c.date_start}`;
+    if (!group.roles.some(r => `${r.role}__${r.date_start}` === roleKey)) {
+      group.roles.push({ role: c.borme_role, date_start: c.date_start, date_end: c.date_end });
+    }
+    // Keep entity slug if found
+    if (!group.entities && c.entities) group.entities = c.entities;
+  }
+  return Array.from(map.values());
+}
+
 export default function BusinessTies({ conflicts }: Props) {
-  const privateTiesWithFunds = conflicts.filter(
-    (c) => !c.is_institutional && (c.total_public_funds ?? 0) > 0
+  const companies = groupByCompany(conflicts);
+  const privateTiesWithFunds = companies.filter(
+    (c) => !c.is_institutional && c.total_public_funds > 0
   );
-  const privateTiesNoFunds = conflicts.filter(
-    (c) => !c.is_institutional && (c.total_public_funds ?? 0) <= 0
+  const privateTiesNoFunds = companies.filter(
+    (c) => !c.is_institutional && c.total_public_funds <= 0
   );
-  const institutionalTies = conflicts.filter((c) => c.is_institutional);
+  const institutionalTies = companies.filter((c) => c.is_institutional);
 
   const totalPrivateFunds = privateTiesWithFunds.reduce(
-    (s, c) => s + (c.total_public_funds ?? 0), 0
+    (s, c) => s + c.total_public_funds, 0
   );
 
   return (
@@ -91,17 +131,16 @@ export default function BusinessTies({ conflicts }: Props) {
         Les vinculacions <strong>institucionals</strong> (en gris) corresponen a
         nomenaments per raó del càrrec públic (ex: vocal d&apos;una empresa
         pública). Les vinculacions <strong>privades</strong> són càrrecs en
-        empreses no públiques. Només contribueixen al score si l&apos;empresa rep
-        fons públics (subvencions o contractació pública). Font: Registre
-        Mercantil via BORME.
+        empreses no públiques. Dades informatives — no contribueixen al score.
+        Font: Registre Mercantil via BORME.
       </div>
 
-      {/* === PRIVATE TIES WITH PUBLIC FUNDS — Full table === */}
+      {/* === PRIVATE TIES WITH PUBLIC FUNDS === */}
       {privateTiesWithFunds.length > 0 && (
         <div className="mb-6">
           <div className="flex items-baseline justify-between mb-3">
             <h3 className="text-xs uppercase tracking-[0.12em] text-foreground-muted">
-              Vincles privats amb empreses receptores de fons públics ({privateTiesWithFunds.length})
+              Empreses vinculades receptores de fons públics ({privateTiesWithFunds.length})
             </h3>
             <span
               className="font-mono text-sm tabular-nums font-semibold"
@@ -111,7 +150,6 @@ export default function BusinessTies({ conflicts }: Props) {
             </span>
           </div>
 
-          {/* Responsive table */}
           <div className="overflow-x-auto -mx-5 px-5">
             <table className="w-full text-xs">
               <thead>
@@ -119,38 +157,30 @@ export default function BusinessTies({ conflicts }: Props) {
                   <th className="text-left py-2 pr-3 text-[10px] uppercase tracking-[0.1em] text-foreground-muted font-medium">
                     Empresa
                   </th>
-                  <th className="text-left py-2 pr-3 text-[10px] uppercase tracking-[0.1em] text-foreground-muted font-medium hidden sm:table-cell">
-                    CIF
-                  </th>
                   <th className="text-left py-2 pr-3 text-[10px] uppercase tracking-[0.1em] text-foreground-muted font-medium">
-                    Càrrec BORME
+                    Càrrecs BORME
                   </th>
-                  <th className="text-right py-2 pr-3 text-[10px] uppercase tracking-[0.1em] text-foreground-muted font-medium hidden md:table-cell">
+                  <th className="text-right py-2 pr-3 text-[10px] uppercase tracking-[0.1em] text-foreground-muted font-medium">
                     Subvencions
                   </th>
-                  <th className="text-right py-2 pr-3 text-[10px] uppercase tracking-[0.1em] text-foreground-muted font-medium hidden md:table-cell">
+                  <th className="text-right py-2 pr-3 text-[10px] uppercase tracking-[0.1em] text-foreground-muted font-medium">
                     Contractes
                   </th>
                   <th className="text-right py-2 text-[10px] uppercase tracking-[0.1em] text-foreground-muted font-medium">
-                    Fons públics
+                    Total fons
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {privateTiesWithFunds
-                  .sort((a, b) => (b.total_public_funds ?? 0) - (a.total_public_funds ?? 0))
-                  .map((c, i) => {
-                    const entitySlug = c.entities?.slug;
-                    const funds = c.total_public_funds ?? 0;
-                    const grants = c.grants_eur ?? 0;
-                    const contracts = c.contracts_eur ?? 0;
-
+                  .sort((a, b) => b.total_public_funds - a.total_public_funds)
+                  .map((co, i) => {
+                    const entitySlug = co.entities?.slug;
                     return (
                       <tr
                         key={i}
-                        className="border-b border-foreground/5 hover:bg-foreground/[0.02] transition-colors"
+                        className="border-b border-foreground/5 hover:bg-foreground/[0.02] transition-colors align-top"
                       >
-                        {/* Company name + links */}
                         <td className="py-2.5 pr-3">
                           <div className="flex flex-col gap-0.5">
                             {entitySlug ? (
@@ -158,65 +188,45 @@ export default function BusinessTies({ conflicts }: Props) {
                                 href={`/entitat/${entitySlug}`}
                                 className="font-medium text-primary hover:underline"
                               >
-                                {c.company_name}
+                                {co.company_name}
                               </Link>
                             ) : (
-                              <span className="font-medium">{c.company_name}</span>
+                              <span className="font-medium">{co.company_name}</span>
                             )}
                             <div className="flex gap-2">
+                              <span className="font-mono text-[9px] text-foreground-subtle">{co.company_nif || ""}</span>
                               {entitySlug && (
-                                <Link
-                                  href={`/entitat/${entitySlug}`}
-                                  className="text-[9px] text-foreground-subtle hover:text-primary"
-                                >
-                                  Fitxa Menjometre
+                                <Link href={`/entitat/${entitySlug}`} className="text-[9px] text-foreground-subtle hover:text-primary">
+                                  Fitxa
                                 </Link>
                               )}
-                              <a
-                                href={bormeSearchUrl(c.company_name)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[9px] text-foreground-subtle hover:text-primary"
-                              >
-                                Cerca BORME &rarr;
+                              <a href={bormeSearchUrl(co.company_name)} target="_blank" rel="noopener noreferrer" className="text-[9px] text-foreground-subtle hover:text-primary">
+                                BORME &rarr;
                               </a>
                             </div>
                           </div>
                         </td>
-
-                        {/* CIF */}
-                        <td className="py-2.5 pr-3 font-mono text-foreground-muted hidden sm:table-cell">
-                          {c.company_nif || "—"}
-                        </td>
-
-                        {/* Role */}
                         <td className="py-2.5 pr-3 text-foreground-muted">
-                          {translateRole(c.borme_role)}
-                          {c.date_start && (
-                            <span className="block text-[9px] text-foreground-subtle">
-                              {formatDate(c.date_start)}
-                              {c.date_end ? ` — ${formatDate(c.date_end)}` : " — actualitat"}
-                            </span>
-                          )}
+                          {co.roles.map((r, j) => (
+                            <div key={j} className={j > 0 ? "mt-1" : ""}>
+                              {translateRole(r.role)}
+                              {r.date_start && (
+                                <span className="text-[9px] text-foreground-subtle ml-1">
+                                  ({formatDate(r.date_start)}{r.date_end ? ` — ${formatDate(r.date_end)}` : " — act."})
+                                </span>
+                              )}
+                            </div>
+                          ))}
                         </td>
-
-                        {/* Grants */}
-                        <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-foreground-muted hidden md:table-cell">
-                          {grants > 0 ? formatEUR(grants) : "—"}
+                        <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-foreground-muted">
+                          {co.grants_eur > 0 ? formatEUR(co.grants_eur) : "—"}
                         </td>
-
-                        {/* Contracts */}
-                        <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-foreground-muted hidden md:table-cell">
-                          {contracts > 0 ? formatEUR(contracts) : "—"}
+                        <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-foreground-muted">
+                          {co.contracts_eur > 0 ? formatEUR(co.contracts_eur) : "—"}
                         </td>
-
-                        {/* Total public funds */}
                         <td className="py-2.5 text-right">
-                          <span
-                            className="font-mono tabular-nums font-semibold"
-                            style={{ color: fundsColor(funds) }}
-                          >
-                            {formatEUR(funds)}
+                          <span className="font-mono tabular-nums font-semibold" style={{ color: fundsColor(co.total_public_funds) }}>
+                            {formatEUR(co.total_public_funds)}
                           </span>
                         </td>
                       </tr>
@@ -225,11 +235,6 @@ export default function BusinessTies({ conflicts }: Props) {
               </tbody>
             </table>
           </div>
-
-          {/* Mobile summary for hidden columns */}
-          <p className="md:hidden text-[9px] text-foreground-subtle mt-2">
-            Desglossament subvencions/contractes visible en pantalla completa.
-          </p>
         </div>
       )}
 
@@ -240,9 +245,14 @@ export default function BusinessTies({ conflicts }: Props) {
             Altres vinculacions privades ({privateTiesNoFunds.length})
           </h3>
           <div className="divide-y divide-foreground/5">
-            {privateTiesNoFunds.map((c, i) => (
-              <div key={i} className="py-2 flex items-center justify-between gap-3 text-xs text-foreground-muted">
-                <span>{c.company_name} — {translateRole(c.borme_role)}</span>
+            {privateTiesNoFunds.map((co, i) => (
+              <div key={i} className="py-2 flex items-start justify-between gap-3 text-xs text-foreground-muted">
+                <div>
+                  <span className="font-medium">{co.company_name}</span>
+                  <span className="text-foreground-subtle ml-1">
+                    — {co.roles.map(r => translateRole(r.role)).join(", ")}
+                  </span>
+                </div>
                 <span className="text-[10px] text-foreground-subtle whitespace-nowrap">
                   Sense fons públics
                 </span>
@@ -259,8 +269,8 @@ export default function BusinessTies({ conflicts }: Props) {
             Vinculacions institucionals ({institutionalTies.length})
           </h3>
           <div className="divide-y divide-foreground/3 opacity-50">
-            {institutionalTies.map((c, i) => {
-              const entitySlug = c.entities?.slug;
+            {institutionalTies.map((co, i) => {
+              const entitySlug = co.entities?.slug;
               return (
                 <div key={i} className="py-2 flex items-center justify-between gap-3 text-xs">
                   <div className="min-w-0">
@@ -269,13 +279,13 @@ export default function BusinessTies({ conflicts }: Props) {
                         href={`/entitat/${entitySlug}`}
                         className="text-foreground-muted hover:underline"
                       >
-                        {c.company_name}
+                        {co.company_name}
                       </Link>
                     ) : (
-                      <span className="text-foreground-muted">{c.company_name}</span>
+                      <span className="text-foreground-muted">{co.company_name}</span>
                     )}
                     <span className="text-[10px] text-foreground-subtle ml-2">
-                      {translateRole(c.borme_role)} (institucional)
+                      {co.roles.map(r => translateRole(r.role)).join(", ")} (institucional)
                     </span>
                   </div>
                 </div>
@@ -286,9 +296,14 @@ export default function BusinessTies({ conflicts }: Props) {
       )}
 
       {conflicts.length === 0 && (
-        <p className="text-sm text-foreground-muted py-4 text-center">
-          No s&apos;han trobat vinculacions al BORME.
-        </p>
+        <div className="py-4 text-center">
+          <p className="text-sm text-foreground-muted">
+            No s&apos;han trobat vincles empresarials al BORME per a aquest càrrec públic.
+          </p>
+          <p className="text-[10px] text-foreground-subtle mt-1">
+            El BORME recull nomenaments i cessaments en societats mercantils. No totes les persones hi consten.
+          </p>
+        </div>
       )}
     </div>
   );

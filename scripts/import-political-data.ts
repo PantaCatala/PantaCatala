@@ -16,6 +16,7 @@
 import { execSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
+import { normalizeName } from "./lib/normalize";
 
 // ---------------------------------------------------------------------------
 // CLI flags
@@ -102,16 +103,6 @@ function loadJSON(filename: string): any {
     return null;
   }
   return data;
-}
-
-function normalizeName(name: string): string {
-  return name
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^A-Z0-9]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 /**

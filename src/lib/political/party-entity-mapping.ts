@@ -10,22 +10,41 @@
  */
 
 export const PARTY_ENTITY_SLUG: Record<string, string> = {
-  'PSC': 'PARTIT-DELS-SOCIALISTES-DE-CATALUNYA-PSC-PSOE',
+  // Verified against: SELECT slug, name FROM entities WHERE is_partit_sindicat = true;
+  'PSC': 'PART-SOC-CATALUNYA-PSC-PSOE',
   'Junts': 'JUNTS-PER-CATALUNYA',
   'ERC': 'ESQUERRA-REPUBLICANA-DE-CATALUNYA',
-  'PP': 'PARTIT-POPULAR',
+  'PP': 'PARTIDO-POPULAR-DE-CATALUNYA',
   'VOX': 'VOX',
   'Comuns': 'CATALUNYA-EN-COMU',
-  'CUP': 'CANDIDATURA-DUNITAT-POPULAR-CUP',
+  'CUP': 'CANDIDATURA-D-UNITAT-POPULAR',
   'Aliança Catalana': 'ALIANCA-CATALANA',
   'Cs': 'CIUTADANS-PARTIDO-DE-LA-CIUDADANIA',
   'Mixt': '', // Mixed group — no single entity
 
   // Historical parties
-  'CiU': 'CONVERGENCIA-I-UNIO',
-  'CDC': 'CONVERGENCIA-DEMOCRATICA-DE-CATALUNYA',
-  'ICV': 'INICIATIVA-PER-CATALUNYA-VERDS',
+  'CiU': '',   // Dissolved — no entity in DB
+  'CDC': '',   // Dissolved — no entity in DB
+  'ICV': '',   // Dissolved — no entity in DB
   'PDeCAT': 'PARTIT-DEMOCRATA-EUROPEU-CATALA',
+};
+
+/** Known party logos in /public/parties/ */
+export const PARTY_LOGOS: Record<string, string> = {
+  PSC: "/parties/PSC.png",
+  ERC: "/parties/ERC.png",
+  Junts: "/parties/Junts.png",
+  PP: "/parties/PP.png",
+  VOX: "/parties/VOX.png",
+  Comuns: "/parties/Comuns.png",
+  CUP: "/parties/CUP.png",
+  Cs: "/parties/Cs.png",
+  CiU: "/parties/CiU.png",
+  CDC: "/parties/CDC.png",
+  JxCat: "/parties/JxCat.png",
+  "JxSí": "/parties/JxSi.png",
+  PDeCAT: "/parties/PDeCAT.png",
+  CM: "/parties/CM.png",
 };
 
 /**

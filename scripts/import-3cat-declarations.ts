@@ -15,6 +15,7 @@
 import { execSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
+import { normalizeName } from "./lib/normalize";
 
 const DATA_DIR = path.join(process.cwd(), "internal", "raw-political-data");
 const PSQL_PREFIX =
@@ -54,16 +55,6 @@ function sqlStr(s: string | null | undefined): string {
 function sqlNum(n: number | null | undefined): string {
   if (n == null || isNaN(n)) return "NULL";
   return String(Math.round(n * 100) / 100);
-}
-
-function normalizeName(name: string): string {
-  return name
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^A-Z0-9]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 function executeBatch(statements: string[]): void {
