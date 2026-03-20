@@ -30,9 +30,13 @@ const SOURCE_LABELS: Record<string, string> = {
   activitats: "Portal de Transparència",
   retribucions: "Portal de Transparència",
   wikipedia: "Wikipedia",
+  wikidata: "Wikidata",
   directius_publics: "Portal de Transparència",
   historic_consellers: "Portal de Transparència (DOGC)",
   expresidents: "Portal de Transparència",
+  diputacio_bcn: "Diputació de Barcelona",
+  congreso: "Congrés dels Diputats",
+  senado: "Senat d'Espanya",
 };
 
 function formatDate(d: string | null): string {
