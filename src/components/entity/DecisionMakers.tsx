@@ -83,24 +83,6 @@ export function DecisionMakers({ entity, compensations = [], connectedPersonName
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-3 mt-1">
-                  {dm.email && (
-                    <a
-                      href={`mailto:${dm.email}`}
-                      className="text-primary hover:text-primary-light underline underline-offset-2 transition-colors"
-                    >
-                      {dm.email}
-                    </a>
-                  )}
-                  {dm.phone && (
-                    <a
-                      href={`tel:${dm.phone}`}
-                      className="text-primary hover:text-primary-light underline underline-offset-2 transition-colors"
-                    >
-                      {dm.phone}
-                    </a>
-                  )}
-                </div>
               </li>
             );
           })}
