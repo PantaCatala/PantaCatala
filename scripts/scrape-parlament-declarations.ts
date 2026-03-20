@@ -400,8 +400,31 @@ function parseDeclarationPage(
     });
   });
 
+  // ----- Participacions superiors al 10% -----
+  // These are company stakes reported separately from capital mobiliari
+  $('h3, h4').each((_, heading) => {
+    const headingText = $(heading).text().trim();
+    if (!/participacions\s+superiors/i.test(headingText)) return;
+
+    const table = $(heading).nextAll('table').first();
+    if (!table.length) return;
+    table.find('tbody tr').each((_, row) => {
+      const cells = $(row).find('td');
+      if (cells.length < 2) return;
+      const lastText = $(cells[cells.length - 1]).text().trim();
+      const value = parseEUR(lastText);
+      if (value > 0) {
+        financialAssets.push({ type: 'company_participation', value });
+      }
+    });
+  });
+
   // ----- Totals -----
-  const totalRealEstate = realEstate.reduce((s, r) => s + r.cadastral_value, 0);
+  // Apply ownership percentage to real estate (consistent with 3cat/Parlament source)
+  const totalRealEstate = realEstate.reduce((s, r) => {
+    const pct = r.ownership_pct > 0 ? r.ownership_pct / 100 : 1;
+    return s + r.cadastral_value * pct;
+  }, 0);
   const totalFinancial = financialAssets.reduce((s, f) => s + f.value, 0);
   const total_assets = totalRealEstate + totalFinancial;
   const total_debts = debts.reduce((s, d) => s + d.pending_amount, 0);

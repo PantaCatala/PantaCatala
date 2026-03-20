@@ -165,6 +165,37 @@ function parseLeg13TSV(): Declaration3cat[] {
   return results;
 }
 
+/**
+ * Parse participacions CSV for leg 13 and return a map of name → total participacions value.
+ * These company stakes are NOT included in the patrimoni_summary capitalMobiliari column.
+ */
+function parseLeg13Participacions(): Map<string, number> {
+  const filePath = path.join(DATA_DIR, "3cat_leg13_participacions.csv");
+  if (!fs.existsSync(filePath)) {
+    console.log("  3cat_leg13_participacions.csv not found — skipping");
+    return new Map();
+  }
+  const content = fs.readFileSync(filePath, "utf-8");
+  const lines = content.split("\n").filter((l) => l.trim());
+  const result = new Map<string, number>();
+
+  for (let i = 1; i < lines.length; i++) {
+    const parts = lines[i].split("\t");
+    if (parts.length < 7) continue;
+    const nom = parts[0].trim();
+    const cognoms = parts[1].trim();
+    if (!nom && !cognoms) continue;
+    const key = normalizeName(`${nom} ${cognoms}`);
+    // Column 6 = "% Valor" (ownership-adjusted value of the participation)
+    const pctValor = parseEuropeanNumber(parts[6]);
+    if (pctValor > 0) {
+      result.set(key, (result.get(key) || 0) + pctValor);
+    }
+  }
+  console.log(`  Leg XIII participacions: ${result.size} politicians with company stakes`);
+  return result;
+}
+
 function parseLeg15CSV(): Declaration3cat[] {
   const filePath = path.join(DATA_DIR, "3cat_leg15_patrimoni_summary.csv");
   if (!fs.existsSync(filePath)) {
@@ -244,9 +275,24 @@ function main(): void {
   // Step 1: Parse files
   console.log("\nStep 1: Parsing CSV/TSV files...");
   const leg13 = parseLeg13TSV();
+  const leg13Participacions = parseLeg13Participacions();
   const leg15 = parseLeg15CSV();
   console.log(`  Legislature XIII (2021): ${leg13.length} declarations`);
   console.log(`  Legislature XV  (2024): ${leg15.length} declarations`);
+
+  // Enrich leg 13 capitalMobiliari with participacions data
+  if (leg13Participacions.size > 0) {
+    let enriched = 0;
+    for (const decl of leg13) {
+      const key = normalizeName(`${decl.nom} ${decl.cognoms}`);
+      const partValue = leg13Participacions.get(key);
+      if (partValue && partValue > 0) {
+        decl.capitalMobiliari += partValue;
+        enriched++;
+      }
+    }
+    console.log(`  Enriched ${enriched} leg XIII declarations with participacions data`);
+  }
 
   // Step 2: Build politician lookup (name_normalized → politician_id)
   console.log("\nStep 2: Building politician name lookup...");
