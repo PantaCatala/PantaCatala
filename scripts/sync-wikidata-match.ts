@@ -108,33 +108,76 @@ async function sparqlQuery(query: string): Promise<any> {
 async function fetchWikidataPersons(): Promise<WikidataPerson[]> {
   const personMap = new Map<string, WikidataPerson>();
 
-  // Query 1: Members of Parliament of Catalonia
-  console.log("  SPARQL: Members of Parliament of Catalonia...");
-  await runSparqlForPosition(personMap, "wd:Q18714088", "Member of Parliament of Catalonia");
+  // Query 1: Members of Parliament of Catalonia (Q18714088)
+  console.log("  SPARQL: Diputats al Parlament de Catalunya...");
+  await runSparqlForPosition(personMap, "wd:Q18714088", "Diputat al Parlament de Catalunya");
 
-  // Query 2: Members of Congress of Deputies (Spain) — filter Catalan circumscriptions later
-  console.log("  SPARQL: Members of Congress of Deputies (Spain)...");
-  await runSparqlForPosition(personMap, "wd:Q1311360", "Member of Congress of Deputies");
+  // Query 2: Diputats al Congrés — circumscripcions catalanes
+  // Q18171345 = diputat al Congrés dels Diputats (correct Q-ID)
+  // Filter: P768 (electoral district) = Barcelona/Girona/Lleida/Tarragona
+  console.log("  SPARQL: Diputats al Congrés (circumscripcions catalanes)...");
+  await runSparqlForPosition(
+    personMap,
+    "wd:Q18171345",
+    "Diputat al Congrés dels Diputats",
+    `?stmt pq:P768 ?district . VALUES ?district { wd:Q81949 wd:Q7110 wd:Q15095 wd:Q15088 }`
+  );
 
-  // Query 3: Members of Senate of Spain
-  console.log("  SPARQL: Members of Senate of Spain...");
-  await runSparqlForPosition(personMap, "wd:Q18713758", "Member of Senate of Spain");
+  // Query 3: Senadors (Q19323171) — all, then filter by name match
+  console.log("  SPARQL: Senadors al Senat espanyol...");
+  await runSparqlForPosition(personMap, "wd:Q19323171", "Senador al Senat espanyol");
 
-  // Query 4: Ministers of Spain
-  console.log("  SPARQL: Ministers of Spain...");
-  await runSparqlForPosition(personMap, "wd:Q575589", "Minister of Spain");
+  // Query 4: Consellers de la Generalitat (Q21620329)
+  console.log("  SPARQL: Consellers de la Generalitat...");
+  await runSparqlForPosition(personMap, "wd:Q21620329", "Conseller de la Generalitat");
 
-  // Query 5: Presidents of Generalitat de Catalunya
-  console.log("  SPARQL: Presidents of Generalitat...");
-  await runSparqlForPosition(personMap, "wd:Q26000", "President of Generalitat");
+  // Query 5: Diputats provincials — Barcelona (Q42303614), Girona (Q29949391), Tarragona (Q50078691)
+  console.log("  SPARQL: Diputats provincials catalans...");
+  for (const [qid, label] of [
+    ["wd:Q42303614", "Diputat provincial de Barcelona"],
+    ["wd:Q29949391", "Diputat provincial de Girona"],
+    ["wd:Q50078691", "Diputat provincial de Tarragona"],
+  ]) {
+    await runSparqlForPosition(personMap, qid, label);
+  }
 
-  // Query 6: Alcaldes of Catalan municipalities
-  console.log("  SPARQL: Alcaldes of Catalan municipalities...");
+  // Query 6: Eurodiputats (Q27169) — only those who were also Catalan Parliament members
+  // (already captured via Parliament query, but this adds the EU position)
+  console.log("  SPARQL: Eurodiputats...");
+  await runSparqlForPosition(personMap, "wd:Q27169", "Eurodiputat");
+
+  // Query 7: Alcaldes of Catalan municipalities
+  console.log("  SPARQL: Alcaldes de municipis catalans...");
   await runSparqlForCatalanMayors(personMap);
 
-  // Query 7: Consellers of Generalitat
-  console.log("  SPARQL: Consellers of Generalitat...");
-  await runSparqlForGeneralitatPositions(personMap);
+  // Query 8: Regidors of major Catalan cities
+  console.log("  SPARQL: Regidors de ciutats catalanes...");
+  for (const [qid, label] of [
+    ["wd:Q29950730", "Regidor de Barcelona"],
+    ["wd:Q33133468", "Regidor de Girona"],
+    ["wd:Q43351535", "Regidor de Badalona"],
+    ["wd:Q47035180", "Regidor de Reus"],
+    ["wd:Q50078894", "Regidor de Tarragona"],
+    ["wd:Q29131510", "Regidor de Sabadell"],
+    ["wd:Q55454137", "Regidor de l'Hospitalet"],
+    ["wd:Q51845112", "Regidor de Sant Cugat"],
+    ["wd:Q46485816", "Regidor de Lleida"],
+    ["wd:Q47019518", "Paer de Lleida"],
+    ["wd:Q47466590", "Regidor de Vilanova i la Geltrú"],
+    ["wd:Q58218366", "Regidor de Figueres"],
+  ]) {
+    await runSparqlForPosition(personMap, qid, label);
+  }
+
+  // Query 9: Consellers specific departments (common ones)
+  console.log("  SPARQL: Consellers per departament...");
+  for (const [qid, label] of [
+    ["wd:Q31840076", "Conseller de Cultura"],
+    ["wd:Q44315059", "Conseller de Política Territorial"],
+    ["wd:Q33053299", "Conseller de la Presidència"],
+  ]) {
+    await runSparqlForPosition(personMap, qid, label);
+  }
 
   return [...personMap.values()];
 }
@@ -143,7 +186,9 @@ async function runSparqlForPosition(
   personMap: Map<string, WikidataPerson>,
   positionQid: string,
   positionDesc: string,
+  extraFilter?: string,
 ): Promise<void> {
+  const filterClause = extraFilter || "";
   const query = `
 SELECT ?person ?personLabel ?positionLabel ?start ?end ?ofLabel ?partyLabel
 WHERE {
@@ -153,6 +198,7 @@ WHERE {
   OPTIONAL { ?stmt pq:P582 ?end }
   OPTIONAL { ?stmt pq:P642 ?of }
   OPTIONAL { ?stmt pq:P4100 ?party }
+  ${filterClause}
   SERVICE wikibase:label { bd:serviceParam wikibase:language "ca,es,en" }
 }`;
 
