@@ -79,55 +79,115 @@ interface DibaElecte {
   ine: string;
 }
 
+/**
+ * Fetch all elected officials by paginating through the HTML graella.
+ * The JSON API has a hard limit of 1000 records, but the HTML graella
+ * paginates correctly with start_item in increments of 50.
+ * Total: ~3,800 records across ~76 pages.
+ */
 async function fetchAllElectes(): Promise<DibaElecte[]> {
+  const GRAELLA_BASE = "https://do.diba.cat/data/ds/electes/graella";
+  const PAGE_SIZE = 50;
   const all: DibaElecte[] = [];
-  const PAGE_SIZE = 1000;
-  let offset = 0;
   const seen = new Set<string>();
+  let startItem = 0;
+  let emptyPages = 0;
 
-  while (true) {
-    const url = `${API_BASE}/limit/${PAGE_SIZE}/offset/${offset}`;
-    console.log(`  Fetching offset ${offset}...`);
+  while (emptyPages < 2) {
+    const url = `${GRAELLA_BASE}?start_item=${startItem}`;
+    console.log(`  Fetching page ${startItem / PAGE_SIZE + 1} (start_item=${startItem})...`);
 
     const response = await fetch(url, {
-      headers: { "User-Agent": "Menjometre/1.0" },
+      headers: { "User-Agent": "Menjometre/1.0 (https://menjometre.cat)" },
     });
     if (!response.ok) {
-      console.error(`  API error: ${response.status}`);
+      console.error(`  HTTP error: ${response.status}`);
       break;
     }
 
-    const data = await response.json();
-    const elements = data.elements ?? [];
-    if (elements.length === 0) break;
+    const html = await response.text();
 
-    let newInBatch = 0;
-    for (const e of elements) {
-      if (seen.has(e.electe_id)) continue;
-      seen.add(e.electe_id);
-      newInBatch++;
+    // Parse HTML table rows
+    const rows = html.split("<tr>");
+    let newInPage = 0;
 
-      const ineData = e.codi_ine_persona?.[0] ?? {};
+    for (const row of rows) {
+      if (!row.includes("detall/electe_")) continue;
+
+      // Extract all <td> contents
+      const cellMatches = row.match(/<td[^>]*>\s*([\s\S]*?)\s*<\/td>/g);
+      if (!cellMatches || cellMatches.length < 7) continue;
+
+      const cells = cellMatches.map((c) =>
+        c.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&#039;/g, "'").replace(/&quot;/g, '"').trim()
+      );
+
+      const electeId = cells[1]?.trim();
+      if (!electeId || seen.has(electeId)) continue;
+      seen.add(electeId);
+      newInPage++;
+
+      // Extract municipality from INE in the electe_id: electe_XXXXX_INEEE_N
+      const ineMatch = electeId.match(/electe_\d+_(\d{5})_/);
+      const ine = ineMatch?.[1] ?? "";
+
+      // Parse party: format is "INEEE// PARTY NAME (SIGLES)"
+      const partitRaw = cells[7]?.trim() ?? "";
+      // Extract sigles from parentheses, or use the whole string
+      const siglesMatch = partitRaw.match(/\(([^)]+)\)\s*$/);
+      const sigles = siglesMatch?.[1]?.trim() ?? partitRaw.replace(/^\d+\/\/\s*/, "").trim();
+
       all.push({
-        electe_id: e.electe_id,
-        nom: e.nom ?? "",
-        cognom1_persona: e.cognom1_persona ?? "",
-        cognom2_persona: e.cognom2_persona ?? "",
-        carrec_persona: e.carrec_persona ?? "",
-        sigles_partit_politic: e.sigles_partit_politic ?? "",
-        sexe: e.sexe ?? "",
-        municipi_nom: ineData.municipi_nom ?? "",
-        ine: ineData.ine ?? "",
+        electe_id: electeId,
+        nom: cells[2]?.trim() ?? "",
+        cognom1_persona: cells[3]?.trim() ?? "",
+        cognom2_persona: cells[4]?.trim() ?? "",
+        carrec_persona: cells[5]?.trim() ?? "",
+        sigles_partit_politic: sigles,
+        sexe: "", // Not available in graella HTML
+        municipi_nom: "", // Will be resolved from INE later
+        ine,
       });
     }
 
-    console.log(`    → ${newInBatch} new (${all.length} total, ${elements.length} in response)`);
-    if (newInBatch === 0 || elements.length < PAGE_SIZE) break;
-    offset += PAGE_SIZE;
+    console.log(`    → ${newInPage} new (${all.length} total)`);
+    if (newInPage === 0) {
+      emptyPages++;
+    } else {
+      emptyPages = 0;
+    }
+    startItem += PAGE_SIZE;
 
-    // Rate limit
-    await new Promise((r) => setTimeout(r, 500));
+    // Rate limit: 300ms between pages
+    await new Promise((r) => setTimeout(r, 300));
   }
+
+  // Resolve municipality names from INE codes via JSON API (first 1000 has this data)
+  console.log("  Resolving municipality names from INE codes...");
+  const ineToMuni = new Map<string, string>();
+  try {
+    const jsonResp = await fetch(`${API_BASE}`, {
+      headers: { "User-Agent": "Menjometre/1.0" },
+    });
+    const jsonData = await jsonResp.json();
+    for (const e of jsonData.elements ?? []) {
+      for (const ineData of e.codi_ine_persona ?? []) {
+        if (ineData.ine && ineData.municipi_nom) {
+          ineToMuni.set(ineData.ine, ineData.municipi_nom);
+        }
+      }
+    }
+  } catch { /* ignore */ }
+
+  // Apply municipality names
+  for (const e of all) {
+    if (!e.municipi_nom && e.ine) {
+      e.municipi_nom = ineToMuni.get(e.ine) ?? "";
+    }
+  }
+
+  const withMuni = all.filter((e) => e.municipi_nom).length;
+  console.log(`  Municipality names resolved: ${withMuni}/${all.length}`);
 
   return all;
 }
