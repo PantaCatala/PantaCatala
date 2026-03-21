@@ -87,7 +87,7 @@ interface Props {
 async function getRankingData(params: Awaited<Props["searchParams"]>) {
   const supabase = createServerClient();
   const page = parseInt(params.page ?? "1", 10);
-  const sort = params.sort ?? "total_amount";
+  const sort = params.sort ?? "menjometre_score";
   const order = params.order ?? "desc";
   const query = params.q ?? "";
   const type = params.type ?? "";
@@ -351,7 +351,7 @@ export default async function RankingPage({ searchParams }: Props) {
 
         <div className="mb-6 mt-4">
           <h1 className="font-heading text-2xl sm:text-3xl font-bold">
-            Registre d&apos;entitats <em className="italic">{typeLabel}</em>
+            Top 100 per Score Menjometre
           </h1>
           <p className="text-foreground-muted text-sm mt-1">
             {ranking.totalCount.toLocaleString("ca-ES")} {activeType === "persones" ? "persones fisiques" : "entitats"}
@@ -468,7 +468,7 @@ export default async function RankingPage({ searchParams }: Props) {
           totalCount={ranking.totalCount}
           currentPage={ranking.page}
           totalPages={ranking.totalPages}
-          currentSort={params.sort ?? "total_amount"}
+          currentSort={params.sort ?? "menjometre_score"}
           currentOrder={(params.order as "asc" | "desc") ?? "desc"}
           currentQuery={params.q ?? ""}
           departments={filters.departments}

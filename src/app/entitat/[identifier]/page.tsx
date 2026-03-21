@@ -127,7 +127,7 @@ async function getEntityData(
   // Build contract query with filters
   const buildContractQuery = (countOnly: boolean) => {
     let query = countOnly
-      ? supabase.from("contracts").select("id", { count: "planned", head: true })
+      ? supabase.from("contracts").select("id", { count: "exact", head: true })
       : supabase.from("contracts").select("*");
 
     // Entity match
@@ -136,7 +136,7 @@ async function getEntityData(
     } else {
       query = query.eq("entity_slug", entity.slug);
     }
-    query = query.or("superseded.is.null,superseded.eq.false");
+    query = query.not("superseded", "is", true);
 
     // Apply filters
     if (contractFilters.cy) {
@@ -168,10 +168,14 @@ async function getEntityData(
     return query;
   };
 
+  // Determine if filters are active (sort-only doesn't count — same total)
+  const hasGrantFilters = !!(grantFilters.gy || grantFilters.gq);
+  const hasContractFilters = !!(contractFilters.cy || contractFilters.ct || contractFilters.cq);
+
   const [
-    { count: grantCount },
+    { count: grantCountRaw },
     { data: grants },
-    { count: contractCount },
+    { count: contractCountRaw },
     { data: contracts },
     { data: yearlyStats },
     { data: rawConnections },
@@ -183,22 +187,25 @@ async function getEntityData(
     { data: rankData },
     { data: contractStatsData },
   ] = await Promise.all([
-    (() => {
-      let q = supabase
-        .from("grants")
-        .select("id", { count: "planned", head: true })
-        .eq("entity_id", entity.id)
-        .or("superseded.is.null,superseded.eq.false");
-      if (grantFilters.gy) q = q.eq("grant_year", parseInt(grantFilters.gy, 10));
-      if (grantFilters.gq) { const sq = sanitizeSearch(grantFilters.gq); q = q.or(`department.ilike.%${sq}%,purpose.ilike.%${sq}%`); }
-      return q;
-    })(),
+    // Grant count: use exact count only when filters are active; otherwise use precomputed
+    hasGrantFilters
+      ? (() => {
+          let q = supabase
+            .from("grants")
+            .select("id", { count: "exact", head: true })
+            .eq("entity_id", entity.id)
+            .not("superseded", "is", true);
+          if (grantFilters.gy) q = q.eq("grant_year", parseInt(grantFilters.gy, 10));
+          if (grantFilters.gq) { const sq = sanitizeSearch(grantFilters.gq); q = q.or(`department.ilike.%${sq}%,purpose.ilike.%${sq}%`); }
+          return q;
+        })()
+      : Promise.resolve({ count: null }),
     (() => {
       let q = supabase
         .from("grants")
         .select("*")
         .eq("entity_id", entity.id)
-        .or("superseded.is.null,superseded.eq.false");
+        .not("superseded", "is", true);
       if (grantFilters.gy) q = q.eq("grant_year", parseInt(grantFilters.gy, 10));
       if (grantFilters.gq) { const sq = sanitizeSearch(grantFilters.gq); q = q.or(`department.ilike.%${sq}%,purpose.ilike.%${sq}%`); }
       const sort = grantFilters.gs || "year_desc";
@@ -214,7 +221,8 @@ async function getEntityData(
       q = q.range(grantOffset, grantOffset + GRANTS_PER_PAGE - 1);
       return q;
     })(),
-    buildContractQuery(true),
+    // Contract count: use exact count only when filters are active; otherwise use precomputed
+    hasContractFilters ? buildContractQuery(true) : Promise.resolve({ count: null }),
     buildContractQuery(false),
     supabase
       .from("entity_yearly_stats")
@@ -305,14 +313,18 @@ async function getEntityData(
     entity.total_public_funds = entity.total_amount + entity.total_contract_amount;
   }
 
+  // Use precomputed counts when no filters; exact PostgREST count when filtered
+  const finalGrantCount = hasGrantFilters ? (grantCountRaw ?? 0) : entity.total_grants;
+  const finalContractCount = hasContractFilters ? (contractCountRaw ?? 0) : entity.total_contracts;
+
   return {
     entity: entity as Entity,
     entityIdentifier,
     grants: (grants ?? []) as Grant[],
-    grantCount: grantCount ?? 0,
+    grantCount: finalGrantCount,
     grantPage,
     contracts: (contracts ?? []) as Contract[],
-    contractCount: contractCount ?? 0,
+    contractCount: finalContractCount,
     contractPage,
     yearlyStats: (yearlyStats ?? []) as EntityYearlyStats[],
     connections,

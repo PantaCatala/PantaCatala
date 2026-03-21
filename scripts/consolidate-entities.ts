@@ -1,0 +1,605 @@
+/**
+ * Entity Consolidation Script
+ *
+ * Merges orphan entities (no CIF) into canonical entities (with CIF)
+ * when the orphan's grants/contracts carry a CIF matching a canonical entity.
+ *
+ * Usage:
+ *   npx tsx scripts/consolidate-entities.ts --dry-run   # Preview changes
+ *   npx tsx scripts/consolidate-entities.ts              # Apply changes
+ *
+ * Must run AFTER sync pipelines and BEFORE aggregation/scoring.
+ */
+
+import { execSync } from "child_process";
+
+const DRY_RUN = process.argv.includes("--dry-run");
+const CONTAINER = "supabase_db_Menjometre";
+
+function runSQL(sql: string): string {
+  const escaped = sql.replace(/'/g, "'\\''");
+  try {
+    return execSync(
+      `docker exec ${CONTAINER} psql -U postgres -d postgres -c '${escaped}'`,
+      { encoding: "utf-8", maxBuffer: 50 * 1024 * 1024 }
+    ).trim();
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(`SQL error: ${msg}`);
+    throw err;
+  }
+}
+
+function runSQLTransaction(statements: string[]): string {
+  const sql = ["BEGIN;", ...statements, "COMMIT;"].join("\n");
+  // Write to temp file to avoid shell escaping issues with large SQL
+  const fs = require("fs");
+  const tmpFile = "/tmp/consolidate_entities.sql";
+  fs.writeFileSync(tmpFile, sql);
+  try {
+    return execSync(
+      `docker exec -i ${CONTAINER} psql -U postgres -d postgres < ${tmpFile}`,
+      { encoding: "utf-8", maxBuffer: 50 * 1024 * 1024 }
+    ).trim();
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(`Transaction error: ${msg}`);
+    throw err;
+  }
+}
+
+// ============================================================
+// Pre-flight checks
+// ============================================================
+
+function preflight() {
+  console.log("=== Pre-flight checks ===\n");
+
+  // Snapshot
+  const snapshot = runSQL(`
+    SELECT
+      (SELECT COUNT(*) FROM entities) AS total_entities,
+      (SELECT COUNT(*) FROM entities WHERE cif IS NOT NULL) AS entities_with_cif,
+      (SELECT COUNT(*) FROM grants WHERE superseded IS NOT TRUE) AS total_grants,
+      (SELECT SUM(amount) FROM grants WHERE superseded IS NOT TRUE) AS total_grant_amount,
+      (SELECT COUNT(*) FROM contracts) AS total_contracts,
+      (SELECT SUM(amount) FROM contracts) AS total_contract_amount;
+  `);
+  console.log("Current snapshot:");
+  console.log(snapshot);
+  console.log();
+
+  // Multi-CIF orphans
+  const multiCif = runSQL(`
+    SELECT COUNT(*) FROM (
+      SELECT e.id, COUNT(DISTINCT g.cif) AS cif_count
+      FROM entities e
+      JOIN grants g ON g.entity_id = e.id
+      WHERE e.cif IS NULL AND g.cif IS NOT NULL AND g.cif != '' AND g.superseded IS NOT TRUE
+      GROUP BY e.id HAVING COUNT(DISTINCT g.cif) > 1
+    ) sub;
+  `);
+  console.log(`Multi-CIF orphans (need splitting): ${multiCif}`);
+
+  // Category B: orphans whose grant CIF is unclaimed
+  const catB = runSQL(`
+    SELECT COUNT(DISTINCT g.cif) FROM grants g
+    JOIN entities e ON g.entity_id = e.id
+    WHERE e.cif IS NULL AND g.cif IS NOT NULL AND g.cif != '' AND g.superseded IS NOT TRUE
+    AND NOT EXISTS (SELECT 1 FROM entities e2 WHERE e2.cif = g.cif);
+  `);
+  console.log(`Category B (unclaimed CIFs to assign): ${catB}`);
+
+  // Category A: orphans whose grant CIF matches an existing entity
+  const catA = runSQL(`
+    SELECT COUNT(DISTINCT e.id) FROM entities e
+    JOIN grants g ON g.entity_id = e.id AND g.cif IS NOT NULL AND g.superseded IS NOT TRUE
+    JOIN entities e2 ON e2.cif = g.cif AND e2.id != e.id
+    WHERE e.cif IS NULL;
+  `);
+  console.log(`Category A (mergeable orphans): ${catA}`);
+
+  // Contract-only orphans (Category C)
+  const catC = runSQL(`
+    SELECT COUNT(DISTINCT e.id) FROM entities e
+    JOIN contracts c ON c.entity_id = e.id AND c.cif IS NOT NULL AND c.cif != ''
+    WHERE e.cif IS NULL
+    AND NOT EXISTS (SELECT 1 FROM grants g WHERE g.entity_id = e.id AND g.cif IS NOT NULL AND g.superseded IS NOT TRUE)
+    AND EXISTS (SELECT 1 FROM entities e2 WHERE e2.cif = c.cif AND e2.id != e.id);
+  `);
+  console.log(`Category C (contract-only orphans): ${catC}`);
+
+  console.log();
+}
+
+// ============================================================
+// Build the consolidation SQL
+// ============================================================
+
+function buildConsolidationSQL(): string[] {
+  const stmts: string[] = [];
+
+  // Advisory lock
+  stmts.push("SELECT pg_advisory_lock(42);");
+
+  // Create permanent merge log table
+  stmts.push(`
+    CREATE TABLE IF NOT EXISTS entity_merge_log (
+      id SERIAL PRIMARY KEY,
+      old_entity_id UUID NOT NULL,
+      old_slug TEXT NOT NULL,
+      canonical_id UUID NOT NULL,
+      canonical_slug TEXT NOT NULL,
+      cif TEXT,
+      merge_type TEXT, -- 'grant_cif', 'contract_cif', 'cif_assign'
+      merged_at TIMESTAMPTZ DEFAULT NOW()
+    );
+  `);
+
+  // ---- Step 1.1: Category B — Assign CIF to orphan entities ----
+  stmts.push(`
+    -- Step 1.1: Assign unclaimed CIFs to orphan entities
+    WITH grant_cifs AS (
+      SELECT DISTINCT g.cif
+      FROM grants g
+      WHERE g.cif IS NOT NULL AND g.cif != ''
+        AND g.superseded IS NOT TRUE
+        AND NOT EXISTS (SELECT 1 FROM entities e WHERE e.cif = g.cif)
+    ),
+    orphan_candidates AS (
+      SELECT e.id, e.slug, g.cif,
+        COUNT(*) AS grant_count, SUM(g.amount) AS total_amount
+      FROM grants g
+      JOIN entities e ON g.entity_id = e.id
+      WHERE e.cif IS NULL
+        AND g.cif IN (SELECT cif FROM grant_cifs)
+        AND g.superseded IS NOT TRUE
+      GROUP BY e.id, e.slug, g.cif
+    ),
+    best_per_cif AS (
+      SELECT DISTINCT ON (cif)
+        id AS canonical_id, slug AS canonical_slug, cif
+      FROM orphan_candidates
+      ORDER BY cif, grant_count DESC, total_amount DESC
+    )
+    UPDATE entities e SET cif = bpc.cif, updated_at = NOW()
+    FROM best_per_cif bpc WHERE e.id = bpc.canonical_id;
+  `);
+
+  // Log CIF assignments
+  stmts.push(`
+    -- (CIF assignments are logged implicitly; the entities now have CIF
+    --  and may appear as canonical targets in Step 1.2)
+  `);
+
+  // ---- Step 1.2: Category A — Merge orphans into canonical entities ----
+
+  // 1.2a: Build merge map
+  stmts.push(`
+    -- Step 1.2a: Build merge map
+    CREATE TEMP TABLE orphan_merge AS
+    SELECT DISTINCT e_orphan.id AS old_id, e_orphan.slug AS old_slug,
+      e_canon.id AS canonical_id, e_canon.slug AS canonical_slug, e_canon.cif
+    FROM entities e_orphan
+    JOIN grants g ON g.entity_id = e_orphan.id
+      AND g.cif IS NOT NULL AND g.cif != '' AND g.superseded IS NOT TRUE
+    JOIN entities e_canon ON e_canon.cif = g.cif
+    WHERE e_orphan.cif IS NULL AND e_orphan.id != e_canon.id;
+  `);
+
+  // Log merges
+  stmts.push(`
+    INSERT INTO entity_merge_log (old_entity_id, old_slug, canonical_id, canonical_slug, cif, merge_type)
+    SELECT old_id, old_slug, canonical_id, canonical_slug, cif, 'grant_cif'
+    FROM orphan_merge;
+  `);
+
+  // 1.2b: Handle dedup index conflicts on grants
+  stmts.push(`
+    -- Step 1.2b: Escape dedup index for conflicting BDNS grants
+    UPDATE grants SET raisc_clau = 'MERGE_DEDUP_' || id::text
+    WHERE id IN (
+      SELECT orphan_g.id FROM grants orphan_g
+      JOIN orphan_merge om ON orphan_g.entity_id = om.old_id
+      WHERE orphan_g.raisc_clau IS NULL AND orphan_g.bdns_code IS NOT NULL
+      AND EXISTS (
+        SELECT 1 FROM grants canon_g
+        WHERE canon_g.entity_slug = om.canonical_slug
+        AND canon_g.bdns_code = orphan_g.bdns_code
+        AND canon_g.amount = orphan_g.amount
+        AND canon_g.department = orphan_g.department
+        AND canon_g.raisc_clau IS NULL
+      )
+    );
+  `);
+
+  // 1.2c: Reassign grants
+  stmts.push(`
+    -- Step 1.2c: Reassign grants from orphans to canonical
+    UPDATE grants g SET
+      entity_id = e_canon.id,
+      entity_slug = e_canon.slug
+    FROM entities e_canon
+    WHERE g.cif IS NOT NULL AND g.cif != ''
+      AND e_canon.cif = g.cif
+      AND g.entity_id IN (SELECT old_id FROM orphan_merge)
+      AND g.entity_id != e_canon.id;
+  `);
+
+  // Also reassign grants without CIF (rare, but possible on orphans)
+  stmts.push(`
+    UPDATE grants g SET
+      entity_id = om.canonical_id,
+      entity_slug = om.canonical_slug
+    FROM orphan_merge om
+    WHERE g.entity_id = om.old_id
+      AND (g.cif IS NULL OR g.cif = '');
+  `);
+
+  // 1.2d: Reassign contracts (handle both CIF and non-CIF)
+  stmts.push(`
+    -- Step 1.2d: Reassign contracts
+    -- CIF-based contracts (safe, CIF dedup index uses CIF not slug)
+    UPDATE contracts c SET
+      entity_id = e_canon.id,
+      entity_slug = e_canon.slug
+    FROM entities e_canon
+    WHERE c.cif IS NOT NULL AND c.cif != ''
+      AND e_canon.cif = c.cif
+      AND c.entity_id IN (SELECT old_id FROM orphan_merge)
+      AND c.entity_id != e_canon.id;
+  `);
+
+  // Non-CIF contracts via merge map
+  stmts.push(`
+    UPDATE contracts c SET
+      entity_id = om.canonical_id,
+      entity_slug = om.canonical_slug
+    FROM orphan_merge om
+    WHERE c.entity_id = om.old_id
+      AND (c.cif IS NULL OR c.cif = '');
+  `);
+
+  // 1.2e: Reassign ALL FK tables BEFORE entity deletion
+  stmts.push(`
+    -- Step 1.2e: Reassign FK tables
+
+    -- entity_financials_yearly (CASCADE — would be deleted)
+    UPDATE entity_financials_yearly SET entity_id = om.canonical_id
+    FROM orphan_merge om WHERE entity_financials_yearly.entity_id = om.old_id;
+
+    -- executive_compensations (CASCADE)
+    UPDATE executive_compensations SET entity_id = om.canonical_id
+    FROM orphan_merge om WHERE executive_compensations.entity_id = om.old_id;
+
+    -- person_entity_roles (CASCADE)
+    UPDATE person_entity_roles SET entity_id = om.canonical_id
+    FROM orphan_merge om WHERE person_entity_roles.entity_id = om.old_id;
+
+    -- borme_companies (NO ACTION — would fail)
+    UPDATE borme_companies SET
+      matched_entity_id = om.canonical_id,
+      matched_entity_slug = om.canonical_slug
+    FROM orphan_merge om WHERE borme_companies.matched_entity_id = om.old_id;
+
+    -- contracts (NO ACTION — would fail; already reassigned above but catch stragglers)
+    UPDATE contracts SET entity_id = om.canonical_id, entity_slug = om.canonical_slug
+    FROM orphan_merge om WHERE contracts.entity_id = om.old_id;
+
+    -- convenis (NO ACTION — would fail)
+    UPDATE convenis SET entity_id = om.canonical_id
+    FROM orphan_merge om WHERE convenis.entity_id = om.old_id;
+
+    -- entity_connections (CASCADE but we want to preserve)
+    UPDATE entity_connections SET entity_id = om.canonical_id
+    FROM orphan_merge om WHERE entity_connections.entity_id = om.old_id;
+    UPDATE entity_connections SET related_entity_id = om.canonical_id
+    FROM orphan_merge om WHERE entity_connections.related_entity_id = om.old_id;
+
+    -- whistleblower_reports (CASCADE)
+    UPDATE whistleblower_reports SET entity_id = om.canonical_id
+    FROM orphan_merge om WHERE whistleblower_reports.entity_id = om.old_id;
+
+    -- entity_yearly_stats (CASCADE — delete, will recalculate)
+    DELETE FROM entity_yearly_stats WHERE entity_id IN (SELECT old_id FROM orphan_merge);
+
+    -- Dedup entity_connections after merge
+    DELETE FROM entity_connections a
+    USING entity_connections b
+    WHERE a.id > b.id
+      AND a.entity_id = b.entity_id
+      AND a.related_entity_id = b.related_entity_id;
+  `);
+
+  // 1.2f: Merge enrichment data
+  stmts.push(`
+    -- Step 1.2f: Merge enrichment data (COALESCE — canonical wins, orphan fills gaps)
+    UPDATE entities canon SET
+      municipality = COALESCE(canon.municipality, donor.municipality),
+      comarca = COALESCE(canon.comarca, donor.comarca),
+      comarca_code = COALESCE(canon.comarca_code, donor.comarca_code),
+      province_code = COALESCE(canon.province_code, donor.province_code),
+      beneficiary_type = COALESCE(canon.beneficiary_type, donor.beneficiary_type),
+      in_official_registry = COALESCE(canon.in_official_registry, donor.in_official_registry),
+      updated_at = NOW()
+    FROM (
+      SELECT DISTINCT ON (om.canonical_id)
+        om.canonical_id,
+        e.municipality, e.comarca, e.comarca_code, e.province_code,
+        e.beneficiary_type, e.in_official_registry
+      FROM orphan_merge om
+      JOIN entities e ON e.id = om.old_id
+      WHERE e.municipality IS NOT NULL OR e.comarca IS NOT NULL
+        OR e.beneficiary_type IS NOT NULL
+      ORDER BY om.canonical_id, e.total_grants DESC NULLS LAST
+    ) donor
+    WHERE canon.id = donor.canonical_id;
+  `);
+
+  // 1.2g: Slug redirects and delete orphans
+  stmts.push(`
+    -- Step 1.2g: Create slug redirects
+    INSERT INTO slug_redirects (old_slug, cif)
+    SELECT DISTINCT old_slug, cif FROM orphan_merge
+    ON CONFLICT (old_slug) DO NOTHING;
+  `);
+
+  stmts.push(`
+    -- Delete orphan entities (all FKs already reassigned)
+    DELETE FROM entities WHERE id IN (SELECT DISTINCT old_id FROM orphan_merge);
+  `);
+
+  // ---- Step 1.3: Category C — Contract-only orphans ----
+  stmts.push(`
+    -- Step 1.3: Contract-only orphans
+    -- Assign CIF from contracts to entities that have none and no grant-based CIF
+    WITH contract_cifs AS (
+      SELECT DISTINCT c.cif
+      FROM contracts c
+      WHERE c.cif IS NOT NULL AND c.cif != ''
+        AND NOT EXISTS (SELECT 1 FROM entities e WHERE e.cif = c.cif)
+    ),
+    orphan_contract_candidates AS (
+      SELECT e.id, e.slug, c.cif,
+        COUNT(*) AS contract_count, SUM(c.amount) AS total_amount
+      FROM contracts c
+      JOIN entities e ON c.entity_id = e.id
+      WHERE e.cif IS NULL
+        AND c.cif IN (SELECT cif FROM contract_cifs)
+      GROUP BY e.id, e.slug, c.cif
+    ),
+    best_per_cif AS (
+      SELECT DISTINCT ON (cif)
+        id, slug, cif
+      FROM orphan_contract_candidates
+      ORDER BY cif, contract_count DESC, total_amount DESC
+    )
+    UPDATE entities e SET cif = bpc.cif, updated_at = NOW()
+    FROM best_per_cif bpc WHERE e.id = bpc.id;
+  `);
+
+  // Merge contract-only orphans that now match a canonical entity
+  stmts.push(`
+    CREATE TEMP TABLE contract_orphan_merge AS
+    SELECT DISTINCT e_orphan.id AS old_id, e_orphan.slug AS old_slug,
+      e_canon.id AS canonical_id, e_canon.slug AS canonical_slug, e_canon.cif
+    FROM entities e_orphan
+    JOIN contracts c ON c.entity_id = e_orphan.id
+      AND c.cif IS NOT NULL AND c.cif != ''
+    JOIN entities e_canon ON e_canon.cif = c.cif
+    WHERE e_orphan.cif IS NULL AND e_orphan.id != e_canon.id
+    AND NOT EXISTS (SELECT 1 FROM orphan_merge WHERE old_id = e_orphan.id);
+  `);
+
+  stmts.push(`
+    INSERT INTO entity_merge_log (old_entity_id, old_slug, canonical_id, canonical_slug, cif, merge_type)
+    SELECT old_id, old_slug, canonical_id, canonical_slug, cif, 'contract_cif'
+    FROM contract_orphan_merge;
+  `);
+
+  // Reassign contracts for contract-only orphans
+  stmts.push(`
+    UPDATE contracts c SET
+      entity_id = e_canon.id,
+      entity_slug = e_canon.slug
+    FROM entities e_canon
+    WHERE c.cif IS NOT NULL AND c.cif != ''
+      AND e_canon.cif = c.cif
+      AND c.entity_id IN (SELECT old_id FROM contract_orphan_merge)
+      AND c.entity_id != e_canon.id;
+
+    UPDATE contracts c SET
+      entity_id = com.canonical_id,
+      entity_slug = com.canonical_slug
+    FROM contract_orphan_merge com
+    WHERE c.entity_id = com.old_id
+      AND (c.cif IS NULL OR c.cif = '');
+
+    -- Reassign remaining FKs for contract-only orphans
+    UPDATE borme_companies SET matched_entity_id = com.canonical_id, matched_entity_slug = com.canonical_slug
+    FROM contract_orphan_merge com WHERE borme_companies.matched_entity_id = com.old_id;
+
+    UPDATE convenis SET entity_id = com.canonical_id
+    FROM contract_orphan_merge com WHERE convenis.entity_id = com.old_id;
+
+    UPDATE entity_connections SET entity_id = com.canonical_id
+    FROM contract_orphan_merge com WHERE entity_connections.entity_id = com.old_id;
+    UPDATE entity_connections SET related_entity_id = com.canonical_id
+    FROM contract_orphan_merge com WHERE entity_connections.related_entity_id = com.old_id;
+
+    UPDATE entity_financials_yearly SET entity_id = com.canonical_id
+    FROM contract_orphan_merge com WHERE entity_financials_yearly.entity_id = com.old_id;
+
+    UPDATE executive_compensations SET entity_id = com.canonical_id
+    FROM contract_orphan_merge com WHERE executive_compensations.entity_id = com.old_id;
+
+    UPDATE person_entity_roles SET entity_id = com.canonical_id
+    FROM contract_orphan_merge com WHERE person_entity_roles.entity_id = com.old_id;
+
+    UPDATE whistleblower_reports SET entity_id = com.canonical_id
+    FROM contract_orphan_merge com WHERE whistleblower_reports.entity_id = com.old_id;
+
+    DELETE FROM entity_yearly_stats WHERE entity_id IN (SELECT old_id FROM contract_orphan_merge);
+
+    INSERT INTO slug_redirects (old_slug, cif)
+    SELECT DISTINCT old_slug, cif FROM contract_orphan_merge
+    ON CONFLICT (old_slug) DO NOTHING;
+
+    DELETE FROM entities WHERE id IN (SELECT DISTINCT old_id FROM contract_orphan_merge);
+  `);
+
+  // Release advisory lock
+  stmts.push("SELECT pg_advisory_xact_lock(42);");
+
+  return stmts;
+}
+
+// ============================================================
+// Dry run
+// ============================================================
+
+function dryRun() {
+  console.log("=== DRY RUN — No changes will be applied ===\n");
+
+  // Show what would be merged (top 20)
+  const topMerges = runSQL(`
+    SELECT LEFT(e_orphan.slug, 50) AS orphan, e_orphan.total_grants AS orphan_grants,
+      e_orphan.total_amount AS orphan_amount,
+      LEFT(e_canon.slug, 50) AS canonical, e_canon.total_grants AS canon_grants
+    FROM entities e_orphan
+    JOIN grants g ON g.entity_id = e_orphan.id
+      AND g.cif IS NOT NULL AND g.cif != '' AND g.superseded IS NOT TRUE
+    JOIN entities e_canon ON e_canon.cif = g.cif
+    WHERE e_orphan.cif IS NULL AND e_orphan.id != e_canon.id
+    GROUP BY e_orphan.id, e_orphan.slug, e_orphan.total_grants, e_orphan.total_amount,
+      e_canon.id, e_canon.slug, e_canon.total_grants
+    ORDER BY e_orphan.total_amount DESC
+    LIMIT 20;
+  `);
+  console.log("Top 20 merges by amount:");
+  console.log(topMerges);
+  console.log();
+
+  // Show Pere Tarres specifically
+  const pereTarres = runSQL(`
+    SELECT LEFT(e.slug, 60) AS slug, e.cif, e.total_grants, e.total_amount
+    FROM entities e
+    WHERE e.slug ILIKE '%PERE-TARR%' AND e.total_grants > 0
+    ORDER BY e.total_amount DESC;
+  `);
+  console.log("Pere Tarrés entities (pre-merge):");
+  console.log(pereTarres);
+  console.log();
+
+  // Dedup index conflict preview
+  const conflicts = runSQL(`
+    SELECT COUNT(*) AS dedup_conflicts FROM (
+      SELECT orphan_g.id FROM grants orphan_g
+      JOIN (
+        SELECT DISTINCT e_orphan.id AS old_id, e_canon.slug AS canonical_slug
+        FROM entities e_orphan
+        JOIN grants g ON g.entity_id = e_orphan.id
+          AND g.cif IS NOT NULL AND g.superseded IS NOT TRUE
+        JOIN entities e_canon ON e_canon.cif = g.cif
+        WHERE e_orphan.cif IS NULL AND e_orphan.id != e_canon.id
+      ) om ON orphan_g.entity_id = om.old_id
+      WHERE orphan_g.raisc_clau IS NULL AND orphan_g.bdns_code IS NOT NULL
+      AND EXISTS (
+        SELECT 1 FROM grants canon_g
+        WHERE canon_g.entity_slug = om.canonical_slug
+        AND canon_g.bdns_code = orphan_g.bdns_code
+        AND canon_g.amount = orphan_g.amount
+        AND canon_g.department = orphan_g.department
+        AND canon_g.raisc_clau IS NULL
+      )
+    ) sub;
+  `);
+  console.log(`Dedup index conflicts to handle: ${conflicts}`);
+}
+
+// ============================================================
+// Post-flight verification
+// ============================================================
+
+function postFlight() {
+  console.log("\n=== Post-flight verification ===\n");
+
+  const snapshot = runSQL(`
+    SELECT
+      (SELECT COUNT(*) FROM entities) AS total_entities,
+      (SELECT COUNT(*) FROM entities WHERE cif IS NOT NULL) AS entities_with_cif,
+      (SELECT COUNT(*) FROM grants WHERE superseded IS NOT TRUE) AS total_grants,
+      (SELECT SUM(amount) FROM grants WHERE superseded IS NOT TRUE) AS total_grant_amount,
+      (SELECT COUNT(*) FROM contracts) AS total_contracts,
+      (SELECT SUM(amount) FROM contracts) AS total_contract_amount;
+  `);
+  console.log("Post-merge snapshot:");
+  console.log(snapshot);
+
+  // Check remaining orphans
+  const remaining = runSQL(`
+    SELECT COUNT(DISTINCT e.id) FROM entities e
+    JOIN grants g ON g.entity_id = e.id AND g.cif IS NOT NULL AND g.superseded IS NOT TRUE
+    JOIN entities e2 ON e2.cif = g.cif AND e2.id != e.id
+    WHERE e.cif IS NULL;
+  `);
+  console.log(`\nRemaining grant orphans: ${remaining}`);
+
+  // Pere Tarres check
+  const pereTarres = runSQL(`
+    SELECT LEFT(e.slug, 60) AS slug, e.cif, e.total_grants, e.total_amount
+    FROM entities e
+    WHERE (e.cif = 'R5800395E' OR e.slug ILIKE '%PERE-TARR%') AND e.total_grants > 0
+    ORDER BY e.total_amount DESC;
+  `);
+  console.log("\nPere Tarrés entities (post-merge):");
+  console.log(pereTarres);
+
+  // Merge log summary
+  const logSummary = runSQL(`
+    SELECT merge_type, COUNT(*) AS merges FROM entity_merge_log
+    GROUP BY merge_type ORDER BY merges DESC;
+  `);
+  console.log("\nMerge log summary:");
+  console.log(logSummary);
+
+  // Slug redirects created
+  const redirects = runSQL(`SELECT COUNT(*) AS slug_redirects FROM slug_redirects;`);
+  console.log(`\nSlug redirects: ${redirects}`);
+}
+
+// ============================================================
+// Main
+// ============================================================
+
+async function main() {
+  console.log(`\n🔧 Entity Consolidation ${DRY_RUN ? "(DRY RUN)" : "(LIVE)"}\n`);
+
+  preflight();
+
+  if (DRY_RUN) {
+    dryRun();
+    console.log("\n✅ Dry run complete. No changes made.");
+    console.log("Run without --dry-run to apply changes.");
+    return;
+  }
+
+  console.log("=== Applying consolidation ===\n");
+
+  const stmts = buildConsolidationSQL();
+  const result = runSQLTransaction(stmts);
+  console.log(result);
+
+  postFlight();
+
+  console.log("\n=== Post-consolidation tasks ===");
+  console.log("Run these commands next:");
+  console.log("  npx tsx scripts/aggregate-stats.ts");
+  console.log("  npx tsx scripts/calculate-scores-fast.ts");
+  console.log("  docker exec supabase_db_Menjometre psql -U postgres -c 'VACUUM contracts; ANALYZE entities, grants, contracts;'");
+}
+
+main().catch((err) => {
+  console.error("\n❌ Consolidation failed:", err.message);
+  process.exit(1);
+});
