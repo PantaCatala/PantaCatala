@@ -1,25 +1,53 @@
 /**
- * Fast score calculation — loads all data in memory to avoid 375K individual queries.
+ * Menjometre Score v2 — fast in-memory calculation.
  *
- * The lib/scoring/ modules work row-by-row, which is too slow for 375K entities.
- * This script does the same math but loads grants + entities in bulk first.
+ * Three percentile-based components + optional accountability:
+ *   1. Volume:     percentile of total_amount
+ *   2. Frequency:  percentile of grants_per_year (total_grants / year_span)
+ *   3. Dominance:  percentile within primary purpose category (10+ entities)
+ *   4. Accountability: signal-weighted score (optional, from enrich-accountability.ts)
  *
- * Usage: npx tsx scripts/calculate-scores-fast.ts
+ * Removed in v2 (2026-03-20):
+ *   - Concentration (HHI): 53% of entities had HHI=100 (1 dept is normal, not anomalous)
+ *   - Recurrence (consecutive years): 70% had score 100 (5-year data window too short)
+ *   See docs/plans/2026-03-20-fix-scoring-false-positives-small-entities-plan.md
+ *
+ * Usage: npx tsx scripts/calculate-scores-fast.ts [--dry-run]
  */
 
-import { createClient } from "@supabase/supabase-js";
-import { config } from "dotenv";
+import { getSupabase } from "./lib/db";
 
-config({ path: ".env.local" });
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+const supabase = getSupabase();
 
 const MIN_GRANTS_FOR_SCORING = 3;
 const MIN_AMOUNT_FOR_SCORING = 5_000;
 const MIN_PURPOSE_TOTAL = 100_000;
+
+// Art. 322-15 Codi Civil de Catalunya (Llei 4/2008):
+// Entities receiving >100K EUR/year in subsidies are legally required to file accounts.
+const ACCOUNTABILITY_ANNUAL_THRESHOLD = 100_000;
+
+// Art. 322-15 only applies to Catalan associations, foundations, federations, and col·legis.
+// Companies (SA, SL), universities, public entities file accounts through other registries
+// (Registro Mercantil, Sindicatura de Comptes) that our SODA dataset doesn't capture.
+const ART_322_15_ENTITY_TYPES = new Set([
+  "Associació", "Associació estatal", "Federació",
+  "Fundació", "Delegació fundació",
+  "Col·legi professional", "Acadèmia",
+]);
+
+// Grace period: don't penalize for years where the filing deadline hasn't passed.
+// Legal deadline: 6 months after fiscal year end (June 30).
+// We add ~3 months buffer for SODA dataset lag.
+// In practice: exclude current year and previous year if before September.
+function getMaxExigibleYear(): number {
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const month = now.getMonth() + 1; // 1-indexed
+  // Before September: previous year's accounts may not be in SODA yet
+  // After September: previous year's accounts should be available
+  return month >= 9 ? currentYear - 1 : currentYear - 2;
+}
 
 // ============================================================
 // Paginated data loading (avoids Supabase 1000-row default)
@@ -34,13 +62,16 @@ async function loadAllEntities() {
     first_grant_year: number | null;
     last_grant_year: number | null;
     score_accountability: number | null;
+    files_accounts: boolean | null;
+    account_years: number[] | null;
+    registry_tipus_entitat: string | null;
   }[] = [];
 
   let lastId = "00000000-0000-0000-0000-000000000000";
   while (true) {
     const { data, error } = await supabase
       .from("entities")
-      .select("id, slug, total_amount, total_grants, first_grant_year, last_grant_year, score_accountability")
+      .select("id, slug, total_amount, total_grants, first_grant_year, last_grant_year, score_accountability, files_accounts, account_years, registry_tipus_entitat")
       .eq("is_anonymized", false)
       .order("id", { ascending: true })
       .gt("id", lastId)
@@ -136,81 +167,36 @@ function calculateVolumeScores(
   return scores;
 }
 
-function calculateConcentrationScores(
-  entities: { id: string; total_amount: number }[],
-  grantsByEntity: Map<string, GrantRow[]>
+/**
+ * Frequency: percentile rank of grants_per_year (total_grants / year_span).
+ *
+ * Replaces the old "Recurrence" metric which gave 70% of entities score=100
+ * because the data window (RAISC 2022-2026) is too short for consecutive-years
+ * to be meaningful. Frequency discriminates well: from <1/year to 50+/year.
+ *
+ * Entities with only 1 year of data (span=0) get score 0.
+ */
+function calculateFrequencyScores(
+  entities: { id: string; total_grants: number; first_grant_year: number | null; last_grant_year: number | null }[]
 ) {
-  const scores = new Map<string, number>();
+  const grantsPerYear = new Map<string, number>();
 
   for (const entity of entities) {
-    const grants = grantsByEntity.get(entity.id);
-    if (!grants || grants.length === 0 || Number(entity.total_amount) <= 0) {
-      scores.set(entity.id, 0);
-      continue;
-    }
-
-    // Aggregate by department
-    const deptTotals = new Map<string, number>();
-    for (const g of grants) {
-      const current = deptTotals.get(g.department) || 0;
-      deptTotals.set(g.department, current + Number(g.amount));
-    }
-
-    // Calculate HHI
-    const totalAmount = Number(entity.total_amount);
-    let hhi = 0;
-    for (const [, amount] of Array.from(deptTotals.entries())) {
-      const share = amount / totalAmount;
-      hhi += share * share;
-    }
-
-    scores.set(entity.id, Math.min(Math.round(hhi * 100 * 100) / 100, 100));
+    if (!entity.first_grant_year || !entity.last_grant_year) continue;
+    const span = entity.last_grant_year - entity.first_grant_year + 1;
+    if (span < 1) continue;
+    grantsPerYear.set(entity.id, entity.total_grants / span);
   }
 
-  return scores;
-}
-
-function calculateRecurrenceScores(
-  entities: { id: string; first_grant_year: number | null; last_grant_year: number | null }[],
-  yearsByEntity: Map<string, number[]>
-) {
+  // Percentile rank (same approach as Volume)
+  const entries = Array.from(grantsPerYear.entries());
+  const sorted = entries.sort((a, b) => a[1] - b[1]);
+  const n = sorted.length;
   const scores = new Map<string, number>();
 
-  for (const entity of entities) {
-    const firstYear = entity.first_grant_year;
-    const lastYear = entity.last_grant_year;
-
-    if (!firstYear || !lastYear) {
-      scores.set(entity.id, 0);
-      continue;
-    }
-
-    const maxPossibleYears = lastYear - firstYear + 1;
-    if (maxPossibleYears < 2) {
-      scores.set(entity.id, 0);
-      continue;
-    }
-
-    const years = (yearsByEntity.get(entity.id) || []).sort((a, b) => a - b);
-    if (years.length === 0) {
-      scores.set(entity.id, 0);
-      continue;
-    }
-
-    // Find max consecutive streak
-    let maxStreak = 1;
-    let currentStreak = 1;
-    for (let i = 1; i < years.length; i++) {
-      if (years[i] === years[i - 1] + 1) {
-        currentStreak++;
-        maxStreak = Math.max(maxStreak, currentStreak);
-      } else {
-        currentStreak = 1;
-      }
-    }
-
-    const score = Math.round((maxStreak / maxPossibleYears) * 100 * 100) / 100;
-    scores.set(entity.id, Math.min(score, 100));
+  for (let i = 0; i < n; i++) {
+    const score = n > 1 ? (i / (n - 1)) * 100 : 50;
+    scores.set(sorted[i][0], Math.round(score * 100) / 100);
   }
 
   return scores;
@@ -364,32 +350,119 @@ async function main() {
   }
   console.log(`  Indexed grants for ${grantsByEntity.size.toLocaleString()} entities\n`);
 
-  // Calculate scores
-  console.log("1. Volume scores (percentile rank)...");
+  // Calculate scores (v2: volume + frequency + dominance)
+  console.log("1. Volume scores (percentile of total_amount)...");
   const volumeScores = calculateVolumeScores(entities);
 
-  console.log("2. Concentration scores (HHI)...");
-  const concentrationScores = calculateConcentrationScores(entities, grantsByEntity);
+  console.log("2. Frequency scores (percentile of grants/year)...");
+  const frequencyScores = calculateFrequencyScores(entities);
 
-  console.log("3. Recurrence scores (consecutive years)...");
-  const recurrenceScores = calculateRecurrenceScores(entities, yearsByEntity);
-
-  console.log("4. Dominance scores (purpose share)...");
+  console.log("3. Dominance scores (percentile within purpose)...");
   const dominanceScores = calculateDominanceScores(entities, grantsByEntity, allGrants);
 
-  // Build combined update payload
-  console.log("\n5. Computing final scores and writing to DB...");
-  const allUpdates = new Map<string, Record<string, number>>();
+  // ── 4. Accountability v2: per-year coverage, legal threshold, entity type filter ──
+  //
+  // Art. 322-15 Codi Civil de Catalunya (Llei 4/2008):
+  //   - Only applies to associations, foundations, federations, col·legis (ART_322_15_ENTITY_TYPES)
+  //   - Companies, universities, public entities file accounts through other registries
+  //     (Registro Mercantil, Sindicatura de Comptes) that our SODA dataset doesn't capture
+  //   - For each year the entity received ≥100K EUR in subsidies, check if accounts were filed
+  //   - Grace period: exclude years where filing deadline + SODA lag hasn't passed
+  //
+  // Score = uncovered_obligated_years / total_obligated_years × 100
+  // Not applicable (NULL): entity type not subject to Art. 322-15, or no obligated years
+  // Voluntary filer (0): entity files accounts despite not being obligated
+  console.log("\n4. Accountability scores (per-year coverage, Art. 322-15)...");
+  const maxExigibleYear = getMaxExigibleYear();
+  console.log(`  Max exigible year (grace period): ${maxExigibleYear}`);
+  console.log(`  Entity types subject to Art. 322-15: ${[...ART_322_15_ENTITY_TYPES].join(", ")}`);
+
+  // Build per-entity yearly amounts from grants (for per-year threshold check)
+  const yearlyAmounts = new Map<string, Map<number, number>>();
+  for (const g of allGrants) {
+    if (!g.entity_id || !g.grant_year) continue;
+    let entityMap = yearlyAmounts.get(g.entity_id);
+    if (!entityMap) {
+      entityMap = new Map();
+      yearlyAmounts.set(g.entity_id, entityMap);
+    }
+    entityMap.set(g.grant_year, (entityMap.get(g.grant_year) || 0) + Number(g.amount));
+  }
+
+  const accountabilityScores = new Map<string, number | null>();
+  let accObligated = 0;
+  let accVoluntary = 0;
+  let accExcluded = 0;
+  let accWrongType = 0;
+
+  for (const entity of entities) {
+    const entityType = entity.registry_tipus_entitat;
+    const isSubjectToArt322 = entityType != null && ART_322_15_ENTITY_TYPES.has(entityType);
+    const filesAccounts = entity.files_accounts === true;
+    const accountYears = entity.account_years || [];
+
+    // Step 1: Entity type filter — only associations/foundations/etc.
+    if (!isSubjectToArt322) {
+      if (filesAccounts) {
+        // Files accounts voluntarily despite not being subject → reward
+        accountabilityScores.set(entity.id, 0);
+        accVoluntary++;
+      } else {
+        // Not subject to Art. 322-15 → NULL (excluded)
+        accountabilityScores.set(entity.id, null);
+        accWrongType++;
+      }
+      continue;
+    }
+
+    // Step 2: Per-year obligation check
+    const entityYearlyAmounts = yearlyAmounts.get(entity.id);
+    if (!entityYearlyAmounts) {
+      accountabilityScores.set(entity.id, filesAccounts ? 0 : null);
+      accExcluded++;
+      continue;
+    }
+
+    // Find years where entity received ≥100K AND year is exigible (≤ maxExigibleYear)
+    const obligatedYears: number[] = [];
+    for (const [year, amount] of entityYearlyAmounts) {
+      if (year <= maxExigibleYear && amount >= ACCOUNTABILITY_ANNUAL_THRESHOLD) {
+        obligatedYears.push(year);
+      }
+    }
+
+    if (obligatedYears.length === 0) {
+      // No obligated years (all below 100K or within grace period)
+      accountabilityScores.set(entity.id, filesAccounts ? 0 : null);
+      accExcluded++;
+      continue;
+    }
+
+    // Step 3: Check coverage
+    accObligated++;
+    const coveredYears = obligatedYears.filter((y) => accountYears.includes(y));
+    const uncoveredCount = obligatedYears.length - coveredYears.length;
+    const score = Math.round((uncoveredCount / obligatedYears.length) * 100 * 100) / 100;
+    accountabilityScores.set(entity.id, Math.min(score, 100));
+  }
+
+  console.log(`  Subject to Art. 322-15 with obligated years: ${accObligated.toLocaleString()}`);
+  console.log(`  Voluntary filers (not subject but filing): ${accVoluntary.toLocaleString()}`);
+  console.log(`  Excluded (subject but no obligated years): ${accExcluded.toLocaleString()}`);
+  console.log(`  Not subject (wrong entity type): ${accWrongType.toLocaleString()}`);
+
+  // ── 5. Final score computation ──
+  console.log("\n5. Computing final scores...");
+  const isDryRun = process.argv.includes("--dry-run");
+  const allUpdates = new Map<string, Record<string, number | null>>();
   let scored = 0;
   let excluded = 0;
 
   for (const entity of entities) {
     const sv = volumeScores.get(entity.id) || 0;
-    const sc = concentrationScores.get(entity.id) || 0;
-    const sr = recurrenceScores.get(entity.id) || 0;
+    const sf = frequencyScores.get(entity.id) || 0;
     const sd = dominanceScores.get(entity.id) || 0;
-
-    const sa = entity.score_accountability;
+    const sa = accountabilityScores.get(entity.id) ?? null;
 
     if (
       entity.total_grants < MIN_GRANTS_FOR_SCORING ||
@@ -397,29 +470,67 @@ async function main() {
     ) {
       allUpdates.set(entity.id, {
         score_volume: sv,
-        score_concentration: sc,
-        score_recurrence: sr,
+        score_frequency: sf,
         score_dominance: sd,
+        score_accountability: sa,
+        score_concentration: null,
+        score_recurrence: null,
         menjometre_score: 0,
       });
       excluded++;
     } else {
-      // Use 5-component average when accountability score exists, else 4-component
-      const finalScore = sa != null
-        ? (sv + sc + sr + sd + sa) / 5
-        : (sv + sc + sr + sd) / 4;
+      // 4-component average when accountability exists, else 3-component
+      const components = [sv, sf, sd];
+      if (sa != null) components.push(sa);
+      const finalScore = components.reduce((a, b) => a + b, 0) / components.length;
+
       allUpdates.set(entity.id, {
         score_volume: sv,
-        score_concentration: sc,
-        score_recurrence: sr,
+        score_frequency: sf,
         score_dominance: sd,
+        score_accountability: sa,
+        score_concentration: null,
+        score_recurrence: null,
         menjometre_score: Math.round(finalScore * 100) / 100,
       });
       scored++;
     }
   }
 
-  await batchUpdateEntities(allUpdates, "Final scores");
+  if (isDryRun) {
+    console.log(`\n=== DRY RUN — No changes written ===`);
+    console.log(`Would score: ${scored.toLocaleString()}`);
+    console.log(`Would exclude: ${excluded.toLocaleString()}`);
+
+    const scores = Array.from(allUpdates.values()).map((u) => u.menjometre_score as number).filter((s) => s > 0);
+    const byCategory = { baix: 0, moderat: 0, alt: 0, molt_alt: 0 };
+    for (const s of scores) {
+      if (s > 75) byCategory.molt_alt++;
+      else if (s > 50) byCategory.alt++;
+      else if (s > 25) byCategory.moderat++;
+      else byCategory.baix++;
+    }
+    console.log(`\nDistribució:`);
+    console.log(`  Molt alt (>75): ${byCategory.molt_alt.toLocaleString()}`);
+    console.log(`  Alt (50-75):    ${byCategory.alt.toLocaleString()}`);
+    console.log(`  Moderat (25-50): ${byCategory.moderat.toLocaleString()}`);
+    console.log(`  Baix (0-25):    ${byCategory.baix.toLocaleString()}`);
+
+    // Show accountability distribution
+    const accScores = Array.from(accountabilityScores.values());
+    const accNull = accScores.filter((s) => s === null).length;
+    const accZero = accScores.filter((s) => s === 0).length;
+    const accHundred = accScores.filter((s) => s === 100).length;
+    const accPartial = accScores.filter((s) => s !== null && s > 0 && s < 100).length;
+    console.log(`\nAccountability:`);
+    console.log(`  NULL (excluded): ${accNull.toLocaleString()}`);
+    console.log(`  0 (transparent): ${accZero.toLocaleString()}`);
+    console.log(`  1-99 (partial): ${accPartial.toLocaleString()}`);
+    console.log(`  100 (opaque): ${accHundred.toLocaleString()}`);
+    return;
+  }
+
+  await batchUpdateEntities(allUpdates as Map<string, Record<string, number>>, "Final scores");
 
   console.log(`\n=== Scoring Complete ===`);
   console.log(`Entities scored: ${scored.toLocaleString()}`);

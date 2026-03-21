@@ -1,37 +1,24 @@
 import { SupernodeBadge } from "@/components/entity/SupernodeBadge";
 import { ScoreBreakdown } from "@/components/entity/ScoreBreakdown";
-import { formatEuros, formatNumber } from "@/lib/utils";
+import { formatEuros, formatNumber, getScoreCategory } from "@/lib/utils";
 import type { Entity } from "@/types";
 
 interface EntityHeaderProps {
   entity: Entity;
 }
 
-function getScoreColor(score: number) {
-  if (score > 75) return "text-score-molt-alt border-score-molt-alt";
-  if (score > 50) return "text-score-alt border-score-alt";
-  if (score > 25) return "text-score-moderat border-score-moderat";
-  return "text-score-baix border-score-baix";
-}
-
-function getScoreLabel(score: number) {
-  if (score > 75) return "Molt alt";
-  if (score > 50) return "Alt";
-  if (score > 25) return "Moderat";
-  return "Baix";
-}
-
-function getScoreStrokeColor(score: number) {
-  if (score > 75) return "#E8342E";
-  if (score > 50) return "#E05A00";
-  if (score > 25) return "#D9A825";
-  return "#2D9B52";
-}
+const SCORE_STROKE_COLORS: Record<string, string> = {
+  "molt-alt": "#E8342E",
+  alt: "#E05A00",
+  moderat: "#D9A825",
+  baix: "#2D9B52",
+};
 
 export function EntityHeader({ entity }: EntityHeaderProps) {
   const score = entity.menjometre_score ?? 0;
-  const strokeColor = getScoreStrokeColor(score);
-  const scoreClasses = getScoreColor(score);
+  const category = getScoreCategory(score);
+  const strokeColor = SCORE_STROKE_COLORS[category.key] || SCORE_STROKE_COLORS.baix;
+  const scoreClasses = `${category.color} ${category.color.replace("text-", "border-")}`;
 
   // SVG donut gauge
   const radius = 44;
@@ -69,7 +56,7 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
                   {score.toFixed(1)}
                 </span>
                 <span className="text-xs uppercase tracking-[0.1em] text-foreground-subtle">
-                  {getScoreLabel(score)}
+                  {category.labelCa}
                 </span>
               </div>
             </div>
