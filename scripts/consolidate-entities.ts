@@ -105,10 +105,16 @@ function preflight() {
   `);
   console.log(`Category A (mergeable orphans): ${catA}`);
 
-  // Category C (contract-only orphans) REMOVED
-  // Contract CIFs are unreliable (GDPR placeholder practice). Entity consolidation
-  // uses ONLY RAISC grant CIFs. See: feedback_contract_cif_privacy_placeholder.md
-  console.log("Category C: SKIPPED (contract CIFs unreliable for consolidation)");
+  // Category C: contract-only orphans (lightweight count, person filter applied at merge time)
+  const catC = runSQL(`
+    SELECT COUNT(DISTINCT e.id) FROM entities e
+    JOIN contracts c ON c.entity_id = e.id
+      AND c.cif IS NOT NULL AND c.cif != ''
+      AND c.cif NOT IN (${BLOCKED_CIF_SQL})
+    WHERE e.cif IS NULL
+      AND EXISTS (SELECT 1 FROM entities e2 WHERE e2.cif = c.cif AND e2.id != e.id);
+  `);
+  console.log(`Category C (contract-only orphans, ~${catC} before person filter)`);
 
   console.log();
 }
@@ -446,15 +452,9 @@ function buildConsolidationSQL(): string[] {
     );
   `);
 
-  // ---- Step 1.3: Category C REMOVED ----
-  // Contract CIFs unreliable for consolidation (GDPR placeholder practice)
-  // See: feedback_contract_cif_privacy_placeholder.md
-
-  // KEEP: The remaining stmts below are legacy and should be removed
-  // For now, skip them by returning early
-  return stmts;
-
-  // ---- DEAD CODE: Category C — Contract-only orphans (disabled) ----
+  // ---- Step 1.3: Category C — Contract-only orphans (with person filter) ----
+  // Contract CIFs CAN be used for org-to-org merges, but NEVER for person-to-org merges
+  // when the CIF is from a public entity (P/Q/S prefix) — these are GDPR placeholders.
   stmts.push(`
     -- Step 1.3: Contract-only orphans
     -- Assign CIF from contracts to entities that have none and no grant-based CIF
@@ -493,10 +493,14 @@ function buildConsolidationSQL(): string[] {
       AND c.cif IS NOT NULL AND c.cif != '' AND c.cif NOT IN (${BLOCKED_CIF_SQL})
     JOIN entities e_canon ON e_canon.cif = c.cif
     WHERE e_orphan.cif IS NULL AND e_orphan.id != e_canon.id
-    -- Never merge PFA (person) with organization
-    AND NOT (e_orphan.beneficiary_type = 'PFA' AND e_canon.beneficiary_type IS DISTINCT FROM 'PFA')
-    AND NOT (e_orphan.beneficiary_type IS DISTINCT FROM 'PFA' AND e_canon.beneficiary_type = 'PFA')
-    AND NOT EXISTS (SELECT 1 FROM orphan_merge WHERE old_id = e_orphan.id);
+    AND NOT EXISTS (SELECT 1 FROM orphan_merge WHERE old_id = e_orphan.id)
+    -- Exclude person-to-org merges with public CIF (GDPR placeholder pattern)
+    AND NOT (
+      c.cif ~ '^[PQS]'
+      AND e_orphan.slug ~ '^[A-Z]{3,}-[A-Z]{3,}-[A-Z]{3,}$'
+      AND LENGTH(e_orphan.slug) < 35
+      AND e_orphan.slug !~ '(S-L|S-A|SLU|SAU|SCCL|SCP|COOP|ASSOC|FUNDACI|AJUNTAMENT|CONSELL|CONSORCI|DIPUTACI|INSTITUT|HOSPITAL|UNIVERSIT)'
+    );
   `);
 
   stmts.push(`
@@ -594,10 +598,16 @@ function buildConsolidationSQL(): string[] {
     SELECT DISTINCT old_slug, cif FROM contract_orphan_merge
     ON CONFLICT (old_slug) DO NOTHING;
 
-    DELETE FROM entities WHERE id IN (SELECT DISTINCT old_id FROM contract_orphan_merge);
+    -- Safe delete: only entities with no remaining FK references
+    DELETE FROM entities WHERE id IN (
+      SELECT old_id FROM contract_orphan_merge
+      WHERE NOT EXISTS (SELECT 1 FROM grants g WHERE g.entity_id = old_id)
+        AND NOT EXISTS (SELECT 1 FROM contracts c WHERE c.entity_id = old_id)
+        AND NOT EXISTS (SELECT 1 FROM borme_companies bc WHERE bc.matched_entity_id = old_id)
+        AND NOT EXISTS (SELECT 1 FROM convenis cv WHERE cv.entity_id = old_id)
+    );
   `);
 
-  // Release advisory lock
   // Advisory xact lock auto-releases on COMMIT
 
   return stmts;
