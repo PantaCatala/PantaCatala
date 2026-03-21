@@ -30,6 +30,7 @@ interface EntityRow {
   total_public_funds: number;
   menjometre_score: number;
   score_volume: number | null;
+  score_frequency: number | null;
   score_concentration: number | null;
   score_recurrence: number | null;
   score_dominance: number | null;
@@ -47,8 +48,8 @@ const ENTITY_FIELDS = [
   "total_amount", "total_grants", "first_grant_year", "last_grant_year",
   "total_contracts", "total_contract_amount", "sole_source_pct", "fragmentation_risk",
   "total_public_funds",
-  "menjometre_score", "score_volume", "score_concentration",
-  "score_recurrence", "score_dominance", "score_accountability",
+  "menjometre_score", "score_volume", "score_frequency",
+  "score_concentration", "score_recurrence", "score_dominance", "score_accountability",
   "is_premsa", "is_tercer_sector", "is_person",
   "website", "org_description",
 ].join(", ");
@@ -168,6 +169,7 @@ export async function GET(
     total_public_funds: totalFunds,
     menjometre_score: entity.menjometre_score,
     score_volume: entity.score_volume,
+    score_frequency: entity.score_frequency,
     score_concentration: entity.score_concentration,
     score_recurrence: entity.score_recurrence,
     score_dominance: entity.score_dominance,

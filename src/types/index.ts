@@ -105,8 +105,9 @@ export interface Entity {
   last_grant_year: number | null;
   menjometre_score: number;
   score_volume: number;
-  score_concentration: number;
-  score_recurrence: number;
+  score_frequency: number;
+  score_concentration: number | null;
+  score_recurrence: number | null;
   score_dominance: number;
   score_accountability: number | null;
   accountability_ratio: number | null;
