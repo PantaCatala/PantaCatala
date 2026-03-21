@@ -82,21 +82,11 @@ function main() {
       purposes = EXCLUDED.purposes;
   `);
 
-  // Step 3: Backfill CIF on entities from contracts
-  console.log("\nStep 3: Backfilling CIF from contracts onto entities...");
-  runSQL("CIF backfill", `
-    UPDATE entities e SET cif = sub.cif
-    FROM (
-      SELECT DISTINCT ON (entity_id) entity_id, cif
-      FROM contracts
-      WHERE cif IS NOT NULL AND cif != '' AND superseded IS NOT TRUE AND entity_id IS NOT NULL
-      GROUP BY entity_id, cif
-      ORDER BY entity_id, COUNT(*) DESC
-    ) sub
-    WHERE e.id = sub.entity_id
-      AND (e.cif IS NULL OR e.cif = '')
-      AND NOT EXISTS (SELECT 1 FROM entities e2 WHERE e2.cif = sub.cif AND e2.id != e.id);
-  `);
+  // Step 3: CIF backfill from contracts REMOVED
+  // Contract CIFs are unreliable — some organs use their own CIF as GDPR
+  // placeholder for person NIFs. Entity CIF should only come from RAISC/BDNS.
+  // See: feedback_contract_cif_privacy_placeholder.md
+  console.log("\nStep 3: CIF backfill from contracts SKIPPED (unreliable source).");
 
   // Step 4: Contract aggregation — CIF-first, slug fallback
   console.log("\nStep 4: Aggregating contract stats (CIF-first)...");

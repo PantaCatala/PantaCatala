@@ -28,6 +28,7 @@ interface RankingTableProps {
 }
 
 const SORTABLE_COLUMNS = [
+  { key: "menjometre_score", label: "Score" },
   { key: "total_amount", label: "Import" },
   { key: "total_grants", label: "Subv." },
   { key: "name", label: "Entitat" },
@@ -123,28 +124,13 @@ export function RankingTable({
         <table className="w-full text-xs">
           <thead className="glass-subtle">
             <tr>
-              <th className="px-3 py-2.5 text-left text-foreground-subtle uppercase tracking-[0.1em] w-10">
+              <th className="px-2 py-2 text-left text-foreground-subtle uppercase tracking-[0.1em] w-8">
                 #
               </th>
-              {!showCompensation && (
-                <th
-                  className="px-3 py-2.5 text-center text-foreground-subtle uppercase tracking-[0.1em] w-20 cursor-pointer hover:text-foreground transition-colors"
-                  onClick={() => handleSort("menjometre_score")}
-                >
-                  <span className="inline-flex items-center gap-1">
-                    Score
-                    {currentSort === "menjometre_score" && (
-                      <span className="text-primary">
-                        {currentOrder === "desc" ? "\u2193" : "\u2191"}
-                      </span>
-                    )}
-                  </span>
-                </th>
-              )}
               {SORTABLE_COLUMNS.map((col) => (
                 <th
                   key={col.key}
-                  className="px-3 py-2.5 text-left text-foreground-subtle uppercase tracking-[0.1em] cursor-pointer hover:text-foreground transition-colors"
+                  className={`px-2 py-2 text-foreground-subtle uppercase tracking-[0.1em] cursor-pointer hover:text-foreground transition-colors ${col.key === "menjometre_score" ? "text-center w-16" : "text-left"}`}
                   onClick={() => handleSort(col.key)}
                 >
                   <span className="inline-flex items-center gap-1">
@@ -157,7 +143,7 @@ export function RankingTable({
                   </span>
                 </th>
               ))}
-              <th className="px-3 py-2.5 text-left text-foreground-subtle uppercase tracking-[0.1em]">
+              <th className="px-2 py-2 text-left text-foreground-subtle uppercase tracking-[0.1em]">
                 Tipus
               </th>
               {showCompensation ? (
@@ -204,12 +190,8 @@ export function RankingTable({
                     </th>
                   ))}
                 </>
-              ) : (
-                <th className="px-3 py-2.5 text-center text-foreground-subtle uppercase tracking-[0.1em] w-16">
-                  Transp.
-                </th>
-              )}
-              <th className="px-2 py-2.5 w-8" />
+              ) : null}
+              <th className="px-1 py-2 w-8" />
             </tr>
           </thead>
           <tbody>
@@ -218,35 +200,34 @@ export function RankingTable({
                 key={entity.id}
                 className="border-t border-white/20 hover:bg-white/30 transition-colors group"
               >
-                <td className="px-3 py-2.5 text-foreground-subtle tabular-nums">
+                <td className="px-2 py-2 text-foreground-subtle tabular-nums text-[11px]">
                   {startRank + index + 1}
                 </td>
-                {!showCompensation && <td className="px-3 py-2.5 text-center">
+                <td className="px-2 py-2 text-center">
                   {entity.menjometre_score > 0 ? (() => {
                     const cat = getScoreCategory(entity.menjometre_score);
                     const colorMap: Record<string, string> = {
-                      baix: "bg-green-500/15 text-green-700 border-green-500/20",
-                      moderat: "bg-yellow-500/15 text-yellow-700 border-yellow-500/20",
-                      alt: "bg-orange-500/15 text-orange-700 border-orange-500/20",
-                      "molt-alt": "bg-red-500/15 text-red-700 border-red-500/20",
+                      baix: "bg-green-500/15 text-green-700",
+                      moderat: "bg-yellow-500/15 text-yellow-700",
+                      alt: "bg-orange-500/15 text-orange-700",
+                      "molt-alt": "bg-red-500/15 text-red-700",
                     };
                     return (
-                      <span className={`inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.05em] px-2 py-0.5 rounded-full border ${colorMap[cat.key] ?? ""}`}>
-                        {entity.menjometre_score.toFixed(0)}
-                        <span className="text-[10px] font-normal opacity-70">{cat.labelCa}</span>
+                      <span className={`inline-block text-[10px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full ${colorMap[cat.key] ?? ""}`}>
+                        {entity.menjometre_score.toFixed(0)} {cat.labelCa}
                       </span>
                     );
                   })() : (
                     <span className="text-foreground-subtle text-[10px]">—</span>
                   )}
-                </td>}
-                <td className="px-3 py-2.5 tabular-nums">
+                </td>
+                <td className="px-2 py-2 tabular-nums">
                   {formatEuros(entity.total_amount)}
                 </td>
-                <td className="px-3 py-2.5 text-foreground-muted tabular-nums">
+                <td className="px-2 py-2 text-foreground-muted tabular-nums">
                   {entity.total_grants}
                 </td>
-                <td className="px-3 py-2.5">
+                <td className="px-2 py-2">
                   <Link
                     href={`/entitat/${entity.slug.toLowerCase()}`}
                     className="text-primary hover:text-primary-light"
@@ -254,12 +235,12 @@ export function RankingTable({
                     {entity.name}
                   </Link>
                   {entity.municipality && (
-                    <span className="text-foreground-subtle text-[10px] ml-2">
+                    <span className="text-foreground-subtle text-[10px] ml-1.5">
                       {entity.municipality}
                     </span>
                   )}
                 </td>
-                <td className="px-3 py-2.5 text-foreground-subtle">
+                <td className="px-2 py-2 text-foreground-subtle text-[11px]">
                   {entity.beneficiary_type
                     ? BENEFICIARY_LABELS[entity.beneficiary_type] ?? entity.beneficiary_type
                     : "-"}
@@ -365,26 +346,8 @@ export function RankingTable({
                       )}
                     </td>
                   </>
-                ) : (
-                  <td className="px-3 py-2.5 text-center">
-                    {entity.accountability_ratio != null ? (
-                      <span
-                        className={`inline-block text-[10px] tabular-nums px-1.5 py-0.5 rounded-full font-medium ${
-                          entity.accountability_ratio >= 70
-                            ? "bg-green-500/10 text-green-700"
-                            : entity.accountability_ratio >= 40
-                              ? "bg-yellow-500/10 text-yellow-700"
-                              : "bg-red-500/10 text-red-700"
-                        }`}
-                      >
-                        {entity.accountability_ratio.toFixed(0)}
-                      </span>
-                    ) : (
-                      <span className="text-foreground-subtle text-[10px]">-</span>
-                    )}
-                  </td>
-                )}
-                <td className="px-2 py-2.5 text-center">
+                ) : null}
+                <td className="px-1 py-2 text-center">
                   <button
                     onClick={(e) => { e.stopPropagation(); shareEntity(entity); }}
                     className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-white/50"
@@ -526,19 +489,6 @@ export function RankingTable({
                   </div>
                 )}
               </div>
-              {entity.accountability_ratio != null && (
-                <span
-                  className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded-full font-medium flex-shrink-0 ${
-                    entity.accountability_ratio >= 70
-                      ? "bg-green-500/10 text-green-700"
-                      : entity.accountability_ratio >= 40
-                        ? "bg-yellow-500/10 text-yellow-700"
-                        : "bg-red-500/10 text-red-700"
-                  }`}
-                >
-                  {entity.accountability_ratio.toFixed(0)}
-                </span>
-              )}
             </div>
           </Link>
         ))}

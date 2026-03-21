@@ -1,0 +1,52 @@
+# Social media crawlers — allow OG image generation
+User-Agent: Twitterbot
+Allow: /api/og
+Allow: /
+Disallow: /denuncia/
+Disallow: /admin/
+
+User-Agent: facebookexternalhit
+Allow: /api/og
+Allow: /
+Disallow: /denuncia/
+Disallow: /admin/
+
+# Default
+User-Agent: *
+Allow: /
+Disallow: /api/
+Disallow: /denuncia/
+Disallow: /admin/
+
+# AI crawlers
+User-Agent: GPTBot
+Allow: /
+Disallow: /api/
+Disallow: /denuncia/
+Disallow: /admin/
+
+User-Agent: ClaudeBot
+Allow: /
+Disallow: /api/
+Disallow: /denuncia/
+Disallow: /admin/
+
+User-Agent: PerplexityBot
+Allow: /
+Disallow: /api/
+Disallow: /denuncia/
+Disallow: /admin/
+
+User-Agent: Google-Extended
+Allow: /
+Disallow: /api/
+Disallow: /denuncia/
+Disallow: /admin/
+
+User-Agent: CCBot
+Allow: /
+Disallow: /api/
+Disallow: /denuncia/
+Disallow: /admin/
+
+Sitemap: https://menjometre.cat/sitemap.xml

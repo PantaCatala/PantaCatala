@@ -10,16 +10,10 @@ const SCORE_METRICS: { key: string; label: string; description: string; field: k
     field: "score_volume",
   },
   {
-    key: "concentration",
-    label: "Concentració",
-    description: "Índex HHI de la distribució per departaments. 1 dept = 100, diversificat = baix",
-    field: "score_concentration",
-  },
-  {
-    key: "recurrence",
-    label: "Recurrència",
-    description: "Anys consecutius maxims rebent subvencions / anys possibles",
-    field: "score_recurrence",
+    key: "frequency",
+    label: "Freqüència",
+    description: "Percentil de subvencions per any (intensitat de captació)",
+    field: "score_frequency",
   },
   {
     key: "dominance",
@@ -28,13 +22,6 @@ const SCORE_METRICS: { key: string; label: string; description: string; field: k
     field: "score_dominance",
   },
 ];
-
-const ACCOUNTABILITY_METRIC = {
-  key: "accountability",
-  label: "Transparència",
-  description: "Registre oficial, comptes anuals, dependència de subvencions",
-  field: "score_accountability" as keyof Entity,
-};
 
 function getBarColor(value: number) {
   if (value > 75) return "#E8342E";
@@ -47,25 +34,34 @@ function getWarning(key: string, value: number, entity: Entity): string | undefi
   switch (key) {
     case "volume":
       return value > 90 ? "Volum al percentil superior (top 10%)" : undefined;
-    case "concentration":
-      return value > 80 ? `Concentració departamental elevada (${value.toFixed(0)}%)` : undefined;
-    case "recurrence":
-      return value > 80 ? "Recurrència continuada" : undefined;
+    case "frequency":
+      return value > 90 ? `Freqüència al percentil superior (top 10%)` : undefined;
     case "dominance":
       return value > 80 ? `Dominant dins la seva finalitat (percentil ${value.toFixed(0)})` : undefined;
-    case "accountability": {
-      const ratio = entity.accountability_ratio;
-      return ratio != null && ratio < 30 ? `Transparència limitada (${ratio.toFixed(0)}/100)` : undefined;
-    }
+    case "accountability":
+      return value >= 100 ? "No presenta comptes anuals al Registre d'Entitats (Art. 322-15 CCCat)" :
+        value > 0 ? `Comptes parcials: ${(100 - value).toFixed(0)}% dels exercicis obligats coberts` : undefined;
     default:
       return undefined;
   }
 }
 
+/** Check if entity type is subject to Art. 322-15 CCCat accountability */
+function isAccountabilityApplicable(entity: Entity): boolean {
+  return entity.score_accountability != null;
+}
+
 export function ScoreBreakdown({ entity }: { entity: Entity }) {
   const metrics = [...SCORE_METRICS];
-  if (entity.score_accountability != null) {
-    metrics.push(ACCOUNTABILITY_METRIC);
+  const hasAccountability = isAccountabilityApplicable(entity);
+
+  if (hasAccountability) {
+    metrics.push({
+      key: "accountability",
+      label: "Transparència",
+      description: "Cobertura de comptes anuals al Registre d'Entitats per als exercicis on l'entitat ha rebut >100K EUR en subvencions (Art. 322-15 CCCat)",
+      field: "score_accountability" as keyof Entity,
+    });
   }
 
   return (
@@ -91,6 +87,15 @@ export function ScoreBreakdown({ entity }: { entity: Entity }) {
           </div>
         );
       })}
+
+      {!hasAccountability && entity.menjometre_score > 0 && (
+        <p className="text-[10px] text-foreground-subtle mt-1 leading-relaxed">
+          La transparència no s&apos;avalua per a aquesta entitat. Aquesta mètrica s&apos;aplica
+          a associacions i fundacions catalanes obligades a presentar comptes al Registre
+          d&apos;Entitats (Art. 322-15 CCCat) i que reben &gt;100.000 EUR/any en subvencions.
+        </p>
+      )}
+
       <Link href="/metodologia#algorisme" className="text-[11px] text-primary hover:text-primary-light mt-2 block text-right">
         Com es calcula? →
       </Link>
