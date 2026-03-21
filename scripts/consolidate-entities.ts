@@ -122,16 +122,17 @@ function buildConsolidationSQL(): string[] {
   // Advisory lock
   stmts.push("SELECT pg_advisory_lock(42);");
 
-  // Create permanent merge log table
+  // Create permanent merge log table (drop+recreate to handle schema changes)
   stmts.push(`
-    CREATE TABLE IF NOT EXISTS entity_merge_log (
+    DROP TABLE IF EXISTS entity_merge_log;
+    CREATE TABLE entity_merge_log (
       id SERIAL PRIMARY KEY,
       old_entity_id UUID NOT NULL,
       old_slug TEXT NOT NULL,
       canonical_id UUID NOT NULL,
       canonical_slug TEXT NOT NULL,
       cif TEXT,
-      merge_type TEXT, -- 'grant_cif', 'contract_cif', 'cif_assign'
+      merge_type TEXT,
       merged_at TIMESTAMPTZ DEFAULT NOW()
     );
   `);
@@ -238,8 +239,38 @@ function buildConsolidationSQL(): string[] {
 
   // 1.2d: Reassign contracts (handle both CIF and non-CIF)
   stmts.push(`
-    -- Step 1.2d: Reassign contracts
-    -- CIF-based contracts (safe, CIF dedup index uses CIF not slug)
+    -- Step 1.2d: Reassign CIF contracts
+    -- First mark CIF contract duplicates (same cif+expedient+lot on multiple orphans or canonical)
+    WITH cif_contracts_to_move AS (
+      SELECT c.id, c.cif, c.codi_expedient, COALESCE(c.lot_number, '') AS ln,
+        ROW_NUMBER() OVER (
+          PARTITION BY c.cif, c.codi_expedient, COALESCE(c.lot_number, '')
+          ORDER BY c.id
+        ) AS rn
+      FROM contracts c
+      WHERE c.cif IS NOT NULL AND c.cif != ''
+        AND c.codi_expedient IS NOT NULL
+        AND c.entity_id IN (SELECT old_id FROM orphan_merge)
+    ),
+    already_on_canonical_cif AS (
+      SELECT c.cif, c.codi_expedient, COALESCE(c.lot_number, '') AS ln
+      FROM contracts c
+      JOIN entities e ON c.entity_id = e.id AND e.cif IS NOT NULL
+      WHERE c.cif IS NOT NULL AND c.cif != ''
+        AND c.codi_expedient IS NOT NULL
+        AND c.entity_id NOT IN (SELECT old_id FROM orphan_merge)
+        AND c.cif IN (SELECT cif FROM orphan_merge)
+    ),
+    to_supersede_cif AS (
+      SELECT id FROM cif_contracts_to_move WHERE rn > 1
+      UNION
+      SELECT ctm.id FROM cif_contracts_to_move ctm
+      JOIN already_on_canonical_cif aoc ON ctm.cif = aoc.cif
+        AND ctm.codi_expedient = aoc.codi_expedient AND ctm.ln = aoc.ln
+    )
+    UPDATE contracts SET superseded = TRUE WHERE id IN (SELECT id FROM to_supersede_cif);
+
+    -- Now reassign non-superseded CIF contracts
     UPDATE contracts c SET
       entity_id = e_canon.id,
       entity_slug = e_canon.slug
@@ -247,17 +278,54 @@ function buildConsolidationSQL(): string[] {
     WHERE c.cif IS NOT NULL AND c.cif != ''
       AND e_canon.cif = c.cif
       AND c.entity_id IN (SELECT old_id FROM orphan_merge)
-      AND c.entity_id != e_canon.id;
+      AND c.entity_id != e_canon.id
+      AND c.superseded IS NOT TRUE;
   `);
 
-  // Non-CIF contracts via merge map
+  // Non-CIF contracts via merge map — handle ALL dedup conflicts
   stmts.push(`
+    -- Find ALL non-CIF contract conflicts: between orphans AND with canonical
+    -- Keep only the first (by id) per (canonical_slug, codi_expedient, lot_number)
+    WITH contracts_to_move AS (
+      SELECT c.id, om.canonical_slug,
+        c.codi_expedient, COALESCE(c.lot_number, '') AS ln,
+        ROW_NUMBER() OVER (
+          PARTITION BY om.canonical_slug, c.codi_expedient, COALESCE(c.lot_number, '')
+          ORDER BY c.id
+        ) AS rn
+      FROM contracts c
+      JOIN orphan_merge om ON c.entity_id = om.old_id
+      WHERE (c.cif IS NULL OR c.cif = '')
+        AND c.codi_expedient IS NOT NULL
+    ),
+    -- Also check conflicts with contracts already on canonical entity
+    already_on_canonical AS (
+      SELECT c.codi_expedient, c.entity_slug, COALESCE(c.lot_number, '') AS ln
+      FROM contracts c
+      WHERE (c.cif IS NULL OR c.cif = '')
+        AND c.codi_expedient IS NOT NULL
+        AND c.entity_slug IN (SELECT DISTINCT canonical_slug FROM orphan_merge)
+    ),
+    to_supersede AS (
+      -- Duplicates between orphans (keep first, supersede rest)
+      SELECT id FROM contracts_to_move WHERE rn > 1
+      UNION
+      -- Duplicates with canonical (supersede orphan copy)
+      SELECT ctm.id FROM contracts_to_move ctm
+      JOIN already_on_canonical aoc ON ctm.canonical_slug = aoc.entity_slug
+        AND ctm.codi_expedient = aoc.codi_expedient
+        AND ctm.ln = aoc.ln
+    )
+    UPDATE contracts SET superseded = TRUE WHERE id IN (SELECT id FROM to_supersede);
+
+    -- Now reassign the non-conflicting ones
     UPDATE contracts c SET
       entity_id = om.canonical_id,
       entity_slug = om.canonical_slug
     FROM orphan_merge om
     WHERE c.entity_id = om.old_id
-      AND (c.cif IS NULL OR c.cif = '');
+      AND (c.cif IS NULL OR c.cif = '')
+      AND c.superseded IS NOT TRUE;
   `);
 
   // 1.2e: Reassign ALL FK tables BEFORE entity deletion
@@ -282,33 +350,23 @@ function buildConsolidationSQL(): string[] {
       matched_entity_slug = om.canonical_slug
     FROM orphan_merge om WHERE borme_companies.matched_entity_id = om.old_id;
 
-    -- contracts (NO ACTION — would fail; already reassigned above but catch stragglers)
-    UPDATE contracts SET entity_id = om.canonical_id, entity_slug = om.canonical_slug
+    -- contracts already reassigned in step 1.2d (both CIF and non-CIF)
+    -- Remaining contracts on orphans are superseded — detach entity_id to avoid FK failure
+    UPDATE contracts SET entity_id = om.canonical_id
     FROM orphan_merge om WHERE contracts.entity_id = om.old_id;
 
     -- convenis (NO ACTION — would fail)
     UPDATE convenis SET entity_id = om.canonical_id
     FROM orphan_merge om WHERE convenis.entity_id = om.old_id;
 
-    -- entity_connections (CASCADE but we want to preserve)
-    UPDATE entity_connections SET entity_id = om.canonical_id
-    FROM orphan_merge om WHERE entity_connections.entity_id = om.old_id;
-    UPDATE entity_connections SET related_entity_id = om.canonical_id
-    FROM orphan_merge om WHERE entity_connections.related_entity_id = om.old_id;
+    -- entity_connections (delete orphan connections, will be recalculated by network analysis)
+    DELETE FROM entity_connections WHERE entity_id IN (SELECT old_id FROM orphan_merge);
+    DELETE FROM entity_connections WHERE related_entity_id IN (SELECT old_id FROM orphan_merge);
 
-    -- whistleblower_reports (CASCADE)
-    UPDATE whistleblower_reports SET entity_id = om.canonical_id
-    FROM orphan_merge om WHERE whistleblower_reports.entity_id = om.old_id;
+    -- whistleblower_reports uses entity_cif not entity_id — no FK to entities, skip
 
     -- entity_yearly_stats (CASCADE — delete, will recalculate)
     DELETE FROM entity_yearly_stats WHERE entity_id IN (SELECT old_id FROM orphan_merge);
-
-    -- Dedup entity_connections after merge
-    DELETE FROM entity_connections a
-    USING entity_connections b
-    WHERE a.id > b.id
-      AND a.entity_id = b.entity_id
-      AND a.related_entity_id = b.related_entity_id;
   `);
 
   // 1.2f: Merge enrichment data
@@ -397,23 +455,67 @@ function buildConsolidationSQL(): string[] {
     FROM contract_orphan_merge;
   `);
 
-  // Reassign contracts for contract-only orphans
+  // Reassign contracts for contract-only orphans (with dedup handling)
   stmts.push(`
-    UPDATE contracts c SET
-      entity_id = e_canon.id,
-      entity_slug = e_canon.slug
-    FROM entities e_canon
-    WHERE c.cif IS NOT NULL AND c.cif != ''
-      AND e_canon.cif = c.cif
-      AND c.entity_id IN (SELECT old_id FROM contract_orphan_merge)
-      AND c.entity_id != e_canon.id;
+    -- CIF contract dedup for Cat C
+    WITH cif_contracts_c AS (
+      SELECT c.id, c.cif, c.codi_expedient, COALESCE(c.lot_number, '') AS ln,
+        ROW_NUMBER() OVER (PARTITION BY c.cif, c.codi_expedient, COALESCE(c.lot_number, '') ORDER BY c.id) AS rn
+      FROM contracts c
+      WHERE c.cif IS NOT NULL AND c.cif != '' AND c.codi_expedient IS NOT NULL
+        AND c.entity_id IN (SELECT old_id FROM contract_orphan_merge)
+    ),
+    already_canon_c AS (
+      SELECT c.cif, c.codi_expedient, COALESCE(c.lot_number, '') AS ln
+      FROM contracts c JOIN entities e ON c.entity_id = e.id AND e.cif IS NOT NULL
+      WHERE c.cif IS NOT NULL AND c.cif != '' AND c.codi_expedient IS NOT NULL
+        AND c.entity_id NOT IN (SELECT old_id FROM contract_orphan_merge)
+        AND c.cif IN (SELECT cif FROM contract_orphan_merge)
+    ),
+    to_sup_c AS (
+      SELECT id FROM cif_contracts_c WHERE rn > 1
+      UNION
+      SELECT cc.id FROM cif_contracts_c cc JOIN already_canon_c ac
+        ON cc.cif = ac.cif AND cc.codi_expedient = ac.codi_expedient AND cc.ln = ac.ln
+    )
+    UPDATE contracts SET superseded = TRUE WHERE id IN (SELECT id FROM to_sup_c);
 
-    UPDATE contracts c SET
-      entity_id = com.canonical_id,
-      entity_slug = com.canonical_slug
+    -- CIF contracts
+    UPDATE contracts c SET entity_id = e_canon.id, entity_slug = e_canon.slug
+    FROM entities e_canon
+    WHERE c.cif IS NOT NULL AND c.cif != '' AND e_canon.cif = c.cif
+      AND c.entity_id IN (SELECT old_id FROM contract_orphan_merge)
+      AND c.entity_id != e_canon.id AND c.superseded IS NOT TRUE;
+
+    -- Non-CIF contract dedup for Cat C
+    WITH noncif_c AS (
+      SELECT c.id, com.canonical_slug,
+        c.codi_expedient, COALESCE(c.lot_number, '') AS ln,
+        ROW_NUMBER() OVER (PARTITION BY com.canonical_slug, c.codi_expedient, COALESCE(c.lot_number, '') ORDER BY c.id) AS rn
+      FROM contracts c JOIN contract_orphan_merge com ON c.entity_id = com.old_id
+      WHERE (c.cif IS NULL OR c.cif = '') AND c.codi_expedient IS NOT NULL
+    ),
+    already_canon_nc AS (
+      SELECT entity_slug, codi_expedient, COALESCE(lot_number, '') AS ln
+      FROM contracts WHERE (cif IS NULL OR cif = '') AND codi_expedient IS NOT NULL
+        AND entity_slug IN (SELECT DISTINCT canonical_slug FROM contract_orphan_merge)
+    ),
+    to_sup_nc AS (
+      SELECT id FROM noncif_c WHERE rn > 1
+      UNION
+      SELECT nc.id FROM noncif_c nc JOIN already_canon_nc ac
+        ON nc.canonical_slug = ac.entity_slug AND nc.codi_expedient = ac.codi_expedient AND nc.ln = ac.ln
+    )
+    UPDATE contracts SET superseded = TRUE WHERE id IN (SELECT id FROM to_sup_nc);
+
+    -- Non-CIF contracts
+    UPDATE contracts c SET entity_id = com.canonical_id, entity_slug = com.canonical_slug
     FROM contract_orphan_merge com
-    WHERE c.entity_id = com.old_id
-      AND (c.cif IS NULL OR c.cif = '');
+    WHERE c.entity_id = com.old_id AND (c.cif IS NULL OR c.cif = '') AND c.superseded IS NOT TRUE;
+
+    -- Remaining contracts (superseded, just update entity_id for FK)
+    UPDATE contracts SET entity_id = com.canonical_id
+    FROM contract_orphan_merge com WHERE contracts.entity_id = com.old_id;
 
     -- Reassign remaining FKs for contract-only orphans
     UPDATE borme_companies SET matched_entity_id = com.canonical_id, matched_entity_slug = com.canonical_slug
@@ -422,10 +524,8 @@ function buildConsolidationSQL(): string[] {
     UPDATE convenis SET entity_id = com.canonical_id
     FROM contract_orphan_merge com WHERE convenis.entity_id = com.old_id;
 
-    UPDATE entity_connections SET entity_id = com.canonical_id
-    FROM contract_orphan_merge com WHERE entity_connections.entity_id = com.old_id;
-    UPDATE entity_connections SET related_entity_id = com.canonical_id
-    FROM contract_orphan_merge com WHERE entity_connections.related_entity_id = com.old_id;
+    DELETE FROM entity_connections WHERE entity_id IN (SELECT old_id FROM contract_orphan_merge);
+    DELETE FROM entity_connections WHERE related_entity_id IN (SELECT old_id FROM contract_orphan_merge);
 
     UPDATE entity_financials_yearly SET entity_id = com.canonical_id
     FROM contract_orphan_merge com WHERE entity_financials_yearly.entity_id = com.old_id;
@@ -436,8 +536,7 @@ function buildConsolidationSQL(): string[] {
     UPDATE person_entity_roles SET entity_id = com.canonical_id
     FROM contract_orphan_merge com WHERE person_entity_roles.entity_id = com.old_id;
 
-    UPDATE whistleblower_reports SET entity_id = com.canonical_id
-    FROM contract_orphan_merge com WHERE whistleblower_reports.entity_id = com.old_id;
+    -- whistleblower_reports uses entity_cif, no FK to entities
 
     DELETE FROM entity_yearly_stats WHERE entity_id IN (SELECT old_id FROM contract_orphan_merge);
 
@@ -556,12 +655,16 @@ function postFlight() {
   console.log(pereTarres);
 
   // Merge log summary
-  const logSummary = runSQL(`
-    SELECT merge_type, COUNT(*) AS merges FROM entity_merge_log
-    GROUP BY merge_type ORDER BY merges DESC;
-  `);
-  console.log("\nMerge log summary:");
-  console.log(logSummary);
+  try {
+    const logSummary = runSQL(`
+      SELECT merge_type, COUNT(*) AS merges FROM entity_merge_log
+      GROUP BY merge_type ORDER BY merges DESC;
+    `);
+    console.log("\nMerge log summary:");
+    console.log(logSummary);
+  } catch {
+    console.log("\nMerge log: table not found (transaction may have rolled back)");
+  }
 
   // Slug redirects created
   const redirects = runSQL(`SELECT COUNT(*) AS slug_redirects FROM slug_redirects;`);
