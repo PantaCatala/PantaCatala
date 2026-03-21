@@ -194,6 +194,7 @@ async function getEntityData(
             .from("grants")
             .select("id", { count: "exact", head: true })
             .eq("entity_id", entity.id)
+            .eq("is_credit", false)
             .not("superseded", "is", true);
           if (grantFilters.gy) q = q.eq("grant_year", parseInt(grantFilters.gy, 10));
           if (grantFilters.gq) { const sq = sanitizeSearch(grantFilters.gq); q = q.or(`department.ilike.%${sq}%,purpose.ilike.%${sq}%`); }
@@ -205,6 +206,7 @@ async function getEntityData(
         .from("grants")
         .select("*")
         .eq("entity_id", entity.id)
+        .eq("is_credit", false)
         .not("superseded", "is", true);
       if (grantFilters.gy) q = q.eq("grant_year", parseInt(grantFilters.gy, 10));
       if (grantFilters.gq) { const sq = sanitizeSearch(grantFilters.gq); q = q.or(`department.ilike.%${sq}%,purpose.ilike.%${sq}%`); }

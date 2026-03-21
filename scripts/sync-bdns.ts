@@ -208,6 +208,7 @@ function mapBDNSToGrant(record: BDNSConcesion, entitySlug: string, cif: string |
     bdns_code: record.numeroConvocatoria || null,
     convocatoria: record.convocatoria || null,
     source_dataset: "bdns_concesiones",
+    is_credit: /INSTITUT CATAL.*FINANCES/i.test(record.nivel3 || ""),
   };
 }
 

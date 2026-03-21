@@ -97,6 +97,7 @@ function main() {
         SUM(amount) AS entity_purpose_amount
       FROM grants
       WHERE superseded IS NOT TRUE
+        AND is_credit IS NOT TRUE
         AND entity_id IS NOT NULL
         AND COALESCE(finalitat_rais, purpose) IS NOT NULL
       GROUP BY entity_id, COALESCE(finalitat_rais, purpose)
