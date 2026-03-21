@@ -1,10 +1,13 @@
 -- Verified institutional salaries from official public sources
 -- Each amount has a cited, verifiable source
 
--- Congrés dels Diputats: 73,092 EUR/any (2026)
--- Source: congreso.es/cem/regecodip
--- Calculation: Base 3,366.99€/mes × 14 pagues (47,137.86) + indemnització no-Madrid 2,162.85€/mes × 12 (25,954.20)
-UPDATE politician_positions SET salary_eur = 73092
+-- Congrés dels Diputats: 77,418 EUR/any (2026)
+-- Source: congreso.es/cem/regecodip + sueldospublicos.com
+-- Calculation: Base 3,366.99€/mes × 14 pagues (47,137.86) + indemnització no-Madrid 2,162.85€/mes × 14 (30,279.90)
+-- Both components pay 14 monthly installments (confirmed by sueldospublicos.com)
+-- This is the MINIMUM for a non-Madrid deputy with no commission/Mesa positions.
+-- Real range: 77,418 (raso) to 134,288 (Rufián, portaveu 3 comissions) — source: Infobae
+UPDATE politician_positions SET salary_eur = 77418
 WHERE institution = 'Congrés dels Diputats' AND (salary_eur IS NULL OR salary_eur = 0);
 
 -- Senat d'Espanya: 96,348 EUR/any (2025/2026)
