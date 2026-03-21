@@ -625,6 +625,37 @@ export default async function EntityPage({ params, searchParams }: Props) {
         />
 
 
+        {/* 16. Credits summary (ICF credits, if any) */}
+        {entity.total_credits > 0 && (
+          <div className="card-dossier grain p-6">
+            <h3 className="text-lg mb-2" style={{ fontFamily: "var(--font-heading)" }}>
+              Crèdits retornables (ICF)
+            </h3>
+            <p className="text-xs text-foreground-muted">
+              {entity.total_credits} crèdits · {formatEuros(entity.total_credit_amount)}
+            </p>
+            <p className="mt-2 text-[10px] text-foreground-subtle">
+              Crèdits de l&apos;Institut Català de Finances. Són préstecs retornables, no subvencions.
+              No computen al Menjometre Score.
+            </p>
+          </div>
+        )}
+
+        {/* 16b. Convenis summary (if any) */}
+        {entity.total_convenis > 0 && (
+          <div className="card-dossier grain p-6">
+            <h3 className="text-lg mb-2" style={{ fontFamily: "var(--font-heading)" }}>
+              Convenis de col·laboració
+            </h3>
+            <p className="text-xs text-foreground-muted">
+              {entity.total_convenis} convenis · {formatEuros(entity.total_conveni_amount)}
+            </p>
+            <p className="mt-2 text-[10px] text-foreground-subtle">
+              Acords de cooperació amb la Generalitat de Catalunya.
+            </p>
+          </div>
+        )}
+
         {/* 17. Share Card */}
         <div className="glass-subtle p-8 glass-in">
           <div className="text-center space-y-6">
