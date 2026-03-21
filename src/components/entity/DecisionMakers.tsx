@@ -109,7 +109,7 @@ export function DecisionMakers({ entity, compensations = [], connectedPersonName
             ))}
           </ul>
           <p className="mt-3 text-[10px] text-foreground-subtle">
-            Font: Portal de transparència (Llei 19/2014). Càrrecs directius d&apos;entitats que reben &gt;10K€ en subvencions.
+            Font: <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Retribucions-dels-c-rrecs-directius-de-les-entitat/ut3h-wvbc" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">Portal de transparència de Catalunya</a> (Llei 19/2014). Càrrecs directius d&apos;entitats que reben &gt;10K€ en subvencions.
           </p>
         </>
       )}
