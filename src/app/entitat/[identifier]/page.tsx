@@ -188,6 +188,8 @@ async function getEntityData(
     { data: organBreakdown },
     { data: rankData },
     { data: contractStatsData },
+    { data: creditGrants },
+    { data: conveniRows },
   ] = await Promise.all([
     // Grant count: use exact count only when filters are active; otherwise use precomputed
     hasGrantFilters
@@ -259,6 +261,22 @@ async function getEntityData(
       p_cif: entity.cif || null,
       p_slug: entity.cif ? null : entity.slug,
     }),
+    // ICF credits (grants with is_credit = true)
+    supabase
+      .from("grants")
+      .select("id, amount, grant_year, department")
+      .eq("entity_id", entity.id)
+      .eq("is_credit", true)
+      .not("superseded", "is", true)
+      .order("grant_year", { ascending: false })
+      .limit(50),
+    // Convenis
+    supabase
+      .from("convenis")
+      .select("id, title, amount_total, signature_year, signatory_department")
+      .eq("entity_id", entity.id)
+      .order("amount_total", { ascending: false, nullsFirst: false })
+      .limit(50),
   ]);
 
   // Resolve related entity names for connections
@@ -314,7 +332,7 @@ async function getEntityData(
     entity.fragmentation_count = Number(contractStats.fragmentation_count);
     entity.first_contract_year = contractStats.first_contract_year;
     entity.last_contract_year = contractStats.last_contract_year;
-    entity.total_public_funds = entity.total_amount + entity.total_contract_amount;
+    entity.total_public_funds = entity.total_amount + entity.total_contract_amount + (entity.total_credit_amount || 0) + (entity.total_conveni_amount || 0);
   }
 
   // Use precomputed counts when no filters; exact PostgREST count when filtered
@@ -340,6 +358,8 @@ async function getEntityData(
     bormeAdmins: (bormeAdmins ?? []) as BormeAdminSpan[],
     organBreakdown: (organBreakdown ?? []) as ContractOrganBreakdownType[],
     entityRank,
+    creditGrants: (creditGrants ?? []) as Grant[],
+    conveniRows: (conveniRows ?? []) as Conveni[],
   };
 }
 
@@ -442,7 +462,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
     notFound();
   }
 
-  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank } = data;
+  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank, creditGrants, conveniRows } = data;
   const totalGrantPages = Math.ceil(grantCount / GRANTS_PER_PAGE);
   const totalContractPages = Math.ceil(contractCount / CONTRACTS_PER_PAGE);
 
@@ -625,31 +645,78 @@ export default async function EntityPage({ params, searchParams }: Props) {
         />
 
 
-        {/* 16. Credits summary (ICF credits, if any) */}
-        {entity.total_credits > 0 && (
+        {/* 16. Credits table (ICF) */}
+        {creditGrants && creditGrants.length > 0 && (
           <div className="card-dossier grain p-6">
-            <h3 className="text-lg mb-2" style={{ fontFamily: "var(--font-heading)" }}>
+            <h3 className="text-lg mb-1" style={{ fontFamily: "var(--font-heading)" }}>
               Crèdits retornables (ICF)
             </h3>
-            <p className="text-xs text-foreground-muted">
+            <p className="text-xs text-foreground-muted mb-4">
               {entity.total_credits} crèdits · {formatEuros(entity.total_credit_amount)}
             </p>
-            <p className="mt-2 text-[10px] text-foreground-subtle italic">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-white/20 text-foreground-subtle uppercase tracking-[0.1em]">
+                    <th className="text-left py-2 px-2">Any</th>
+                    <th className="text-right py-2 px-2">Import</th>
+                    <th className="text-left py-2 px-2">Departament</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {creditGrants.map((c: { id: string; amount: number; grant_year: number | null; department: string }) => (
+                    <tr key={c.id} className="border-t border-white/10">
+                      <td className="py-2 px-2 tabular-nums">{c.grant_year ?? "—"}</td>
+                      <td className="py-2 px-2 tabular-nums text-right">{formatEurosExact(c.amount)}</td>
+                      <td className="py-2 px-2 text-foreground-muted truncate max-w-[300px]">{c.department}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-3 text-[10px] text-foreground-subtle italic">
               Dades extretes de <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Registre-d-ajuts-i-subvencions-de-Catalunya-RAISC-/s9xt-n979" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">RAISC</a> i <a href="https://www.infosubvenciones.es/bdnstrans/GE/es/concesiones" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">BDNS</a>. Préstecs retornables de l&apos;ICF, no subvencions. No computen al Menjometre Score. Poden contenir dades incompletes.
             </p>
           </div>
         )}
 
-        {/* 16b. Convenis summary (if any) */}
-        {entity.total_convenis > 0 && (
+        {/* 16b. Convenis table */}
+        {conveniRows && conveniRows.length > 0 && (
           <div className="card-dossier grain p-6">
-            <h3 className="text-lg mb-2" style={{ fontFamily: "var(--font-heading)" }}>
+            <h3 className="text-lg mb-1" style={{ fontFamily: "var(--font-heading)" }}>
               Convenis de col·laboració
             </h3>
-            <p className="text-xs text-foreground-muted">
+            <p className="text-xs text-foreground-muted mb-4">
               {entity.total_convenis} convenis · {formatEuros(entity.total_conveni_amount)}
             </p>
-            <p className="mt-2 text-[10px] text-foreground-subtle italic">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-white/20 text-foreground-subtle uppercase tracking-[0.1em]">
+                    <th className="text-left py-2 px-2">Any</th>
+                    <th className="text-right py-2 px-2">Import</th>
+                    <th className="text-left py-2 px-2">Objecte</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {conveniRows.map((cv: { id: string; title: string | null; amount_total: number | null; signature_year: number | null; signatory_department: string | null }) => (
+                    <tr key={cv.id} className="border-t border-white/10">
+                      <td className="py-2 px-2 tabular-nums">{cv.signature_year ?? "—"}</td>
+                      <td className="py-2 px-2 tabular-nums text-right">{cv.amount_total ? formatEurosExact(cv.amount_total) : "—"}</td>
+                      <td className="py-2 px-2 text-foreground-muted">
+                        <span className="line-clamp-2">{cv.title || cv.signatory_department || "—"}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {entity.total_convenis > 50 && (
+                <p className="mt-2 text-xs text-foreground-subtle">
+                  Mostrant els 50 convenis de major import (de {entity.total_convenis} totals)
+                </p>
+              )}
+            </div>
+            <p className="mt-3 text-[10px] text-foreground-subtle italic">
               Dades extretes del <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Convenis-de-col-laboraci-i-cooperaci-de-la-General/exh2-diuf" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">Portal de dades obertes</a>. Acords de cooperació amb la Generalitat de Catalunya. Poden contenir dades incompletes.
             </p>
           </div>
