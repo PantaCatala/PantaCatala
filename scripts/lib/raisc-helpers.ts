@@ -6,6 +6,7 @@
  */
 
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { remapSlugsToExistingCifs } from "./entity-resolver";
 
 // ============================================================
 // Types
@@ -392,6 +393,10 @@ export async function upsertEntitiesBatch(
   }
 
   const uniqueByCif = Array.from(cifMap.values());
+
+  // Cross-batch CIF lookup: remap slugs to match existing DB entities
+  const remapped = await remapSlugsToExistingCifs(uniqueByCif, supabase);
+  if (remapped > 0) console.log(`  Remapped ${remapped} entities to existing CIF slugs`);
 
   // Upsert entities WITH CIF — CIF is the identity
   for (let i = 0; i < uniqueByCif.length; i += 500) {
