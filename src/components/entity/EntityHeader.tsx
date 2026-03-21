@@ -83,11 +83,10 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
             )}
             {!entity.registry_tipus_entitat && entity.beneficiary_type && (
               <span> · {({
-                PFA: "Autònom",
-                JSA: "Entitat sense ànim de lucre",
+                FSA: "Persona física",
+                JSA: "Entitat sense activitat econòmica",
+                PFA: "PIME / Autònom",
                 GRA: "Gran empresa",
-                FSA: "Empresa",
-                PJP: "Administració pública",
               } as Record<string, string>)[entity.beneficiary_type] || entity.beneficiary_type}</span>
             )}
             {entity.classification_general && (
