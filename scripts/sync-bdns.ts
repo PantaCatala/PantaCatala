@@ -189,7 +189,9 @@ function parseBeneficiario(raw: string): { cif: string | null; name: string } {
 }
 
 function mapBDNSToGrant(record: BDNSConcesion, entitySlug: string, cif: string | null) {
-  const amount = record.importe;
+  // For loans (PRÉSTAMO), use ayudaEquivalente (actual public aid), not importe (loan principal)
+  const isLoan = record.instrumento?.toUpperCase().includes("PRÉSTAMO") || record.instrumento?.toUpperCase().includes("PRESTAMO");
+  const amount = isLoan && record.ayudaEquivalente ? record.ayudaEquivalente : record.importe;
   if (!amount || amount <= 0) return null;
 
   const grantYear = record.fechaConcesion
