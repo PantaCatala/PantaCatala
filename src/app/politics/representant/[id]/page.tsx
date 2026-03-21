@@ -132,7 +132,7 @@ export default async function PoliticianPage({ params }: Props) {
         .maybeSingle(),
       supabase
         .from("politician_positions")
-        .select("id, position, department, start_date, end_date, salary_eur, source")
+        .select("id, position, department, start_date, end_date, salary_eur, source, institution")
         .eq("politician_id", id)
         .order("start_date", { ascending: false }),
     ]);

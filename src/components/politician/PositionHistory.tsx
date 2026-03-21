@@ -6,6 +6,7 @@ interface PositionEntry {
   end_date: string | null;
   salary_eur: number | null;
   source: string;
+  institution: string | null;
 }
 
 interface Props {
@@ -158,6 +159,7 @@ export default function PositionHistory({
             end_date: fallbackCessationDate,
             salary_eur: fallbackSalaryEur,
             source: fallbackSource,
+            institution: null,
           },
         ]
       : [];
@@ -209,7 +211,7 @@ export default function PositionHistory({
                   <th className="pb-2 pr-4">Inici</th>
                   <th className="pb-2 pr-4">Fi</th>
                   <th className="pb-2 pr-4 text-right">Retribució</th>
-                  <th className="pb-2 pr-4">Font</th>
+                  <th className="pb-2 pr-4">Institució</th>
                 </tr>
               </thead>
               <tbody>
@@ -247,7 +249,7 @@ export default function PositionHistory({
                       }
                     </td>
                     <td className="py-2.5 pr-4 text-foreground-subtle whitespace-nowrap">
-                      {SOURCE_LABELS[pos.source] ?? pos.source}
+                      {pos.institution || SOURCE_LABELS[pos.source] || pos.source}
                     </td>
                   </tr>
                 ))}
@@ -280,7 +282,7 @@ export default function PositionHistory({
                   </span>
                 </div>
                 <p className="text-[9px] text-foreground-subtle">
-                  {SOURCE_LABELS[pos.source] ?? pos.source}
+                  {pos.institution || SOURCE_LABELS[pos.source] || pos.source}
                 </p>
               </div>
             ))}
