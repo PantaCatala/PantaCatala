@@ -206,44 +206,27 @@ async function fetchSodaPage(offset: number): Promise<SodaContract[]> {
 // ============================================================
 
 function upsertEntitiesSQL(records: SodaContract[]): number {
-  const entityMap = new Map<string, { slug: string; name: string; cif: string | null }>();
+  const entityMap = new Map<string, { slug: string; name: string }>();
 
   for (const record of records) {
     const name = record.denominacio_adjudicatari?.trim();
     if (!name) continue;
 
-    const cif = parseCif(record.identificacio_adjudicatari);
     const slug = slugify(name);
 
-    // CIF-first: if we have a CIF, use it as key to deduplicate name variants
-    const key = cif || slug;
-    if (!entityMap.has(key)) {
-      entityMap.set(key, { slug, name, cif });
-    } else if (cif && !entityMap.get(key)!.cif) {
-      entityMap.get(key)!.cif = cif;
+    // Contracts: identity = slug ONLY, never CIF
+    // Contract CIFs are unreliable (GDPR placeholder practice by some organs)
+    if (!entityMap.has(slug)) {
+      entityMap.set(slug, { slug, name });
     }
   }
 
   const entities = Array.from(entityMap.values());
   if (entities.length === 0) return 0;
 
-  const withCif = entities.filter(e => e.cif);
-  const withoutCif = entities.filter(e => !e.cif);
-
-  // Pass 1: Entities WITH CIF — CIF is the identity
-  for (let i = 0; i < withCif.length; i += SQL_BATCH) {
-    const chunk = withCif.slice(i, i + SQL_BATCH);
-
-    // Try insert with slug, then update by CIF for existing entities
-    const insertSql = chunk.map(e =>
-      `INSERT INTO entities (slug, name, cif) VALUES (${esc(e.slug)}, ${esc(e.name)}, ${esc(e.cif)}) ON CONFLICT (cif) WHERE cif IS NOT NULL DO UPDATE SET name = EXCLUDED.name;`
-    ).join("\n");
-    runSQLFile(insertSql);
-  }
-
-  // Pass 2: Entities WITHOUT CIF — slug is the identity
-  for (let i = 0; i < withoutCif.length; i += SQL_BATCH) {
-    const chunk = withoutCif.slice(i, i + SQL_BATCH);
+  // All entities upserted by slug — no CIF used for entity identity from contracts
+  for (let i = 0; i < entities.length; i += SQL_BATCH) {
+    const chunk = entities.slice(i, i + SQL_BATCH);
     const values = chunk.map(e =>
       `(${esc(e.slug)}, ${esc(e.name)})`
     ).join(",\n");
@@ -251,7 +234,7 @@ function upsertEntitiesSQL(records: SodaContract[]): number {
     const sql = `
       INSERT INTO entities (slug, name)
       VALUES ${values}
-      ON CONFLICT (slug) DO NOTHING;
+      ON CONFLICT (slug) DO UPDATE SET name = COALESCE(entities.name, EXCLUDED.name);
     `;
     runSQLFile(sql);
   }
