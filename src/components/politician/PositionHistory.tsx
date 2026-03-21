@@ -40,6 +40,38 @@ const SOURCE_LABELS: Record<string, string> = {
   senado: "Senat d'Espanya",
 };
 
+/** Maps source to salary citation. Only sources with verified salary data get a citation. */
+const SALARY_CITATIONS: Record<string, { short: string; full: string }> = {
+  retribucions: {
+    short: "Transparència CAT",
+    full: "Portal de Transparència de Catalunya — dataset retribucions alts càrrecs",
+  },
+  directius_publics: {
+    short: "Transparència CAT",
+    full: "Portal de Transparència de Catalunya — dataset directius del sector públic",
+  },
+  parlament: {
+    short: "Parlament CAT",
+    full: "Parlament de Catalunya — rendes anuals dels diputats",
+  },
+  expresidents: {
+    short: "Transparència CAT",
+    full: "Portal de Transparència de Catalunya — compensacions post-cessament",
+  },
+  congreso: {
+    short: "Escala oficial",
+    full: "congreso.es/cem/regecodip — escala retributiva oficial 2026",
+  },
+  senado: {
+    short: "Escala oficial",
+    full: "newtral.es — dades verificades règim econòmic Senat 2026",
+  },
+  wikidata: {
+    short: "Escala oficial",
+    full: "Salari estàndard institucional verificat",
+  },
+};
+
 function formatDate(d: string | null): string {
   if (!d) return "—";
   try {
@@ -241,12 +273,25 @@ export default function PositionHistory({
                       )}
                     </td>
                     <td className="py-2.5 pr-4 text-right tabular-nums whitespace-nowrap">
-                      {pos.salary_eur != null
-                        ? pos.salary_eur > 0
-                          ? <span className="font-mono">{formatSalary(pos.salary_eur)}</span>
-                          : <span className="text-foreground-muted font-mono">0 EUR</span>
-                        : <span className="text-foreground-subtle">—</span>
-                      }
+                      {pos.salary_eur != null && pos.salary_eur > 0 ? (
+                        <span className="group/sal relative">
+                          <span className="font-mono">{formatSalary(pos.salary_eur)}</span>
+                          {SALARY_CITATIONS[pos.source] && (
+                            <>
+                              <span className="block text-[8px] text-foreground-subtle/70 font-sans">
+                                {SALARY_CITATIONS[pos.source].short}
+                              </span>
+                              <span className="absolute bottom-full right-0 mb-1 w-52 p-1.5 bg-background/95 backdrop-blur border border-foreground/10 rounded text-[9px] text-foreground-muted leading-tight opacity-0 group-hover/sal:opacity-100 pointer-events-none transition-opacity z-10 text-left font-sans">
+                                {SALARY_CITATIONS[pos.source].full}
+                              </span>
+                            </>
+                          )}
+                        </span>
+                      ) : pos.salary_eur === 0 ? (
+                        <span className="text-foreground-muted font-mono">0 EUR</span>
+                      ) : (
+                        <span className="text-foreground-subtle">—</span>
+                      )}
                     </td>
                     <td className="py-2.5 pr-4 text-foreground-subtle whitespace-nowrap">
                       {pos.institution || SOURCE_LABELS[pos.source] || pos.source}
@@ -273,12 +318,17 @@ export default function PositionHistory({
                   <span className="text-xs text-foreground-muted tabular-nums">
                     {formatDate(pos.start_date)} — {pos.end_date ? formatDate(pos.end_date) : "Actualitat"}
                   </span>
-                  <span className="text-sm tabular-nums font-medium">
-                    {pos.salary_eur != null
-                      ? pos.salary_eur > 0
-                        ? formatSalary(pos.salary_eur)
-                        : "0 EUR"
-                      : ""}
+                  <span className="text-right">
+                    {pos.salary_eur != null && pos.salary_eur > 0 ? (
+                      <>
+                        <span className="text-sm tabular-nums font-medium">{formatSalary(pos.salary_eur)}</span>
+                        {SALARY_CITATIONS[pos.source] && (
+                          <span className="block text-[8px] text-foreground-subtle/70">
+                            {SALARY_CITATIONS[pos.source].short}
+                          </span>
+                        )}
+                      </>
+                    ) : null}
                   </span>
                 </div>
                 <p className="text-[9px] text-foreground-subtle">

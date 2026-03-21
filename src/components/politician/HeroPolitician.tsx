@@ -1,6 +1,15 @@
 import { Tooltip } from "@/components/ui/Tooltip";
 import { scoreClasses as getScoreClasses, scoreLabel, scoreHexColor, formatCostTotal } from "@/lib/political/score-display";
 
+const SALARY_SOURCE_LABELS: Record<string, string> = {
+  retribucions: "Transparència CAT",
+  directius_publics: "Transparència CAT",
+  parlament: "Parlament CAT",
+  congreso: "congreso.es",
+  senado: "senado.es",
+  expresidents: "Transparència CAT",
+};
+
 /** Convert ALL CAPS names to Title Case, preserving Catalan particles */
 function displayName(name: string): string {
   if (name !== name.toUpperCase() || name.length <= 3) return name;
@@ -294,6 +303,11 @@ export default function HeroPolitician(props: Props) {
           {salaryEur && (
             <p className="text-[9px] text-foreground-subtle mt-0.5">
               {(salaryEur / 1000).toFixed(0)}K salari + SS
+              {SALARY_SOURCE_LABELS[source] && (
+                <span className="block text-[8px] text-foreground-subtle/60 mt-0.5">
+                  Font: {SALARY_SOURCE_LABELS[source]}
+                </span>
+              )}
             </p>
           )}
         </div>
