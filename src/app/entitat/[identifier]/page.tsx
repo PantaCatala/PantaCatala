@@ -78,7 +78,7 @@ async function resolveEntity(identifier: string) {
   const { data: redirectRow } = await supabase
     .from("slug_redirects")
     .select("cif")
-    .eq("old_slug", identifier)
+    .eq("old_slug", upperId)
     .single();
 
   if (redirectRow) {
