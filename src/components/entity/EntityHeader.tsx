@@ -97,18 +97,6 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
         {score > 0 && (
           <div className="w-full md:w-64 lg:w-72 border-t md:border-t-0 md:border-l border-white/30 pt-4 md:pt-0 md:pl-6 mt-2 md:mt-0 overflow-hidden">
             <ScoreBreakdown entity={entity} />
-            {entity.total_contracts > 0 && (entity.sole_source_pct > 0 || entity.fragmentation_count > 0) && (
-              <div className="mt-3 pt-3 border-t border-white/20">
-                <span className={`inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.1em] px-2 py-1 rounded-full ${
-                  entity.sole_source_pct >= 50 ? "bg-red-500/10 text-red-700" :
-                  entity.sole_source_pct >= 25 ? "bg-orange-500/10 text-orange-700" :
-                  "bg-yellow-500/10 text-yellow-700"
-                }`}>
-                  <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                  Perfil contractual
-                </span>
-              </div>
-            )}
           </div>
         )}
       </div>
