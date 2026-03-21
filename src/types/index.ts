@@ -309,10 +309,11 @@ export interface DataSyncLog {
   error_message: string | null;
 }
 export interface ExecutiveCompensation {
-  person_name: string;
   position: string;
   annual_compensation: number;
-  grant_description: string | null;
+  min_year: number | null;
+  max_year: number | null;
+  record_count: number;
 }
 
 export interface BormeAdminSpan {

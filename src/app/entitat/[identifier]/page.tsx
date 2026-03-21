@@ -242,7 +242,7 @@ async function getEntityData(
       .select("id, entity_id, year, revenue, grant_income, personnel_cost, grant_dependency_pct, personnel_cost_pct")
       .eq("entity_id", entity.id)
       .order("year", { ascending: true }),
-    supabase.rpc("get_executive_compensations", { p_entity_id: entity.id }),
+    supabase.rpc("get_executive_compensations_grouped", { p_entity_id: entity.id }),
     supabase.rpc("get_borme_governance", { p_entity_id: entity.id }),
     supabase.rpc("get_contract_organ_breakdown", {
       p_cif: entity.cif || null,
@@ -450,11 +450,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
       connectedPersonNames.add(normalize(c.detail));
     }
   }
-  for (const comp of compensations) {
-    if (comp.person_name) {
-      connectedPersonNames.add(normalize(comp.person_name));
-    }
-  }
+  // Compensations no longer carry person_name (GDPR data minimization)
   for (const admin of bormeAdmins) {
     if (admin.person_name) {
       connectedPersonNames.add(normalize(admin.person_name));
