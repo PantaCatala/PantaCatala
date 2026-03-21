@@ -30,40 +30,55 @@ function formatCompensation(amount: number): string {
 function CompensationDisclosure({ compensations, hasMakers }: { compensations: ExecutiveCompensation[]; hasMakers: boolean }) {
   const [open, setOpen] = useState(false);
 
+  const maxComp = compensations[0]?.annual_compensation || 0;
+  const minComp = compensations[compensations.length - 1]?.annual_compensation || 0;
+
   return (
     <div className={hasMakers ? "mt-6" : ""}>
-      <h3 className="text-lg" style={{ fontFamily: "var(--font-heading)" }}>
-        Retribucions declarades
-      </h3>
-      <p className="mt-1 text-[10px] text-foreground-subtle">
-        {compensations.length} càrrecs declarats al <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Retribucions-dels-c-rrecs-directius-de-les-entitat/ut3h-wvbc" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">Portal de transparència</a> (Llei 19/2014).{" "}
-        <button
-          onClick={() => setOpen(!open)}
-          className="text-primary hover:text-primary-light transition-colors"
-        >
-          {open ? "Amaga detall" : "Mostra detall"}
-        </button>
-      </p>
+      <button
+        onClick={() => setOpen(!open)}
+        className="w-full text-left group"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h3 className="text-lg" style={{ fontFamily: "var(--font-heading)" }}>
+              Retribucions declarades
+            </h3>
+            <p className="mt-1 text-xs text-foreground-muted">
+              {compensations.length} càrrecs directius · {formatCompensation(minComp)} – {formatCompensation(maxComp)}
+            </p>
+          </div>
+          <span className="text-xs text-primary group-hover:text-primary-light transition-colors mt-1.5 shrink-0">
+            {open ? "Amaga" : "Mostra detall"}
+          </span>
+        </div>
+      </button>
+
       {open && (
-        <ul className="space-y-3 mt-4">
-          {compensations.map((comp, i) => (
-            <li key={i} className="text-xs pl-3 border-l border-border">
-              <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle">
-                {comp.position}
-              </p>
-              <div className="flex items-baseline justify-between gap-2 mt-0.5">
-                <span className="text-foreground-muted tabular-nums whitespace-nowrap">
-                  {formatCompensation(comp.annual_compensation)}
-                </span>
-                {comp.min_year && comp.max_year && comp.min_year !== comp.max_year && (
-                  <span className="text-foreground-subtle text-[10px]">
-                    {comp.min_year}–{comp.max_year}
+        <>
+          <ul className="space-y-3 mt-4">
+            {compensations.map((comp, i) => (
+              <li key={i} className="text-xs pl-3 border-l border-border">
+                <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle">
+                  {comp.position}
+                </p>
+                <div className="flex items-baseline justify-between gap-2 mt-0.5">
+                  <span className="text-foreground-muted tabular-nums whitespace-nowrap">
+                    {formatCompensation(comp.annual_compensation)}
                   </span>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
+                  {comp.min_year && comp.max_year && comp.min_year !== comp.max_year && (
+                    <span className="text-foreground-subtle text-[10px]">
+                      {comp.min_year}–{comp.max_year}
+                    </span>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-[10px] text-foreground-subtle">
+            Font: <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Retribucions-dels-c-rrecs-directius-de-les-entitat/ut3h-wvbc" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors" onClick={(e) => e.stopPropagation()}>Portal de transparència de Catalunya</a> (Llei 19/2014)
+          </p>
+        </>
       )}
     </div>
   );
