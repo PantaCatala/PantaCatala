@@ -32,19 +32,17 @@ function CompensationDisclosure({ compensations, hasMakers }: { compensations: E
 
   return (
     <div className={hasMakers ? "mt-6" : ""}>
-      <button
-        onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between text-left"
-      >
-        <h3 className="text-lg" style={{ fontFamily: "var(--font-heading)" }}>
-          Retribucions declarades
-        </h3>
-        <span className="text-xs text-primary">
-          {open ? "Plega" : "Desplega"} ({compensations.length})
-        </span>
-      </button>
+      <h3 className="text-lg" style={{ fontFamily: "var(--font-heading)" }}>
+        Retribucions declarades
+      </h3>
       <p className="mt-1 text-[10px] text-foreground-subtle">
-        Font: <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Retribucions-dels-c-rrecs-directius-de-les-entitat/ut3h-wvbc" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors" onClick={(e) => e.stopPropagation()}>Portal de transparència de Catalunya</a> (Llei 19/2014). Càrrecs directius d&apos;entitats que reben &gt;10K€ en subvencions.
+        {compensations.length} càrrecs declarats al <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Retribucions-dels-c-rrecs-directius-de-les-entitat/ut3h-wvbc" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">Portal de transparència</a> (Llei 19/2014).{" "}
+        <button
+          onClick={() => setOpen(!open)}
+          className="text-primary hover:text-primary-light transition-colors"
+        >
+          {open ? "Amaga detall" : "Mostra detall"}
+        </button>
       </p>
       {open && (
         <ul className="space-y-3 mt-4">
