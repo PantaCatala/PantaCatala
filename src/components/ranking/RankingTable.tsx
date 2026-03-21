@@ -214,7 +214,7 @@ export function RankingTable({
                     };
                     return (
                       <span className={`inline-block text-[10px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full ${colorMap[cat.key] ?? ""}`}>
-                        {entity.menjometre_score.toFixed(0)} {cat.labelCa}
+                        {entity.menjometre_score.toFixed(0)}
                       </span>
                     );
                   })() : (

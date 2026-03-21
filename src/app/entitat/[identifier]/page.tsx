@@ -264,7 +264,7 @@ async function getEntityData(
     // ICF credits (grants with is_credit = true)
     supabase
       .from("grants")
-      .select("id, amount, grant_year, department, purpose")
+      .select("id, amount, grant_year, department, purpose, raisc_code, convocatoria")
       .eq("entity_id", entity.id)
       .eq("is_credit", true)
       .not("superseded", "is", true)
@@ -565,6 +565,13 @@ export default async function EntityPage({ params, searchParams }: Props) {
 
         {/* 7. Yearly Evolution */}
         <YearlyChart yearlyStats={yearlyStats} />
+        {entity.total_credits > 0 && (
+          <div className="glass-subtle p-4 glass-in border-l-2 border-amber-500/50">
+            <p className="text-xs text-foreground-muted">
+              <span className="font-semibold text-amber-700">Avís:</span> Algunes entrades d&apos;aquesta entitat marcades com a <strong>Préstec</strong> corresponen a préstecs reemborsables, no a subvencions a fons perdut.
+            </p>
+          </div>
+        )}
 
         {/* 8. Department Breakdown (only for grant recipients) */}
         {departments.length > 0 && grantCount > 0 && (
@@ -645,37 +652,49 @@ export default async function EntityPage({ params, searchParams }: Props) {
         />
 
 
-        {/* 16. Credits table (ICF) */}
+        {/* 16. Credits table (ICF) — same format as subvencions.cat */}
         {creditGrants && creditGrants.length > 0 && (
           <div className="card-dossier grain p-6">
             <h3 className="text-lg mb-1" style={{ fontFamily: "var(--font-heading)" }}>
-              Crèdits retornables (ICF)
+              Préstecs reemborsables
             </h3>
-            <p className="text-xs text-foreground-muted mb-4">
-              {entity.total_credits} crèdits · {formatEuros(entity.total_credit_amount)}
+            <p className="text-xs text-foreground-muted mb-3">
+              {entity.total_credits} préstecs · {formatEuros(entity.total_credit_amount)}
             </p>
+            <div className="p-3 border-l-2 border-amber-500/50 bg-amber-50/30 mb-4">
+              <p className="text-xs text-amber-800">
+                Algunes entrades marcades com a <strong>Préstec</strong> corresponen a préstecs reemborsables, no a subvencions a fons perdut.
+              </p>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b border-white/20 text-foreground-subtle uppercase tracking-[0.1em]">
-                    <th className="text-left py-2 px-2">Any</th>
+                    <th className="text-left py-2 px-2">Data</th>
+                    <th className="text-left py-2 px-2">Organisme</th>
                     <th className="text-right py-2 px-2">Import</th>
-                    <th className="text-left py-2 px-2">Línia de crèdit</th>
+                    <th className="text-left py-2 px-2">Convocatòria</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {creditGrants.map((c: { id: string; amount: number; grant_year: number | null; department: string; purpose: string | null }) => (
+                  {creditGrants.map((c: { id: string; amount: number; grant_year: number | null; department: string; purpose: string | null; raisc_code: string | null; convocatoria: string | null }) => (
                     <tr key={c.id} className="border-t border-white/10">
-                      <td className="py-2 px-2 tabular-nums">{c.grant_year ?? "—"}</td>
-                      <td className="py-2 px-2 tabular-nums text-right">{formatEurosExact(c.amount)}</td>
-                      <td className="py-2 px-2 text-foreground-muted"><span className="line-clamp-2">{c.purpose || c.department}</span></td>
+                      <td className="py-2 px-2 tabular-nums whitespace-nowrap">{c.grant_year ?? "—"}</td>
+                      <td className="py-2 px-2 text-foreground-muted">{c.department}</td>
+                      <td className="py-2 px-2 tabular-nums text-right whitespace-nowrap font-medium">
+                        {formatEurosExact(c.amount)}
+                        <span className="ml-1.5 text-[9px] text-amber-700 bg-amber-100 px-1 py-0.5 rounded">Préstec</span>
+                      </td>
+                      <td className="py-2 px-2 text-foreground-muted">
+                        <span className="line-clamp-2 text-[11px]">{c.convocatoria || c.purpose || c.raisc_code || "—"}</span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             <p className="mt-3 text-[10px] text-foreground-subtle italic">
-              Dades extretes de <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Registre-d-ajuts-i-subvencions-de-Catalunya-RAISC-/s9xt-n979" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">RAISC</a> i <a href="https://www.infosubvenciones.es/bdnstrans/GE/es/concesiones" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">BDNS</a>. Préstecs retornables de l&apos;ICF, no subvencions. No computen al Menjometre Score. Poden contenir dades incompletes.
+              Dades extretes de <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Registre-d-ajuts-i-subvencions-de-Catalunya-RAISC-/s9xt-n979" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">RAISC</a> i <a href="https://www.infosubvenciones.es/bdnstrans/GE/es/concesiones" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">BDNS</a>. Poden contenir dades incompletes.
             </p>
           </div>
         )}
