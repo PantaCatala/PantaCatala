@@ -634,9 +634,8 @@ export default async function EntityPage({ params, searchParams }: Props) {
             <p className="text-xs text-foreground-muted">
               {entity.total_credits} crèdits · {formatEuros(entity.total_credit_amount)}
             </p>
-            <p className="mt-2 text-[10px] text-foreground-subtle">
-              Crèdits de l&apos;Institut Català de Finances. Són préstecs retornables, no subvencions.
-              No computen al Menjometre Score.
+            <p className="mt-2 text-[10px] text-foreground-subtle italic">
+              Dades extretes de <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Registre-d-ajuts-i-subvencions-de-Catalunya-RAISC-/s9xt-n979" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">RAISC</a> i <a href="https://www.infosubvenciones.es/bdnstrans/GE/es/concesiones" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">BDNS</a>. Préstecs retornables de l&apos;ICF, no subvencions. No computen al Menjometre Score. Poden contenir dades incompletes.
             </p>
           </div>
         )}
@@ -650,8 +649,8 @@ export default async function EntityPage({ params, searchParams }: Props) {
             <p className="text-xs text-foreground-muted">
               {entity.total_convenis} convenis · {formatEuros(entity.total_conveni_amount)}
             </p>
-            <p className="mt-2 text-[10px] text-foreground-subtle">
-              Acords de cooperació amb la Generalitat de Catalunya.
+            <p className="mt-2 text-[10px] text-foreground-subtle italic">
+              Dades extretes del <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Convenis-de-col-laboraci-i-cooperaci-de-la-General/exh2-diuf" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">Portal de dades obertes</a>. Acords de cooperació amb la Generalitat de Catalunya. Poden contenir dades incompletes.
             </p>
           </div>
         )}
