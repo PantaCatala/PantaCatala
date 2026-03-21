@@ -16,6 +16,13 @@ import { execSync } from "child_process";
 const DRY_RUN = process.argv.includes("--dry-run");
 const CONTAINER = "supabase_db_Menjometre";
 
+// CIFs that are placeholders/fake — must NEVER be used for merging
+const BLOCKED_CIFS = [
+  "A00000000", "B00000000", "00000000", "A00000001", "B00000001",
+  "ESTRANGER", "DESCONEGUT", "VARIOS", "DIVERSE",
+];
+const BLOCKED_CIF_SQL = BLOCKED_CIFS.map((c) => `'${c}'`).join(",");
+
 function runSQL(sql: string): string {
   const escaped = sql.replace(/'/g, "'\\''");
   try {
@@ -75,7 +82,7 @@ function preflight() {
       SELECT e.id, COUNT(DISTINCT g.cif) AS cif_count
       FROM entities e
       JOIN grants g ON g.entity_id = e.id
-      WHERE e.cif IS NULL AND g.cif IS NOT NULL AND g.cif != '' AND g.superseded IS NOT TRUE
+      WHERE e.cif IS NULL AND g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL}) AND g.superseded IS NOT TRUE
       GROUP BY e.id HAVING COUNT(DISTINCT g.cif) > 1
     ) sub;
   `);
@@ -85,7 +92,7 @@ function preflight() {
   const catB = runSQL(`
     SELECT COUNT(DISTINCT g.cif) FROM grants g
     JOIN entities e ON g.entity_id = e.id
-    WHERE e.cif IS NULL AND g.cif IS NOT NULL AND g.cif != '' AND g.superseded IS NOT TRUE
+    WHERE e.cif IS NULL AND g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL}) AND g.superseded IS NOT TRUE
     AND NOT EXISTS (SELECT 1 FROM entities e2 WHERE e2.cif = g.cif);
   `);
   console.log(`Category B (unclaimed CIFs to assign): ${catB}`);
@@ -102,7 +109,7 @@ function preflight() {
   // Contract-only orphans (Category C)
   const catC = runSQL(`
     SELECT COUNT(DISTINCT e.id) FROM entities e
-    JOIN contracts c ON c.entity_id = e.id AND c.cif IS NOT NULL AND c.cif != ''
+    JOIN contracts c ON c.entity_id = e.id AND c.cif IS NOT NULL AND c.cif != '' AND c.cif NOT IN (${BLOCKED_CIF_SQL})
     WHERE e.cif IS NULL
     AND NOT EXISTS (SELECT 1 FROM grants g WHERE g.entity_id = e.id AND g.cif IS NOT NULL AND g.superseded IS NOT TRUE)
     AND EXISTS (SELECT 1 FROM entities e2 WHERE e2.cif = c.cif AND e2.id != e.id);
@@ -143,7 +150,7 @@ function buildConsolidationSQL(): string[] {
     WITH grant_cifs AS (
       SELECT DISTINCT g.cif
       FROM grants g
-      WHERE g.cif IS NOT NULL AND g.cif != ''
+      WHERE g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL})
         AND g.superseded IS NOT TRUE
         AND NOT EXISTS (SELECT 1 FROM entities e WHERE e.cif = g.cif)
     ),
@@ -183,7 +190,7 @@ function buildConsolidationSQL(): string[] {
       e_canon.id AS canonical_id, e_canon.slug AS canonical_slug, e_canon.cif
     FROM entities e_orphan
     JOIN grants g ON g.entity_id = e_orphan.id
-      AND g.cif IS NOT NULL AND g.cif != '' AND g.superseded IS NOT TRUE
+      AND g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL}) AND g.superseded IS NOT TRUE
     JOIN entities e_canon ON e_canon.cif = g.cif
     WHERE e_orphan.cif IS NULL AND e_orphan.id != e_canon.id;
   `);
@@ -196,21 +203,25 @@ function buildConsolidationSQL(): string[] {
   `);
 
   // 1.2b: Handle dedup index conflicts on grants
+  // Optimized: only check orphan BDNS grants (small set) against a temp table of canonical BDNS grants
   stmts.push(`
-    -- Step 1.2b: Escape dedup index for conflicting BDNS grants
+    -- Step 1.2b: Build canonical BDNS grant keys for conflict check
+    CREATE TEMP TABLE canon_bdns_keys AS
+    SELECT DISTINCT entity_slug, bdns_code, amount, department
+    FROM grants
+    WHERE raisc_clau IS NULL AND bdns_code IS NOT NULL
+      AND entity_slug IN (SELECT DISTINCT canonical_slug FROM orphan_merge);
+
+    -- Mark orphan grants that would conflict
     UPDATE grants SET raisc_clau = 'MERGE_DEDUP_' || id::text
     WHERE id IN (
       SELECT orphan_g.id FROM grants orphan_g
       JOIN orphan_merge om ON orphan_g.entity_id = om.old_id
+      JOIN canon_bdns_keys cbk ON cbk.entity_slug = om.canonical_slug
+        AND cbk.bdns_code = orphan_g.bdns_code
+        AND cbk.amount = orphan_g.amount
+        AND cbk.department = orphan_g.department
       WHERE orphan_g.raisc_clau IS NULL AND orphan_g.bdns_code IS NOT NULL
-      AND EXISTS (
-        SELECT 1 FROM grants canon_g
-        WHERE canon_g.entity_slug = om.canonical_slug
-        AND canon_g.bdns_code = orphan_g.bdns_code
-        AND canon_g.amount = orphan_g.amount
-        AND canon_g.department = orphan_g.department
-        AND canon_g.raisc_clau IS NULL
-      )
     );
   `);
 
@@ -221,7 +232,7 @@ function buildConsolidationSQL(): string[] {
       entity_id = e_canon.id,
       entity_slug = e_canon.slug
     FROM entities e_canon
-    WHERE g.cif IS NOT NULL AND g.cif != ''
+    WHERE g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL})
       AND e_canon.cif = g.cif
       AND g.entity_id IN (SELECT old_id FROM orphan_merge)
       AND g.entity_id != e_canon.id;
@@ -248,7 +259,7 @@ function buildConsolidationSQL(): string[] {
           ORDER BY c.id
         ) AS rn
       FROM contracts c
-      WHERE c.cif IS NOT NULL AND c.cif != ''
+      WHERE c.cif IS NOT NULL AND c.cif != '' AND c.cif NOT IN (${BLOCKED_CIF_SQL})
         AND c.codi_expedient IS NOT NULL
         AND c.entity_id IN (SELECT old_id FROM orphan_merge)
     ),
@@ -256,7 +267,7 @@ function buildConsolidationSQL(): string[] {
       SELECT c.cif, c.codi_expedient, COALESCE(c.lot_number, '') AS ln
       FROM contracts c
       JOIN entities e ON c.entity_id = e.id AND e.cif IS NOT NULL
-      WHERE c.cif IS NOT NULL AND c.cif != ''
+      WHERE c.cif IS NOT NULL AND c.cif != '' AND c.cif NOT IN (${BLOCKED_CIF_SQL})
         AND c.codi_expedient IS NOT NULL
         AND c.entity_id NOT IN (SELECT old_id FROM orphan_merge)
         AND c.cif IN (SELECT cif FROM orphan_merge)
@@ -275,7 +286,7 @@ function buildConsolidationSQL(): string[] {
       entity_id = e_canon.id,
       entity_slug = e_canon.slug
     FROM entities e_canon
-    WHERE c.cif IS NOT NULL AND c.cif != ''
+    WHERE c.cif IS NOT NULL AND c.cif != '' AND c.cif NOT IN (${BLOCKED_CIF_SQL})
       AND e_canon.cif = c.cif
       AND c.entity_id IN (SELECT old_id FROM orphan_merge)
       AND c.entity_id != e_canon.id
@@ -414,7 +425,7 @@ function buildConsolidationSQL(): string[] {
     WITH contract_cifs AS (
       SELECT DISTINCT c.cif
       FROM contracts c
-      WHERE c.cif IS NOT NULL AND c.cif != ''
+      WHERE c.cif IS NOT NULL AND c.cif != '' AND c.cif NOT IN (${BLOCKED_CIF_SQL})
         AND NOT EXISTS (SELECT 1 FROM entities e WHERE e.cif = c.cif)
     ),
     orphan_contract_candidates AS (
@@ -443,7 +454,7 @@ function buildConsolidationSQL(): string[] {
       e_canon.id AS canonical_id, e_canon.slug AS canonical_slug, e_canon.cif
     FROM entities e_orphan
     JOIN contracts c ON c.entity_id = e_orphan.id
-      AND c.cif IS NOT NULL AND c.cif != ''
+      AND c.cif IS NOT NULL AND c.cif != '' AND c.cif NOT IN (${BLOCKED_CIF_SQL})
     JOIN entities e_canon ON e_canon.cif = c.cif
     WHERE e_orphan.cif IS NULL AND e_orphan.id != e_canon.id
     AND NOT EXISTS (SELECT 1 FROM orphan_merge WHERE old_id = e_orphan.id);
@@ -462,13 +473,13 @@ function buildConsolidationSQL(): string[] {
       SELECT c.id, c.cif, c.codi_expedient, COALESCE(c.lot_number, '') AS ln,
         ROW_NUMBER() OVER (PARTITION BY c.cif, c.codi_expedient, COALESCE(c.lot_number, '') ORDER BY c.id) AS rn
       FROM contracts c
-      WHERE c.cif IS NOT NULL AND c.cif != '' AND c.codi_expedient IS NOT NULL
+      WHERE c.cif IS NOT NULL AND c.cif != '' AND c.cif NOT IN (${BLOCKED_CIF_SQL}) AND c.codi_expedient IS NOT NULL
         AND c.entity_id IN (SELECT old_id FROM contract_orphan_merge)
     ),
     already_canon_c AS (
       SELECT c.cif, c.codi_expedient, COALESCE(c.lot_number, '') AS ln
       FROM contracts c JOIN entities e ON c.entity_id = e.id AND e.cif IS NOT NULL
-      WHERE c.cif IS NOT NULL AND c.cif != '' AND c.codi_expedient IS NOT NULL
+      WHERE c.cif IS NOT NULL AND c.cif != '' AND c.cif NOT IN (${BLOCKED_CIF_SQL}) AND c.codi_expedient IS NOT NULL
         AND c.entity_id NOT IN (SELECT old_id FROM contract_orphan_merge)
         AND c.cif IN (SELECT cif FROM contract_orphan_merge)
     ),
@@ -483,7 +494,7 @@ function buildConsolidationSQL(): string[] {
     -- CIF contracts
     UPDATE contracts c SET entity_id = e_canon.id, entity_slug = e_canon.slug
     FROM entities e_canon
-    WHERE c.cif IS NOT NULL AND c.cif != '' AND e_canon.cif = c.cif
+    WHERE c.cif IS NOT NULL AND c.cif != '' AND c.cif NOT IN (${BLOCKED_CIF_SQL}) AND e_canon.cif = c.cif
       AND c.entity_id IN (SELECT old_id FROM contract_orphan_merge)
       AND c.entity_id != e_canon.id AND c.superseded IS NOT TRUE;
 
@@ -567,7 +578,7 @@ function dryRun() {
       LEFT(e_canon.slug, 50) AS canonical, e_canon.total_grants AS canon_grants
     FROM entities e_orphan
     JOIN grants g ON g.entity_id = e_orphan.id
-      AND g.cif IS NOT NULL AND g.cif != '' AND g.superseded IS NOT TRUE
+      AND g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL}) AND g.superseded IS NOT TRUE
     JOIN entities e_canon ON e_canon.cif = g.cif
     WHERE e_orphan.cif IS NULL AND e_orphan.id != e_canon.id
     GROUP BY e_orphan.id, e_orphan.slug, e_orphan.total_grants, e_orphan.total_amount,
