@@ -264,7 +264,7 @@ async function getEntityData(
     // ICF credits (grants with is_credit = true)
     supabase
       .from("grants")
-      .select("id, amount, grant_year, department")
+      .select("id, amount, grant_year, department, purpose")
       .eq("entity_id", entity.id)
       .eq("is_credit", true)
       .not("superseded", "is", true)
@@ -273,7 +273,7 @@ async function getEntityData(
     // Convenis
     supabase
       .from("convenis")
-      .select("id, title, amount_total, signature_year, signatory_department")
+      .select("id, title, amount_total, signature_year, signatory_department, document_url")
       .eq("entity_id", entity.id)
       .order("amount_total", { ascending: false, nullsFirst: false })
       .limit(50),
@@ -660,15 +660,15 @@ export default async function EntityPage({ params, searchParams }: Props) {
                   <tr className="border-b border-white/20 text-foreground-subtle uppercase tracking-[0.1em]">
                     <th className="text-left py-2 px-2">Any</th>
                     <th className="text-right py-2 px-2">Import</th>
-                    <th className="text-left py-2 px-2">Departament</th>
+                    <th className="text-left py-2 px-2">Línia de crèdit</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {creditGrants.map((c: { id: string; amount: number; grant_year: number | null; department: string }) => (
+                  {creditGrants.map((c: { id: string; amount: number; grant_year: number | null; department: string; purpose: string | null }) => (
                     <tr key={c.id} className="border-t border-white/10">
                       <td className="py-2 px-2 tabular-nums">{c.grant_year ?? "—"}</td>
                       <td className="py-2 px-2 tabular-nums text-right">{formatEurosExact(c.amount)}</td>
-                      <td className="py-2 px-2 text-foreground-muted truncate max-w-[300px]">{c.department}</td>
+                      <td className="py-2 px-2 text-foreground-muted"><span className="line-clamp-2">{c.purpose || c.department}</span></td>
                     </tr>
                   ))}
                 </tbody>
@@ -699,12 +699,16 @@ export default async function EntityPage({ params, searchParams }: Props) {
                   </tr>
                 </thead>
                 <tbody>
-                  {conveniRows.map((cv: { id: string; title: string | null; amount_total: number | null; signature_year: number | null; signatory_department: string | null }) => (
+                  {conveniRows.map((cv: { id: string; title: string | null; amount_total: number | null; signature_year: number | null; signatory_department: string | null; document_url: string | null }) => (
                     <tr key={cv.id} className="border-t border-white/10">
                       <td className="py-2 px-2 tabular-nums">{cv.signature_year ?? "—"}</td>
                       <td className="py-2 px-2 tabular-nums text-right">{cv.amount_total ? formatEurosExact(cv.amount_total) : "—"}</td>
                       <td className="py-2 px-2 text-foreground-muted">
-                        <span className="line-clamp-2">{cv.title || cv.signatory_department || "—"}</span>
+                        <span className="line-clamp-2">
+                          {cv.document_url ? (
+                            <a href={cv.document_url} target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">{cv.title || cv.signatory_department || "—"}</a>
+                          ) : (cv.title || cv.signatory_department || "—")}
+                        </span>
                       </td>
                     </tr>
                   ))}

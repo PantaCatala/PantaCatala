@@ -82,7 +82,13 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
               <span> · {entity.registry_tipus_entitat}</span>
             )}
             {!entity.registry_tipus_entitat && entity.beneficiary_type && (
-              <span> · {entity.beneficiary_type}</span>
+              <span> · {({
+                PFA: "Autònom",
+                JSA: "Entitat sense ànim de lucre",
+                GRA: "Gran empresa",
+                FSA: "Empresa",
+                PJP: "Administració pública",
+              } as Record<string, string>)[entity.beneficiary_type] || entity.beneficiary_type}</span>
             )}
             {entity.classification_general && (
               <span> · {entity.classification_general}</span>
@@ -102,14 +108,17 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
       </div>
 
       {/* Stats row */}
-      <div className={`grid grid-cols-2 ${entity.total_contracts > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
+      <div className={`grid grid-cols-2 ${entity.total_contracts > 0 || entity.total_credit_amount > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
         {[
-          ...(entity.total_contracts > 0
+          ...(entity.total_contracts > 0 || entity.total_credit_amount > 0
             ? [{ value: formatEuros(entity.total_public_funds || entity.total_amount), label: "Fons públics totals", source: null }]
             : []),
-          { value: formatEuros(entity.total_amount), label: entity.total_contracts > 0 ? "Subvencions" : "Total rebut", source: null },
+          { value: formatEuros(entity.total_amount), label: entity.total_contracts > 0 || entity.total_credit_amount > 0 ? "Subvencions" : "Total rebut", source: null },
           ...(entity.total_contracts > 0
             ? [{ value: formatEuros(entity.total_contract_amount), label: "Contractes", source: null }]
+            : []),
+          ...(entity.total_credit_amount > 0
+            ? [{ value: formatEuros(entity.total_credit_amount), label: "Préstecs ICF", source: null }]
             : []),
           { value: entity.total_grants > 0 && entity.total_contracts > 0
             ? `${formatNumber(entity.total_grants)} + ${formatNumber(entity.total_contracts)}`
