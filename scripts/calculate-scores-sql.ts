@@ -47,7 +47,7 @@ function main() {
       SELECT id, COALESCE(total_public_funds, total_amount) AS funds
       FROM entities
       WHERE is_anonymized = false
-        AND (total_grants + COALESCE(total_contracts, 0)) >= 5
+        AND (total_grants + COALESCE(total_contracts, 0)) >= 1
         AND COALESCE(total_public_funds, total_amount) >= 25000
     )
     UPDATE entities e SET score_volume = ROUND((sub.pct * 100)::numeric, 2)
@@ -86,9 +86,11 @@ function main() {
     WHERE e.id = sub.id;
   `);
 
-  // Step 3: Dominance — percentile rank within primary purpose (grants only)
-  console.log("\nStep 3: Dominance scores (per-purpose percentile, weight 20%)...");
-  runSQL("Dominance", `
+  // Step 3: Weighted Dominance — grants (finalitat_rais) + contracts (CPV-3)
+  console.log("\nStep 3: Weighted dominance (grants finalitat_rais + contracts CPV-3, weight 20%)...");
+
+  // 3a: Grant dominance (same as before)
+  runSQL("Grant dominance", `
     WITH purpose_entity AS (
       SELECT entity_id,
         COALESCE(finalitat_rais, purpose) AS purpose_key,
@@ -105,20 +107,57 @@ function main() {
       ORDER BY entity_id, entity_purpose_amount DESC
     ),
     qualifying_purposes AS (
-      SELECT purpose_key
-      FROM primary_purpose
-      GROUP BY purpose_key
-      HAVING COUNT(*) >= 10
+      SELECT purpose_key FROM primary_purpose GROUP BY purpose_key HAVING COUNT(*) >= 10
     ),
-    purpose_ranks AS (
+    grant_dom AS (
       SELECT pp.entity_id,
-        PERCENT_RANK() OVER (PARTITION BY pp.purpose_key ORDER BY pp.entity_purpose_amount) * 100 AS dom_score
+        PERCENT_RANK() OVER (PARTITION BY pp.purpose_key ORDER BY pp.entity_purpose_amount) * 100 AS dom_grants
       FROM primary_purpose pp
       JOIN qualifying_purposes qp ON qp.purpose_key = pp.purpose_key
     )
-    UPDATE entities e SET score_dominance = ROUND(pr.dom_score::numeric, 2)
-    FROM purpose_ranks pr
-    WHERE e.id = pr.entity_id;
+    UPDATE entities e SET score_dominance = ROUND(gd.dom_grants::numeric, 2)
+    FROM grant_dom gd WHERE e.id = gd.entity_id;
+  `);
+
+  // 3b: Contract dominance (CPV-3) + weighted combination
+  runSQL("Contract CPV dominance + weighted combo", `
+    WITH contract_cpv AS (
+      SELECT entity_id,
+        LEFT(SPLIT_PART(cpv_code, '||', 1), 3) AS cpv3,
+        SUM(amount) AS cpv_amount
+      FROM contracts
+      WHERE cpv_code IS NOT NULL AND cpv_code != ''
+        AND superseded IS NOT TRUE AND entity_id IS NOT NULL
+      GROUP BY entity_id, LEFT(SPLIT_PART(cpv_code, '||', 1), 3)
+    ),
+    entity_primary_cpv AS (
+      SELECT DISTINCT ON (entity_id) entity_id, cpv3, cpv_amount
+      FROM contract_cpv
+      ORDER BY entity_id, cpv_amount DESC
+    ),
+    cpv_group_counts AS (
+      SELECT cpv3, COUNT(*) AS n FROM entity_primary_cpv GROUP BY cpv3
+    ),
+    contract_dom AS (
+      SELECT epc.entity_id,
+        PERCENT_RANK() OVER (PARTITION BY epc.cpv3 ORDER BY epc.cpv_amount) * 100 AS dom_cpv
+      FROM entity_primary_cpv epc
+      JOIN cpv_group_counts cgc ON cgc.cpv3 = epc.cpv3 AND cgc.n >= 10
+    ),
+    weighted AS (
+      SELECT e.id,
+        CASE WHEN COALESCE(e.total_public_funds, 0) = 0 THEN COALESCE(e.score_dominance, 0)
+        ELSE ROUND((
+          (COALESCE(e.total_amount, 0) / e.total_public_funds) * COALESCE(e.score_dominance, 0) +
+          (COALESCE(e.total_contract_amount, 0) / e.total_public_funds) * COALESCE(cd.dom_cpv, 0)
+        )::numeric, 2) END AS weighted_dom
+      FROM entities e
+      LEFT JOIN contract_dom cd ON cd.entity_id = e.id
+      WHERE e.total_public_funds >= 25000
+        AND (COALESCE(e.total_contract_amount, 0) > 0 OR e.score_dominance IS NOT NULL)
+    )
+    UPDATE entities e SET score_dominance = w.weighted_dom
+    FROM weighted w WHERE e.id = w.id;
   `);
 
   // Step 4: Final menjometre_score with v3 weights
@@ -127,7 +166,7 @@ function main() {
   // Reset scores for entities below v3 threshold
   runSQL("Zero below-threshold", `
     UPDATE entities SET menjometre_score = 0
-    WHERE (total_grants + COALESCE(total_contracts, 0)) < 5
+    WHERE (total_grants + COALESCE(total_contracts, 0)) < 1
       OR COALESCE(total_public_funds, total_amount) < 25000
       OR is_anonymized = true;
   `);
@@ -139,7 +178,7 @@ function main() {
        COALESCE(score_frequency, 0) * 0.3 +
        COALESCE(score_dominance, 0) * 0.2) / 0.9, 2
     )
-    WHERE (total_grants + COALESCE(total_contracts, 0)) >= 5
+    WHERE (total_grants + COALESCE(total_contracts, 0)) >= 1
       AND COALESCE(total_public_funds, total_amount) >= 25000
       AND is_anonymized = false
       AND score_accountability IS NULL;
@@ -153,7 +192,7 @@ function main() {
       COALESCE(score_dominance, 0) * 0.2 +
       COALESCE(score_accountability, 0) * 0.1, 2
     )
-    WHERE (total_grants + COALESCE(total_contracts, 0)) >= 5
+    WHERE (total_grants + COALESCE(total_contracts, 0)) >= 1
       AND COALESCE(total_public_funds, total_amount) >= 25000
       AND is_anonymized = false
       AND score_accountability IS NOT NULL;
