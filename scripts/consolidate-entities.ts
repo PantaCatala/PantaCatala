@@ -409,13 +409,40 @@ function buildConsolidationSQL(): string[] {
     ON CONFLICT (old_slug) DO NOTHING;
   `);
 
+  // Safety: reassign ANY remaining grants/contracts before delete
   stmts.push(`
-    -- Safety: only delete entities with NO remaining grants or contracts
-    -- (prevents CASCADE deleting grants that weren't reassigned)
+    -- Catch-all: recreate entities for any grants still pointing to orphans
+    -- (multi-CIF orphans whose grants weren't reassigned by the CIF-based logic)
+    INSERT INTO entities (slug, name)
+    SELECT DISTINCT g.entity_slug, g.entity_slug
+    FROM grants g
+    WHERE g.entity_id IN (SELECT old_id FROM orphan_merge)
+      AND NOT EXISTS (SELECT 1 FROM entities e WHERE e.slug = g.entity_slug AND e.id != g.entity_id)
+    ON CONFLICT (slug) DO NOTHING;
+
+    -- Point orphaned grants to the recreated entity
+    UPDATE grants g SET entity_id = e.id
+    FROM entities e
+    WHERE e.slug = g.entity_slug
+      AND g.entity_id IN (SELECT old_id FROM orphan_merge)
+      AND e.id NOT IN (SELECT old_id FROM orphan_merge);
+
+    -- Same for contracts
+    UPDATE contracts c SET entity_id = e.id
+    FROM entities e
+    WHERE e.slug = c.entity_slug
+      AND c.entity_id IN (SELECT old_id FROM orphan_merge)
+      AND e.id NOT IN (SELECT old_id FROM orphan_merge);
+  `);
+
+  stmts.push(`
+    -- Now safe to delete: only entities with truly NO remaining FK references
     DELETE FROM entities WHERE id IN (
       SELECT old_id FROM orphan_merge
       WHERE NOT EXISTS (SELECT 1 FROM grants g WHERE g.entity_id = old_id)
         AND NOT EXISTS (SELECT 1 FROM contracts c WHERE c.entity_id = old_id)
+        AND NOT EXISTS (SELECT 1 FROM borme_companies bc WHERE bc.matched_entity_id = old_id)
+        AND NOT EXISTS (SELECT 1 FROM convenis cv WHERE cv.entity_id = old_id)
     );
   `);
 
