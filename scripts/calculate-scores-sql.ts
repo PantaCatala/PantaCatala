@@ -1,20 +1,14 @@
 /**
- * Pure SQL score calculation — runs entirely server-side via psql.
+ * Pure SQL score calculation v3 — runs entirely server-side via psql.
  *
- * Replaces calculate-scores-fast.ts (which streams ~20M grants through PostgREST).
- * This version does all computation in Postgres: ~30s vs ~30min.
+ * Scoring components (weighted):
+ *   1. Volume (40%):        Percentile rank of total_public_funds (grants + contracts)
+ *   2. Frequency (30%):     Percentile rank of transactions_per_year (grants + contracts)
+ *   3. Dominance (20%):     Percentile rank within primary purpose (grants only, finalitat_rais)
+ *   4. Accountability (10%): Pre-computed (score_accountability), optional
  *
- * Scoring components (equal weight):
- *   1. Volume:        Percentile rank of total_amount
- *   2. Concentration: HHI of department distribution
- *   3. Recurrence:    Max consecutive grant years / total possible years
- *   4. Dominance:     Max share of any material purpose (>100K total)
- *   5. Accountability: Pre-computed (score_accountability), optional
- *
- * Final score: 4-way average (25% each) without accountability,
- *              5-way average (20% each) when accountability exists.
- *
- * Thresholds: 3+ grants AND 5K+ EUR to be scored. Below = score 0.
+ * When accountability N/A: redistribute → Volume 44.4%, Frequency 33.3%, Dominance 22.2%
+ * Threshold: 5 transactions + 25K EUR total_public_funds
  *
  * Usage: npx tsx scripts/calculate-scores-sql.ts
  */
@@ -43,92 +37,57 @@ function runSQL(label: string, sql: string): string {
 }
 
 function main() {
-  console.log("=== Pure SQL Score Calculation ===\n");
+  console.log("=== Pure SQL Score Calculation v3 ===\n");
   const t0 = Date.now();
 
-  // Step 1: Volume — percentile rank of total_amount (within scored population only)
-  console.log("Step 1: Volume scores (percentile rank within scored population)...");
+  // Step 1: Volume — percentile rank of total_public_funds (grants + contracts)
+  console.log("Step 1: Volume scores (percentile of total_public_funds, weight 40%)...");
   runSQL("Volume", `
     WITH eligible AS (
-      SELECT id, total_amount
+      SELECT id, COALESCE(total_public_funds, total_amount) AS funds
       FROM entities
       WHERE is_anonymized = false
-        AND total_grants >= 3
-        AND total_amount >= 5000
+        AND (total_grants + COALESCE(total_contracts, 0)) >= 5
+        AND COALESCE(total_public_funds, total_amount) >= 25000
     )
     UPDATE entities e SET score_volume = ROUND((sub.pct * 100)::numeric, 2)
     FROM (
-      SELECT id, PERCENT_RANK() OVER (ORDER BY total_amount ASC) AS pct
+      SELECT id, PERCENT_RANK() OVER (ORDER BY funds ASC) AS pct
       FROM eligible
     ) sub
     WHERE e.id = sub.id;
   `);
 
-  // Step 2: Concentration — HHI of department distribution
-  console.log("\nStep 2: Concentration scores (HHI)...");
-  runSQL("Concentration", `
-    WITH dept_totals AS (
-      SELECT g.entity_id, g.department, SUM(g.amount) AS dept_amount
-      FROM grants g
-      WHERE g.superseded IS NOT TRUE AND g.entity_id IS NOT NULL
-      GROUP BY g.entity_id, g.department
-    ),
-    entity_totals AS (
-      SELECT entity_id, SUM(dept_amount) AS total
-      FROM dept_totals
-      GROUP BY entity_id
-    ),
-    hhi AS (
-      SELECT dt.entity_id,
-        LEAST(ROUND(SUM(POW(dt.dept_amount / NULLIF(et.total, 0), 2)) * 100 * 100, 2) / 100, 100) AS score
-      FROM dept_totals dt
-      JOIN entity_totals et ON dt.entity_id = et.entity_id
-      WHERE et.total > 0
-      GROUP BY dt.entity_id
+  // Step 2: Frequency — percentile rank of (grants + contracts) per year
+  console.log("\nStep 2: Frequency scores (percentile of txns/year, weight 30%)...");
+  runSQL("Frequency", `
+    WITH txns_per_year AS (
+      SELECT id,
+        (total_grants + COALESCE(total_contracts, 0))::numeric / GREATEST(
+          GREATEST(
+            COALESCE(last_grant_year, 0), COALESCE(last_contract_year, 0)
+          ) - LEAST(
+            COALESCE(NULLIF(first_grant_year, 0), 9999),
+            COALESCE(NULLIF(first_contract_year, 0), 9999)
+          ) + 1,
+          1
+        ) AS tpy
+      FROM entities
+      WHERE is_anonymized = false
+        AND (COALESCE(first_grant_year, 0) > 0 OR COALESCE(first_contract_year, 0) > 0)
+        AND (COALESCE(last_grant_year, 0) > 0 OR COALESCE(last_contract_year, 0) > 0)
     )
-    UPDATE entities e SET score_concentration = COALESCE(hhi.score, 0)
-    FROM hhi
-    WHERE e.id = hhi.entity_id;
+    UPDATE entities e SET score_frequency = ROUND((sub.pct * 100)::numeric, 2)
+    FROM (
+      SELECT id, PERCENT_RANK() OVER (ORDER BY tpy ASC) AS pct
+      FROM txns_per_year
+      WHERE tpy > 0
+    ) sub
+    WHERE e.id = sub.id;
   `);
 
-  // Step 3: Recurrence — max consecutive grant years / total possible years
-  console.log("\nStep 3: Recurrence scores (consecutive years)...");
-  runSQL("Recurrence", `
-    WITH entity_years AS (
-      SELECT DISTINCT entity_id, year
-      FROM entity_yearly_stats
-      WHERE year IS NOT NULL
-    ),
-    -- Island technique: subtract row_number to group consecutive years
-    islands AS (
-      SELECT entity_id, year,
-        year - ROW_NUMBER() OVER (PARTITION BY entity_id ORDER BY year) AS grp
-      FROM entity_years
-    ),
-    streaks AS (
-      SELECT entity_id, COUNT(*) AS streak_len
-      FROM islands
-      GROUP BY entity_id, grp
-    ),
-    max_streaks AS (
-      SELECT entity_id, MAX(streak_len) AS max_streak
-      FROM streaks
-      GROUP BY entity_id
-    )
-    UPDATE entities e SET score_recurrence = CASE
-      WHEN e.last_grant_year IS NULL OR e.first_grant_year IS NULL
-           OR (e.last_grant_year - e.first_grant_year + 1) < 2 THEN 0
-      ELSE LEAST(
-        ROUND((ms.max_streak::numeric / (e.last_grant_year - e.first_grant_year + 1)) * 100 * 100, 0) / 100,
-        100
-      )
-    END
-    FROM max_streaks ms
-    WHERE e.id = ms.entity_id;
-  `);
-
-  // Step 4: Dominance — percentile rank within primary purpose
-  console.log("\nStep 4: Dominance scores (per-purpose percentile)...");
+  // Step 3: Dominance — percentile rank within primary purpose (grants only)
+  console.log("\nStep 3: Dominance scores (per-purpose percentile, weight 20%)...");
   runSQL("Dominance", `
     WITH purpose_entity AS (
       SELECT entity_id,
@@ -140,20 +99,17 @@ function main() {
         AND COALESCE(finalitat_rais, purpose) IS NOT NULL
       GROUP BY entity_id, COALESCE(finalitat_rais, purpose)
     ),
-    -- Each entity's top purpose by amount
     primary_purpose AS (
       SELECT DISTINCT ON (entity_id) entity_id, purpose_key, entity_purpose_amount
       FROM purpose_entity
       ORDER BY entity_id, entity_purpose_amount DESC
     ),
-    -- Only purposes with 10+ entities (meaningful comparison)
     qualifying_purposes AS (
       SELECT purpose_key
       FROM primary_purpose
       GROUP BY purpose_key
       HAVING COUNT(*) >= 10
     ),
-    -- Percentile rank within each purpose
     purpose_ranks AS (
       SELECT pp.entity_id,
         PERCENT_RANK() OVER (PARTITION BY pp.purpose_key ORDER BY pp.entity_purpose_amount) * 100 AS dom_score
@@ -165,51 +121,60 @@ function main() {
     WHERE e.id = pr.entity_id;
   `);
 
-  // Step 5: Final menjometre_score
-  console.log("\nStep 5: Computing final menjometre_score...");
+  // Step 4: Final menjometre_score with v3 weights
+  console.log("\nStep 4: Computing final menjometre_score (weights 40/30/20/10)...");
 
-  // Reset scores for entities below threshold
+  // Reset scores for entities below v3 threshold
   runSQL("Zero below-threshold", `
     UPDATE entities SET menjometre_score = 0
-    WHERE total_grants < 3 OR total_amount < 5000 OR is_anonymized = true;
+    WHERE (total_grants + COALESCE(total_contracts, 0)) < 5
+      OR COALESCE(total_public_funds, total_amount) < 25000
+      OR is_anonymized = true;
   `);
 
-  // 4-way average for entities WITHOUT accountability
-  runSQL("4-way average (no accountability)", `
+  // Weighted score for entities WITHOUT accountability (redistribute: 44.4/33.3/22.2)
+  runSQL("3-way weighted (no accountability)", `
     UPDATE entities SET menjometre_score = ROUND(
-      (COALESCE(score_volume, 0) + COALESCE(score_concentration, 0) +
-       COALESCE(score_recurrence, 0) + COALESCE(score_dominance, 0)) / 4.0, 2
+      (COALESCE(score_volume, 0) * 0.4 +
+       COALESCE(score_frequency, 0) * 0.3 +
+       COALESCE(score_dominance, 0) * 0.2) / 0.9, 2
     )
-    WHERE total_grants >= 3 AND total_amount >= 5000
+    WHERE (total_grants + COALESCE(total_contracts, 0)) >= 5
+      AND COALESCE(total_public_funds, total_amount) >= 25000
       AND is_anonymized = false
       AND score_accountability IS NULL;
   `);
 
-  // 5-way average for entities WITH accountability
-  runSQL("5-way average (with accountability)", `
+  // Weighted score for entities WITH accountability (40/30/20/10)
+  runSQL("4-way weighted (with accountability)", `
     UPDATE entities SET menjometre_score = ROUND(
-      (COALESCE(score_volume, 0) + COALESCE(score_concentration, 0) +
-       COALESCE(score_recurrence, 0) + COALESCE(score_dominance, 0) +
-       COALESCE(score_accountability, 0)) / 5.0, 2
+      COALESCE(score_volume, 0) * 0.4 +
+      COALESCE(score_frequency, 0) * 0.3 +
+      COALESCE(score_dominance, 0) * 0.2 +
+      COALESCE(score_accountability, 0) * 0.1, 2
     )
-    WHERE total_grants >= 3 AND total_amount >= 5000
+    WHERE (total_grants + COALESCE(total_contracts, 0)) >= 5
+      AND COALESCE(total_public_funds, total_amount) >= 25000
       AND is_anonymized = false
       AND score_accountability IS NOT NULL;
   `);
 
   // Summary stats
-  console.log("\nStep 6: Summary...");
+  console.log("\nStep 5: Summary...");
   runSQL("Scored entities", `
     SELECT COUNT(*) AS scored FROM entities WHERE menjometre_score > 0;
   `);
   runSQL("Top 10 scores", `
-    SELECT slug, menjometre_score, score_volume, score_concentration, score_recurrence, score_dominance
+    SELECT slug || '|' || menjometre_score || '|' || score_volume || '|' || score_frequency || '|' || score_dominance
     FROM entities WHERE menjometre_score > 0
     ORDER BY menjometre_score DESC LIMIT 10;
   `);
+  runSQL("Contract-only scored", `
+    SELECT COUNT(*) FROM entities WHERE menjometre_score > 0 AND total_grants = 0;
+  `);
 
   const totalSec = ((Date.now() - t0) / 1000).toFixed(1);
-  console.log(`\n=== Scoring Complete in ${totalSec}s ===`);
+  console.log(`\n=== Scoring v3 Complete in ${totalSec}s ===`);
 }
 
 main();

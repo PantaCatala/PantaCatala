@@ -1,16 +1,14 @@
 /**
- * Menjometre Score v2 — fast in-memory calculation.
+ * Menjometre Score v3 — fast in-memory calculation.
  *
- * Three percentile-based components + optional accountability:
- *   1. Volume:     percentile of total_amount
- *   2. Frequency:  percentile of grants_per_year (total_grants / year_span)
- *   3. Dominance:  percentile within primary purpose category (10+ entities)
- *   4. Accountability: signal-weighted score (optional, from enrich-accountability.ts)
+ * Four weighted components:
+ *   1. Volume (40%):        percentile of total_public_funds (grants + contracts)
+ *   2. Frequency (30%):     percentile of transactions_per_year (grants + contracts)
+ *   3. Dominance (20%):     percentile within primary purpose category (grants only)
+ *   4. Accountability (10%): per-year coverage check (Art. 322-15, optional)
  *
- * Removed in v2 (2026-03-20):
- *   - Concentration (HHI): 53% of entities had HHI=100 (1 dept is normal, not anomalous)
- *   - Recurrence (consecutive years): 70% had score 100 (5-year data window too short)
- *   See docs/plans/2026-03-20-fix-scoring-false-positives-small-entities-plan.md
+ * When accountability N/A: redistribute → Volume 44.4%, Frequency 33.3%, Dominance 22.2%
+ * Threshold: 5 transactions + 25K EUR total_public_funds
  *
  * Usage: npx tsx scripts/calculate-scores-fast.ts [--dry-run]
  */
@@ -19,8 +17,14 @@ import { getSupabase } from "./lib/db";
 
 const supabase = getSupabase();
 
-const MIN_GRANTS_FOR_SCORING = 3;
-const MIN_AMOUNT_FOR_SCORING = 5_000;
+const MIN_TRANSACTIONS_FOR_SCORING = 5;
+const MIN_FUNDS_FOR_SCORING = 25_000;
+
+// v3 weights
+const WEIGHT_VOLUME = 0.40;
+const WEIGHT_FREQUENCY = 0.30;
+const WEIGHT_DOMINANCE = 0.20;
+const WEIGHT_ACCOUNTABILITY = 0.10;
 const MIN_PURPOSE_TOTAL = 100_000;
 
 // Art. 322-15 Codi Civil de Catalunya (Llei 4/2008):
@@ -59,8 +63,13 @@ async function loadAllEntities() {
     slug: string;
     total_amount: number;
     total_grants: number;
+    total_contracts: number;
+    total_contract_amount: number;
+    total_public_funds: number;
     first_grant_year: number | null;
     last_grant_year: number | null;
+    first_contract_year: number | null;
+    last_contract_year: number | null;
     score_accountability: number | null;
     files_accounts: boolean | null;
     account_years: number[] | null;
@@ -71,7 +80,7 @@ async function loadAllEntities() {
   while (true) {
     const { data, error } = await supabase
       .from("entities")
-      .select("id, slug, total_amount, total_grants, first_grant_year, last_grant_year, score_accountability, files_accounts, account_years, registry_tipus_entitat")
+      .select("id, slug, total_amount, total_grants, total_contracts, total_contract_amount, total_public_funds, first_grant_year, last_grant_year, first_contract_year, last_contract_year, score_accountability, files_accounts, account_years, registry_tipus_entitat")
       .eq("is_anonymized", false)
       .order("id", { ascending: true })
       .gt("id", lastId)
@@ -149,13 +158,17 @@ async function loadAllYearlyStats() {
 // ============================================================
 
 function calculateVolumeScores(
-  entities: { id: string; total_amount: number; total_grants: number }[]
+  entities: { id: string; total_amount: number; total_grants: number; total_contracts: number; total_public_funds: number }[]
 ) {
-  // Only compute percentile within scored population (3+ grants, 5K+ EUR)
-  const scoredEntities = entities.filter(
-    (e) => e.total_grants >= MIN_GRANTS_FOR_SCORING && Number(e.total_amount) >= MIN_AMOUNT_FOR_SCORING
+  // v3: percentile of total_public_funds (grants + contracts), threshold 5 txns + 25K
+  const scoredEntities = entities.filter((e) => {
+    const totalTxns = e.total_grants + (e.total_contracts || 0);
+    const totalFunds = Number(e.total_public_funds || e.total_amount);
+    return totalTxns >= MIN_TRANSACTIONS_FOR_SCORING && totalFunds >= MIN_FUNDS_FOR_SCORING;
+  });
+  const sorted = [...scoredEntities].sort((a, b) =>
+    Number(a.total_public_funds || a.total_amount) - Number(b.total_public_funds || b.total_amount)
   );
-  const sorted = [...scoredEntities].sort((a, b) => Number(a.total_amount) - Number(b.total_amount));
   const n = sorted.length;
   const scores = new Map<string, number>();
 
@@ -177,19 +190,29 @@ function calculateVolumeScores(
  * Entities with only 1 year of data (span=0) get score 0.
  */
 function calculateFrequencyScores(
-  entities: { id: string; total_grants: number; first_grant_year: number | null; last_grant_year: number | null }[]
+  entities: { id: string; total_grants: number; total_contracts: number; first_grant_year: number | null; last_grant_year: number | null; first_contract_year: number | null; last_contract_year: number | null }[]
 ) {
-  const grantsPerYear = new Map<string, number>();
+  const txnsPerYear = new Map<string, number>();
 
   for (const entity of entities) {
-    if (!entity.first_grant_year || !entity.last_grant_year) continue;
-    const span = entity.last_grant_year - entity.first_grant_year + 1;
+    // v3: year span covers both grants and contracts
+    const firstYear = Math.min(
+      entity.first_grant_year || 9999,
+      entity.first_contract_year || 9999
+    );
+    const lastYear = Math.max(
+      entity.last_grant_year || 0,
+      entity.last_contract_year || 0
+    );
+    if (firstYear > 9000 || lastYear < 1) continue;
+    const span = lastYear - firstYear + 1;
     if (span < 1) continue;
-    grantsPerYear.set(entity.id, entity.total_grants / span);
+    const totalTxns = entity.total_grants + (entity.total_contracts || 0);
+    txnsPerYear.set(entity.id, totalTxns / span);
   }
 
   // Percentile rank (same approach as Volume)
-  const entries = Array.from(grantsPerYear.entries());
+  const entries = Array.from(txnsPerYear.entries());
   const sorted = entries.sort((a, b) => a[1] - b[1]);
   const n = sorted.length;
   const scores = new Map<string, number>();
@@ -351,10 +374,10 @@ async function main() {
   console.log(`  Indexed grants for ${grantsByEntity.size.toLocaleString()} entities\n`);
 
   // Calculate scores (v2: volume + frequency + dominance)
-  console.log("1. Volume scores (percentile of total_amount)...");
+  console.log("1. Volume scores (percentile of total_public_funds, weight 40%)...");
   const volumeScores = calculateVolumeScores(entities);
 
-  console.log("2. Frequency scores (percentile of grants/year)...");
+  console.log("2. Frequency scores (percentile of txns/year, weight 30%)...");
   const frequencyScores = calculateFrequencyScores(entities);
 
   console.log("3. Dominance scores (percentile within purpose)...");
@@ -464,9 +487,12 @@ async function main() {
     const sd = dominanceScores.get(entity.id) || 0;
     const sa = accountabilityScores.get(entity.id) ?? null;
 
+    const totalTxns = entity.total_grants + (entity.total_contracts || 0);
+    const totalFunds = Number(entity.total_public_funds || entity.total_amount);
+
     if (
-      entity.total_grants < MIN_GRANTS_FOR_SCORING ||
-      Number(entity.total_amount) < MIN_AMOUNT_FOR_SCORING
+      totalTxns < MIN_TRANSACTIONS_FOR_SCORING ||
+      totalFunds < MIN_FUNDS_FOR_SCORING
     ) {
       allUpdates.set(entity.id, {
         score_volume: sv,
@@ -479,10 +505,15 @@ async function main() {
       });
       excluded++;
     } else {
-      // 4-component average when accountability exists, else 3-component
-      const components = [sv, sf, sd];
-      if (sa != null) components.push(sa);
-      const finalScore = components.reduce((a, b) => a + b, 0) / components.length;
+      // v3: weighted scores (40/30/20/10), redistribute when accountability N/A
+      let finalScore: number;
+      if (sa != null) {
+        finalScore = sv * WEIGHT_VOLUME + sf * WEIGHT_FREQUENCY
+          + sd * WEIGHT_DOMINANCE + sa * WEIGHT_ACCOUNTABILITY;
+      } else {
+        const norm = WEIGHT_VOLUME + WEIGHT_FREQUENCY + WEIGHT_DOMINANCE; // 0.90
+        finalScore = (sv * WEIGHT_VOLUME + sf * WEIGHT_FREQUENCY + sd * WEIGHT_DOMINANCE) / norm;
+      }
 
       allUpdates.set(entity.id, {
         score_volume: sv,
