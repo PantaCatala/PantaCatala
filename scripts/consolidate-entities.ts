@@ -410,8 +410,13 @@ function buildConsolidationSQL(): string[] {
   `);
 
   stmts.push(`
-    -- Delete orphan entities (all FKs already reassigned)
-    DELETE FROM entities WHERE id IN (SELECT DISTINCT old_id FROM orphan_merge);
+    -- Safety: only delete entities with NO remaining grants or contracts
+    -- (prevents CASCADE deleting grants that weren't reassigned)
+    DELETE FROM entities WHERE id IN (
+      SELECT old_id FROM orphan_merge
+      WHERE NOT EXISTS (SELECT 1 FROM grants g WHERE g.entity_id = old_id)
+        AND NOT EXISTS (SELECT 1 FROM contracts c WHERE c.entity_id = old_id)
+    );
   `);
 
   // ---- Step 1.3: Category C REMOVED ----
