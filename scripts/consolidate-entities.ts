@@ -81,7 +81,7 @@ function preflight() {
       SELECT e.id, COUNT(DISTINCT g.cif) AS cif_count
       FROM entities e
       JOIN grants g ON g.entity_id = e.id
-      WHERE e.cif IS NULL AND g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL}) AND g.superseded IS NOT TRUE
+      WHERE e.cif IS NULL AND g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL}) AND g.source_dataset = 'raisc_concessions' AND g.superseded IS NOT TRUE
       GROUP BY e.id HAVING COUNT(DISTINCT g.cif) > 1
     ) sub;
   `);
@@ -91,7 +91,7 @@ function preflight() {
   const catB = runSQL(`
     SELECT COUNT(DISTINCT g.cif) FROM grants g
     JOIN entities e ON g.entity_id = e.id
-    WHERE e.cif IS NULL AND g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL}) AND g.superseded IS NOT TRUE
+    WHERE e.cif IS NULL AND g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL}) AND g.source_dataset = 'raisc_concessions' AND g.superseded IS NOT TRUE
     AND NOT EXISTS (SELECT 1 FROM entities e2 WHERE e2.cif = g.cif);
   `);
   console.log(`Category B (unclaimed CIFs to assign): ${catB}`);
@@ -105,15 +105,10 @@ function preflight() {
   `);
   console.log(`Category A (mergeable orphans): ${catA}`);
 
-  // Contract-only orphans (Category C)
-  const catC = runSQL(`
-    SELECT COUNT(DISTINCT e.id) FROM entities e
-    JOIN contracts c ON c.entity_id = e.id AND c.cif IS NOT NULL AND c.cif != '' AND c.cif NOT IN (${BLOCKED_CIF_SQL})
-    WHERE e.cif IS NULL
-    AND NOT EXISTS (SELECT 1 FROM grants g WHERE g.entity_id = e.id AND g.cif IS NOT NULL AND g.superseded IS NOT TRUE)
-    AND EXISTS (SELECT 1 FROM entities e2 WHERE e2.cif = c.cif AND e2.id != e.id);
-  `);
-  console.log(`Category C (contract-only orphans): ${catC}`);
+  // Category C (contract-only orphans) REMOVED
+  // Contract CIFs are unreliable (GDPR placeholder practice). Entity consolidation
+  // uses ONLY RAISC grant CIFs. See: feedback_contract_cif_privacy_placeholder.md
+  console.log("Category C: SKIPPED (contract CIFs unreliable for consolidation)");
 
   console.log();
 }
@@ -148,7 +143,7 @@ function buildConsolidationSQL(): string[] {
     WITH grant_cifs AS (
       SELECT DISTINCT g.cif
       FROM grants g
-      WHERE g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL})
+      WHERE g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL}) AND g.source_dataset = 'raisc_concessions'
         AND g.superseded IS NOT TRUE
         AND NOT EXISTS (SELECT 1 FROM entities e WHERE e.cif = g.cif)
     ),
@@ -188,9 +183,12 @@ function buildConsolidationSQL(): string[] {
       e_canon.id AS canonical_id, e_canon.slug AS canonical_slug, e_canon.cif
     FROM entities e_orphan
     JOIN grants g ON g.entity_id = e_orphan.id
-      AND g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL}) AND g.superseded IS NOT TRUE
+      AND g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL}) AND g.source_dataset = 'raisc_concessions' AND g.superseded IS NOT TRUE
     JOIN entities e_canon ON e_canon.cif = g.cif
-    WHERE e_orphan.cif IS NULL AND e_orphan.id != e_canon.id;
+    WHERE e_orphan.cif IS NULL AND e_orphan.id != e_canon.id
+    -- Never merge PFA (person) with organization
+    AND NOT (e_orphan.beneficiary_type = 'PFA' AND e_canon.beneficiary_type IS DISTINCT FROM 'PFA')
+    AND NOT (e_orphan.beneficiary_type IS DISTINCT FROM 'PFA' AND e_canon.beneficiary_type = 'PFA');
   `);
 
   // Log merges
@@ -230,7 +228,7 @@ function buildConsolidationSQL(): string[] {
       entity_id = e_canon.id,
       entity_slug = e_canon.slug
     FROM entities e_canon
-    WHERE g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL})
+    WHERE g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL}) AND g.source_dataset = 'raisc_concessions'
       AND e_canon.cif = g.cif
       AND g.entity_id IN (SELECT old_id FROM orphan_merge)
       AND g.entity_id != e_canon.id;
@@ -416,7 +414,15 @@ function buildConsolidationSQL(): string[] {
     DELETE FROM entities WHERE id IN (SELECT DISTINCT old_id FROM orphan_merge);
   `);
 
-  // ---- Step 1.3: Category C — Contract-only orphans ----
+  // ---- Step 1.3: Category C REMOVED ----
+  // Contract CIFs unreliable for consolidation (GDPR placeholder practice)
+  // See: feedback_contract_cif_privacy_placeholder.md
+
+  // KEEP: The remaining stmts below are legacy and should be removed
+  // For now, skip them by returning early
+  return stmts;
+
+  // ---- DEAD CODE: Category C — Contract-only orphans (disabled) ----
   stmts.push(`
     -- Step 1.3: Contract-only orphans
     -- Assign CIF from contracts to entities that have none and no grant-based CIF
@@ -455,6 +461,9 @@ function buildConsolidationSQL(): string[] {
       AND c.cif IS NOT NULL AND c.cif != '' AND c.cif NOT IN (${BLOCKED_CIF_SQL})
     JOIN entities e_canon ON e_canon.cif = c.cif
     WHERE e_orphan.cif IS NULL AND e_orphan.id != e_canon.id
+    -- Never merge PFA (person) with organization
+    AND NOT (e_orphan.beneficiary_type = 'PFA' AND e_canon.beneficiary_type IS DISTINCT FROM 'PFA')
+    AND NOT (e_orphan.beneficiary_type IS DISTINCT FROM 'PFA' AND e_canon.beneficiary_type = 'PFA')
     AND NOT EXISTS (SELECT 1 FROM orphan_merge WHERE old_id = e_orphan.id);
   `);
 
@@ -576,9 +585,12 @@ function dryRun() {
       LEFT(e_canon.slug, 50) AS canonical, e_canon.total_grants AS canon_grants
     FROM entities e_orphan
     JOIN grants g ON g.entity_id = e_orphan.id
-      AND g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL}) AND g.superseded IS NOT TRUE
+      AND g.cif IS NOT NULL AND g.cif != '' AND g.cif NOT IN (${BLOCKED_CIF_SQL}) AND g.source_dataset = 'raisc_concessions' AND g.superseded IS NOT TRUE
     JOIN entities e_canon ON e_canon.cif = g.cif
     WHERE e_orphan.cif IS NULL AND e_orphan.id != e_canon.id
+    -- Never merge PFA (person) with organization
+    AND NOT (e_orphan.beneficiary_type = 'PFA' AND e_canon.beneficiary_type IS DISTINCT FROM 'PFA')
+    AND NOT (e_orphan.beneficiary_type IS DISTINCT FROM 'PFA' AND e_canon.beneficiary_type = 'PFA')
     GROUP BY e_orphan.id, e_orphan.slug, e_orphan.total_grants, e_orphan.total_amount,
       e_canon.id, e_canon.slug, e_canon.total_grants
     ORDER BY e_orphan.total_amount DESC
@@ -610,6 +622,9 @@ function dryRun() {
           AND g.cif IS NOT NULL AND g.superseded IS NOT TRUE
         JOIN entities e_canon ON e_canon.cif = g.cif
         WHERE e_orphan.cif IS NULL AND e_orphan.id != e_canon.id
+    -- Never merge PFA (person) with organization
+    AND NOT (e_orphan.beneficiary_type = 'PFA' AND e_canon.beneficiary_type IS DISTINCT FROM 'PFA')
+    AND NOT (e_orphan.beneficiary_type IS DISTINCT FROM 'PFA' AND e_canon.beneficiary_type = 'PFA')
       ) om ON orphan_g.entity_id = om.old_id
       WHERE orphan_g.raisc_clau IS NULL AND orphan_g.bdns_code IS NOT NULL
       AND EXISTS (
