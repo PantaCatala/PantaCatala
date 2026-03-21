@@ -12,6 +12,7 @@
  */
 
 import { execSync } from "child_process";
+import { writeFileSync, unlinkSync } from "node:fs";
 
 const DRY_RUN = process.argv.includes("--dry-run");
 const CONTAINER = "supabase_db_Menjometre";
@@ -39,20 +40,18 @@ function runSQL(sql: string): string {
 
 function runSQLTransaction(statements: string[]): string {
   const sql = ["BEGIN;", ...statements, "COMMIT;"].join("\n");
-  // Write to temp file to avoid shell escaping issues with large SQL
-  const fs = require("fs");
   const tmpFile = "/tmp/consolidate_entities.sql";
-  fs.writeFileSync(tmpFile, sql);
+  writeFileSync(tmpFile, sql);
   try {
     return execSync(
-      `docker exec -i ${CONTAINER} psql -U postgres -d postgres < ${tmpFile}`,
+      `docker exec -i ${CONTAINER} psql -v ON_ERROR_STOP=1 -U postgres -d postgres < ${tmpFile}`,
       { encoding: "utf-8", maxBuffer: 50 * 1024 * 1024 }
     ).trim();
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error(`Transaction error: ${msg}`);
-    throw err;
+  } finally {
+    try { unlinkSync(tmpFile); } catch { /* ignore */ }
   }
+  // Note: with ON_ERROR_STOP=1, psql exits non-zero on any error,
+  // which causes execSync to throw, and the transaction is rolled back.
 }
 
 // ============================================================
@@ -126,13 +125,12 @@ function preflight() {
 function buildConsolidationSQL(): string[] {
   const stmts: string[] = [];
 
-  // Advisory lock
-  stmts.push("SELECT pg_advisory_lock(42);");
+  // Transaction-scoped advisory lock (auto-releases on COMMIT/ROLLBACK)
+  stmts.push("SELECT pg_advisory_xact_lock(42);");
 
-  // Create permanent merge log table (drop+recreate to handle schema changes)
+  // Create merge log table if not exists (append-only for audit trail)
   stmts.push(`
-    DROP TABLE IF EXISTS entity_merge_log;
-    CREATE TABLE entity_merge_log (
+    CREATE TABLE IF NOT EXISTS entity_merge_log (
       id SERIAL PRIMARY KEY,
       old_entity_id UUID NOT NULL,
       old_slug TEXT NOT NULL,
@@ -168,7 +166,7 @@ function buildConsolidationSQL(): string[] {
       SELECT DISTINCT ON (cif)
         id AS canonical_id, slug AS canonical_slug, cif
       FROM orphan_candidates
-      ORDER BY cif, grant_count DESC, total_amount DESC
+      ORDER BY cif, grant_count DESC, total_amount DESC, id ASC
     )
     UPDATE entities e SET cif = bpc.cif, updated_at = NOW()
     FROM best_per_cif bpc WHERE e.id = bpc.canonical_id;
@@ -441,7 +439,7 @@ function buildConsolidationSQL(): string[] {
       SELECT DISTINCT ON (cif)
         id, slug, cif
       FROM orphan_contract_candidates
-      ORDER BY cif, contract_count DESC, total_amount DESC
+      ORDER BY cif, contract_count DESC, total_amount DESC, id ASC
     )
     UPDATE entities e SET cif = bpc.cif, updated_at = NOW()
     FROM best_per_cif bpc WHERE e.id = bpc.id;
@@ -559,7 +557,7 @@ function buildConsolidationSQL(): string[] {
   `);
 
   // Release advisory lock
-  stmts.push("SELECT pg_advisory_xact_lock(42);");
+  // Advisory xact lock auto-releases on COMMIT
 
   return stmts;
 }
