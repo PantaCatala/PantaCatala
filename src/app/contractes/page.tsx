@@ -63,6 +63,7 @@ async function getContractsRankingData(params: Awaited<Props["searchParams"]>) {
     .from("entities")
     .select(COLUMNS, { count: "planned" })
     .gt("total_contracts", 0)
+    .gte("total_contract_amount", 1000)
     .eq("is_anonymized", false);
 
   // Search filter

@@ -99,7 +99,7 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
     .from("entities")
     .select(RANKING_COLUMNS, { count: "exact" })
     .gt("total_grants", 0)
-    .gt("total_amount", 0)
+    .gte("total_amount", 1000)
     .eq("is_anonymized", false);
 
   // Person filter: "persones" tab shows only persons, all other tabs exclude persons

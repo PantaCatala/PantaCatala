@@ -285,10 +285,10 @@ async function getEntityData(
     const relatedIds = rawConnections.map((c: { related_entity_id: string }) => c.related_entity_id);
     const { data: relatedEntities } = await supabase
       .from("entities")
-      .select("id, slug, name, cif, menjometre_score")
+      .select("id, slug, name, cif, menjometre_score, total_public_funds")
       .in("id", relatedIds);
 
-    const entityMap = new Map((relatedEntities ?? []).map((e: { id: string; slug: string; name: string; cif: string | null; menjometre_score: number }) => [e.id, e]));
+    const entityMap = new Map((relatedEntities ?? []).map((e: { id: string; slug: string; name: string; cif: string | null; menjometre_score: number; total_public_funds: number }) => [e.id, e]));
 
     connections = rawConnections
       .map((c: { id: string; connection_type: string; detail: string; strength: number; related_entity_id: string }) => {
@@ -303,6 +303,7 @@ async function getEntityData(
             slug: related.slug,
             name: related.name,
             menjometre_score: related.menjometre_score,
+            total_public_funds: related.total_public_funds ?? 0,
           },
         };
       })
@@ -620,7 +621,14 @@ export default async function EntityPage({ params, searchParams }: Props) {
         <DecisionMakers entity={entity} compensations={compensations} connectedPersonNames={connectedPersonNames} />
 
         {/* 12. Network Connections */}
-        <NetworkConnections connections={connections} />
+        <NetworkConnections
+          connections={connections}
+          centralEntity={{
+            slug: entity.slug,
+            name: entity.name,
+            total_public_funds: entity.total_public_funds || entity.total_amount,
+          }}
+        />
 
         {/* 13. Registry Profile */}
         <RegistryProfile entity={entity} />
