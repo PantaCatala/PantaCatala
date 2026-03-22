@@ -110,7 +110,7 @@ interface ContractFilterParams {
 
 /** Sanitize search input for PostgREST .or() filters — strip commas and dots that could break filter syntax */
 function sanitizeSearch(input: string): string {
-  return input.replace(/[,.)(\n\r]/g, "").slice(0, 100);
+  return input.replace(/[,.)(\n\r.]/g, "").slice(0, 100);
 }
 
 async function getEntityData(

@@ -17,7 +17,7 @@ import { getSupabase } from "./lib/db";
 
 const supabase = getSupabase();
 
-const MIN_TRANSACTIONS_FOR_SCORING = 5;
+const MIN_TRANSACTIONS_FOR_SCORING = 1;
 const MIN_FUNDS_FOR_SCORING = 25_000;
 
 // v3 weights

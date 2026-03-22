@@ -443,7 +443,7 @@ function aggregateConveniStats() {
   console.log("  Updating total_public_funds...");
   runSQL(`
     UPDATE entities SET
-      total_public_funds = COALESCE(total_amount, 0) + COALESCE(total_contract_amount, 0) + COALESCE(total_conveni_amount, 0),
+      total_public_funds = COALESCE(total_amount, 0) + COALESCE(total_contract_amount, 0) + COALESCE(total_credit_amount, 0) + COALESCE(total_conveni_amount, 0),
       updated_at = NOW()
     WHERE total_amount > 0 OR total_contract_amount > 0 OR total_conveni_amount > 0;
   `);
