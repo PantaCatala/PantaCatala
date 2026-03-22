@@ -748,7 +748,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
               )}
             </div>
             <p className="mt-3 text-[10px] text-foreground-subtle italic">
-              Dades extretes del <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Convenis-de-col-laboraci-i-cooperaci-de-la-General/exh2-diuf" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">Portal de dades obertes</a>. Acords de cooperació amb la Generalitat de Catalunya. Poden contenir dades incompletes.
+              Dades extretes del <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Convenis-de-col-laboraci-i-cooperaci-de-la-General/exh2-diuf" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">Portal de dades obertes</a>. Acords de cooperació amb la Generalitat de Catalunya. Els convenis amb més d&apos;un participant no es sumen al còmput d&apos;imports, ja que no es disposa de les dades exactes de distribució entre participants. Poden contenir dades incompletes.
             </p>
           </div>
         )}

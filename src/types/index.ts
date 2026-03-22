@@ -349,6 +349,19 @@ export interface ExecutiveCompensation {
   record_count: number;
 }
 
+export interface NetworkConnection {
+  id: string;
+  connection_type: string;
+  detail: string;
+  strength: number;
+  related_entity: {
+    slug: string;
+    name: string;
+    menjometre_score: number;
+    total_public_funds: number;
+  };
+}
+
 export interface BormeAdminSpan {
   person_name: string;
   person_name_display: string | null;
