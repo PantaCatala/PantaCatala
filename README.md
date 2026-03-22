@@ -16,23 +16,32 @@ Per a la metodologia completa, consulta [/metodologia](https://menjometre.cat/me
 
 - RAISC vs BDNS: els 141K registres BDNS que dupliquen RAISC (mateix `bdns_code` + `entity_id`) es marquen `superseded`.
 - Les dades de contractes es mantenen a la taula `contracts` (model de dades diferent) i no afecten la puntuació Menjometre.
-- `total_public_funds` = subvencions + contractes combinats per entitat.
+- `total_public_funds` = subvencions + contractes + crèdits ICF combinats per entitat.
 
-## Puntuació Menjometre
+## *Score* Menjometre
 
-Cada entitat rep una puntuació (0–100) basada en cinc components amb igual ponderació:
+Índex de concentració estadística (0–100) basat en 4 components ponderats. Cada indicador utilitza *percentile rank*. Un *score* alt no implica cap irregularitat.
 
-| Component | Què mesura |
-|-----------|-----------|
-| **Volum** | Percentil de l'import total rebut respecte totes les entitats |
-| **Concentració** | Índex Herfindahl-Hirschman (HHI) de la distribució per departaments |
-| **Recurrència** | Anys consecutius màxims amb subvencions / anys possibles totals |
-| **Dominància** | Quota màxima en qualsevol finalitat RAISC (`finalitat_rais`) amb >100K€ totals |
-| **Transparència** | Presència al registre, comptes dipositats, dependència de subvencions (opcional) |
+| Component | Pes | Què mesura |
+|-----------|-----|-----------|
+| **Volum** | 40% | Percentil de `total_public_funds` (subvencions + contractes + crèdits) |
+| **Freqüència** | 30% | Percentil de transaccions per any d'activitat (subvencions + contractes) |
+| **Dominància** | 20% | Percentil dins categoria primària, ponderat grants (`finalitat_rais`) + contractes (CPV-3) |
+| **Comptes anuals** | 10% | Compliment Art. 322-15 CCCat: dipòsit de comptes anuals (opcional, només associacions/fundacions) |
 
-Amb dades de transparència: mitjana de 5 (20% cadascun). Sense: mitjana de 4 (25% cadascun).
+Sense comptes anuals: redistribució proporcional (44,4% / 33,3% / 22,2%).
 
-**Llindars:** 3+ subvencions i 5.000€+ totals per ser puntuada.
+**Llindars:** 1+ transaccions i 25.000€+ en fons públics totals.
+
+### Changelog de scoring
+
+| Data | Versió | Canvi | Motiu |
+|------|--------|-------|-------|
+| Mar 2026 | v1 | 5 components iguals (20% cadascun) | Llançament |
+| Mar 2026 | v2 | Eliminació HHI i Recurrència; nova Freqüència | 53% entitats HHI=100, 70% Recurrència=100 — sense poder discriminant |
+| Mar 2026 | v3 | Pesos 40/30/20/10; contractes integrats al *score* | Contractes = 75% dels fons públics; volum com a senyal primari |
+| Mar 2026 | v3.1 | Dominància ponderada grants + CPV-3; llindar 1 txn + 25K | Entitats contract-only perdien 22 punts; CPV cobreix 90,5% contractes |
+| Mar 2026 | v3.1 | Crèdits ICF separats de subvencions | Préstecs reemborsables segregats de subvencions a fons perdut |
 
 ## Anàlisi de xarxa de contractes
 
@@ -95,7 +104,9 @@ npm run dev
 | `sync-tercer-sector.ts` | Classifica entitats del tercer sector |
 | `tag-premsa.ts` | Etiqueta entitats i subvencions de premsa |
 | `aggregate-stats.ts` | Agrega estadístiques per entitat |
-| `calculate-scores-fast.ts` | Calcula puntuacions Menjometre |
+| `sync-convenis.ts` | Importa convenis via SODA API |
+| `calculate-scores-fast.ts` | Calcula *scores* Menjometre (in-memory) |
+| `calculate-scores-sql.ts` | Calcula *scores* Menjometre (pure SQL, ràpid) |
 | `analyze-contract-network.ts` | Anàlisi de xarxa de contractes (fragmentació, finançadors compartits) |
 | `verify-raisc.ts` | Verifica importació RAISC |
 | `verify-stats.ts` | Comprovació ràpida d'estadístiques |

@@ -19,9 +19,11 @@ import { ShareCard } from "@/components/sharing/ShareCard";
 import { FloatingShareButton } from "@/components/sharing/FloatingShareButton";
 import { GrantsSection } from "@/components/entity/GrantsSection";
 import { ContractsSection } from "@/components/entity/ContractsSection";
+import { CreditsSection } from "@/components/entity/CreditsSection";
+import { ConvenisSection } from "@/components/entity/ConvenisSection";
 import { formatEuros, formatEurosExact } from "@/lib/utils";
 import { getBestEquivalence } from "@/lib/equivalences";
-import type { Entity, Grant, Contract, EntityYearlyStats, EntityFinancialYearly, ExecutiveCompensation, BormeAdminSpan, ContractOrganBreakdown as ContractOrganBreakdownType, EntityRank } from "@/types";
+import type { Entity, Grant, Contract, Conveni, EntityYearlyStats, EntityFinancialYearly, ExecutiveCompensation, BormeAdminSpan, ContractOrganBreakdown as ContractOrganBreakdownType, EntityRank } from "@/types";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -78,7 +80,7 @@ async function resolveEntity(identifier: string) {
   const { data: redirectRow } = await supabase
     .from("slug_redirects")
     .select("cif")
-    .eq("old_slug", identifier)
+    .eq("old_slug", upperId)
     .single();
 
   if (redirectRow) {
@@ -108,7 +110,7 @@ interface ContractFilterParams {
 
 /** Sanitize search input for PostgREST .or() filters — strip commas and dots that could break filter syntax */
 function sanitizeSearch(input: string): string {
-  return input.replace(/[,.)(\n\r]/g, "").slice(0, 100);
+  return input.replace(/[,.)(\n\r.]/g, "").slice(0, 100);
 }
 
 async function getEntityData(
@@ -127,7 +129,7 @@ async function getEntityData(
   // Build contract query with filters
   const buildContractQuery = (countOnly: boolean) => {
     let query = countOnly
-      ? supabase.from("contracts").select("id", { count: "planned", head: true })
+      ? supabase.from("contracts").select("id", { count: "exact", head: true })
       : supabase.from("contracts").select("*");
 
     // Entity match
@@ -136,7 +138,7 @@ async function getEntityData(
     } else {
       query = query.eq("entity_slug", entity.slug);
     }
-    query = query.or("superseded.is.null,superseded.eq.false");
+    query = query.not("superseded", "is", true);
 
     // Apply filters
     if (contractFilters.cy) {
@@ -168,10 +170,14 @@ async function getEntityData(
     return query;
   };
 
+  // Determine if filters are active (sort-only doesn't count — same total)
+  const hasGrantFilters = !!(grantFilters.gy || grantFilters.gq);
+  const hasContractFilters = !!(contractFilters.cy || contractFilters.ct || contractFilters.cq);
+
   const [
-    { count: grantCount },
+    { count: grantCountRaw },
     { data: grants },
-    { count: contractCount },
+    { count: contractCountRaw },
     { data: contracts },
     { data: yearlyStats },
     { data: rawConnections },
@@ -182,23 +188,30 @@ async function getEntityData(
     { data: organBreakdown },
     { data: rankData },
     { data: contractStatsData },
+    { data: creditGrants },
+    { data: conveniRows },
   ] = await Promise.all([
-    (() => {
-      let q = supabase
-        .from("grants")
-        .select("id", { count: "planned", head: true })
-        .eq("entity_id", entity.id)
-        .or("superseded.is.null,superseded.eq.false");
-      if (grantFilters.gy) q = q.eq("grant_year", parseInt(grantFilters.gy, 10));
-      if (grantFilters.gq) { const sq = sanitizeSearch(grantFilters.gq); q = q.or(`department.ilike.%${sq}%,purpose.ilike.%${sq}%`); }
-      return q;
-    })(),
+    // Grant count: use exact count only when filters are active; otherwise use precomputed
+    hasGrantFilters
+      ? (() => {
+          let q = supabase
+            .from("grants")
+            .select("id", { count: "exact", head: true })
+            .eq("entity_id", entity.id)
+            .eq("is_credit", false)
+            .not("superseded", "is", true);
+          if (grantFilters.gy) q = q.eq("grant_year", parseInt(grantFilters.gy, 10));
+          if (grantFilters.gq) { const sq = sanitizeSearch(grantFilters.gq); q = q.or(`department.ilike.%${sq}%,purpose.ilike.%${sq}%`); }
+          return q;
+        })()
+      : Promise.resolve({ count: null }),
     (() => {
       let q = supabase
         .from("grants")
         .select("*")
         .eq("entity_id", entity.id)
-        .or("superseded.is.null,superseded.eq.false");
+        .eq("is_credit", false)
+        .not("superseded", "is", true);
       if (grantFilters.gy) q = q.eq("grant_year", parseInt(grantFilters.gy, 10));
       if (grantFilters.gq) { const sq = sanitizeSearch(grantFilters.gq); q = q.or(`department.ilike.%${sq}%,purpose.ilike.%${sq}%`); }
       const sort = grantFilters.gs || "year_desc";
@@ -214,7 +227,8 @@ async function getEntityData(
       q = q.range(grantOffset, grantOffset + GRANTS_PER_PAGE - 1);
       return q;
     })(),
-    buildContractQuery(true),
+    // Contract count: use exact count only when filters are active; otherwise use precomputed
+    hasContractFilters ? buildContractQuery(true) : Promise.resolve({ count: null }),
     buildContractQuery(false),
     supabase
       .from("entity_yearly_stats")
@@ -234,7 +248,7 @@ async function getEntityData(
       .select("id, entity_id, year, revenue, grant_income, personnel_cost, grant_dependency_pct, personnel_cost_pct")
       .eq("entity_id", entity.id)
       .order("year", { ascending: true }),
-    supabase.rpc("get_executive_compensations", { p_entity_id: entity.id }),
+    supabase.rpc("get_executive_compensations_grouped", { p_entity_id: entity.id }),
     supabase.rpc("get_borme_governance", { p_entity_id: entity.id }),
     supabase.rpc("get_contract_organ_breakdown", {
       p_cif: entity.cif || null,
@@ -247,6 +261,22 @@ async function getEntityData(
       p_cif: entity.cif || null,
       p_slug: entity.cif ? null : entity.slug,
     }),
+    // ICF credits (grants with is_credit = true)
+    supabase
+      .from("grants")
+      .select("id, amount, grant_year, department, purpose, raisc_code, convocatoria")
+      .eq("entity_id", entity.id)
+      .eq("is_credit", true)
+      .not("superseded", "is", true)
+      .order("grant_year", { ascending: false })
+      .limit(50),
+    // Convenis
+    supabase
+      .from("convenis")
+      .select("id, title, amount_total, signature_year, signatory_department, document_url")
+      .eq("entity_id", entity.id)
+      .order("amount_total", { ascending: false, nullsFirst: false })
+      .limit(50),
   ]);
 
   // Resolve related entity names for connections
@@ -255,10 +285,10 @@ async function getEntityData(
     const relatedIds = rawConnections.map((c: { related_entity_id: string }) => c.related_entity_id);
     const { data: relatedEntities } = await supabase
       .from("entities")
-      .select("id, slug, name, cif, menjometre_score")
+      .select("id, slug, name, cif, menjometre_score, total_public_funds")
       .in("id", relatedIds);
 
-    const entityMap = new Map((relatedEntities ?? []).map((e: { id: string; slug: string; name: string; cif: string | null; menjometre_score: number }) => [e.id, e]));
+    const entityMap = new Map((relatedEntities ?? []).map((e: { id: string; slug: string; name: string; cif: string | null; menjometre_score: number; total_public_funds: number }) => [e.id, e]));
 
     connections = rawConnections
       .map((c: { id: string; connection_type: string; detail: string; strength: number; related_entity_id: string }) => {
@@ -273,6 +303,7 @@ async function getEntityData(
             slug: related.slug,
             name: related.name,
             menjometre_score: related.menjometre_score,
+            total_public_funds: related.total_public_funds ?? 0,
           },
         };
       })
@@ -302,17 +333,21 @@ async function getEntityData(
     entity.fragmentation_count = Number(contractStats.fragmentation_count);
     entity.first_contract_year = contractStats.first_contract_year;
     entity.last_contract_year = contractStats.last_contract_year;
-    entity.total_public_funds = entity.total_amount + entity.total_contract_amount;
+    entity.total_public_funds = entity.total_amount + entity.total_contract_amount + (entity.total_credit_amount || 0) + (entity.total_conveni_amount || 0);
   }
+
+  // Use precomputed counts when no filters; exact PostgREST count when filtered
+  const finalGrantCount = hasGrantFilters ? (grantCountRaw ?? 0) : entity.total_grants;
+  const finalContractCount = hasContractFilters ? (contractCountRaw ?? 0) : entity.total_contracts;
 
   return {
     entity: entity as Entity,
     entityIdentifier,
     grants: (grants ?? []) as Grant[],
-    grantCount: grantCount ?? 0,
+    grantCount: finalGrantCount,
     grantPage,
     contracts: (contracts ?? []) as Contract[],
-    contractCount: contractCount ?? 0,
+    contractCount: finalContractCount,
     contractPage,
     yearlyStats: (yearlyStats ?? []) as EntityYearlyStats[],
     connections,
@@ -324,6 +359,8 @@ async function getEntityData(
     bormeAdmins: (bormeAdmins ?? []) as BormeAdminSpan[],
     organBreakdown: (organBreakdown ?? []) as ContractOrganBreakdownType[],
     entityRank,
+    creditGrants: (creditGrants ?? []) as Grant[],
+    conveniRows: (conveniRows ?? []) as Conveni[],
   };
 }
 
@@ -426,7 +463,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
     notFound();
   }
 
-  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank } = data;
+  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank, creditGrants, conveniRows } = data;
   const totalGrantPages = Math.ceil(grantCount / GRANTS_PER_PAGE);
   const totalContractPages = Math.ceil(contractCount / CONTRACTS_PER_PAGE);
 
@@ -438,11 +475,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
       connectedPersonNames.add(normalize(c.detail));
     }
   }
-  for (const comp of compensations) {
-    if (comp.person_name) {
-      connectedPersonNames.add(normalize(comp.person_name));
-    }
-  }
+  // Compensations no longer carry person_name (GDPR data minimization)
   for (const admin of bormeAdmins) {
     if (admin.person_name) {
       connectedPersonNames.add(normalize(admin.person_name));
@@ -533,6 +566,13 @@ export default async function EntityPage({ params, searchParams }: Props) {
 
         {/* 7. Yearly Evolution */}
         <YearlyChart yearlyStats={yearlyStats} />
+        {entity.total_credits > 0 && (
+          <div className="glass-subtle p-4 glass-in border-l-2 border-amber-500/50">
+            <p className="text-xs text-foreground-muted">
+              <span className="font-semibold text-amber-700">Avís:</span> Algunes entrades d&apos;aquesta entitat marcades com a <strong>Préstec</strong> corresponen a préstecs reemborsables, no a subvencions a fons perdut.
+            </p>
+          </div>
+        )}
 
         {/* 8. Department Breakdown (only for grant recipients) */}
         {departments.length > 0 && grantCount > 0 && (
@@ -581,7 +621,14 @@ export default async function EntityPage({ params, searchParams }: Props) {
         <DecisionMakers entity={entity} compensations={compensations} connectedPersonNames={connectedPersonNames} />
 
         {/* 12. Network Connections */}
-        <NetworkConnections connections={connections} />
+        <NetworkConnections
+          connections={connections}
+          centralEntity={{
+            slug: entity.slug,
+            name: entity.name,
+            total_public_funds: entity.total_public_funds || entity.total_amount,
+          }}
+        />
 
         {/* 13. Registry Profile */}
         <RegistryProfile entity={entity} />
@@ -612,6 +659,99 @@ export default async function EntityPage({ params, searchParams }: Props) {
           searchParams={spFlat}
         />
 
+
+        {/* 16. Credits table (ICF) — same format as subvencions.cat */}
+        {creditGrants && creditGrants.length > 0 && (
+          <div className="card-dossier grain p-6">
+            <h3 className="text-lg mb-1" style={{ fontFamily: "var(--font-heading)" }}>
+              Préstecs reemborsables
+            </h3>
+            <p className="text-xs text-foreground-muted mb-3">
+              {entity.total_credits} préstecs · {formatEuros(entity.total_credit_amount)}
+            </p>
+            <div className="p-3 border-l-2 border-amber-500/50 bg-amber-50/30 mb-4">
+              <p className="text-xs text-amber-800">
+                Algunes entrades marcades com a <strong>Préstec</strong> corresponen a préstecs reemborsables, no a subvencions a fons perdut.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-white/20 text-foreground-subtle uppercase tracking-[0.1em]">
+                    <th className="text-left py-2 px-2">Data</th>
+                    <th className="text-left py-2 px-2">Organisme</th>
+                    <th className="text-right py-2 px-2">Import</th>
+                    <th className="text-left py-2 px-2">Convocatòria</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {creditGrants.map((c: { id: string; amount: number; grant_year: number | null; department: string; purpose: string | null; raisc_code: string | null; convocatoria: string | null }) => (
+                    <tr key={c.id} className="border-t border-white/10">
+                      <td className="py-2 px-2 tabular-nums whitespace-nowrap">{c.grant_year ?? "—"}</td>
+                      <td className="py-2 px-2 text-foreground-muted">{c.department}</td>
+                      <td className="py-2 px-2 tabular-nums text-right whitespace-nowrap font-medium">
+                        {formatEurosExact(c.amount)}
+                        <span className="ml-1.5 text-[9px] text-amber-700 bg-amber-100 px-1 py-0.5 rounded">Préstec</span>
+                      </td>
+                      <td className="py-2 px-2 text-foreground-muted">
+                        <span className="line-clamp-2 text-[11px]">{c.convocatoria || c.purpose || c.raisc_code || "—"}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-3 text-[10px] text-foreground-subtle italic">
+              Dades extretes de <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Registre-d-ajuts-i-subvencions-de-Catalunya-RAISC-/s9xt-n979" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">RAISC</a> i <a href="https://www.infosubvenciones.es/bdnstrans/GE/es/concesiones" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">BDNS</a>. Poden contenir dades incompletes.
+            </p>
+          </div>
+        )}
+
+        {/* 16b. Convenis table */}
+        {conveniRows && conveniRows.length > 0 && (
+          <div className="card-dossier grain p-6">
+            <h3 className="text-lg mb-1" style={{ fontFamily: "var(--font-heading)" }}>
+              Convenis de col·laboració
+            </h3>
+            <p className="text-xs text-foreground-muted mb-4">
+              {entity.total_convenis} convenis · {formatEuros(entity.total_conveni_amount)}
+            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-white/20 text-foreground-subtle uppercase tracking-[0.1em]">
+                    <th className="text-left py-2 px-2">Any</th>
+                    <th className="text-right py-2 px-2">Import</th>
+                    <th className="text-left py-2 px-2">Objecte</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {conveniRows.map((cv: { id: string; title: string | null; amount_total: number | null; signature_year: number | null; signatory_department: string | null; document_url: string | null }) => (
+                    <tr key={cv.id} className="border-t border-white/10">
+                      <td className="py-2 px-2 tabular-nums">{cv.signature_year ?? "—"}</td>
+                      <td className="py-2 px-2 tabular-nums text-right">{cv.amount_total ? formatEurosExact(cv.amount_total) : "—"}</td>
+                      <td className="py-2 px-2 text-foreground-muted">
+                        <span className="line-clamp-2">
+                          {cv.document_url ? (
+                            <a href={cv.document_url} target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">{cv.title || cv.signatory_department || "—"}</a>
+                          ) : (cv.title || cv.signatory_department || "—")}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {entity.total_convenis > 50 && (
+                <p className="mt-2 text-xs text-foreground-subtle">
+                  Mostrant els 50 convenis de major import (de {entity.total_convenis} totals)
+                </p>
+              )}
+            </div>
+            <p className="mt-3 text-[10px] text-foreground-subtle italic">
+              Dades extretes del <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Convenis-de-col-laboraci-i-cooperaci-de-la-General/exh2-diuf" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">Portal de dades obertes</a>. Acords de cooperació amb la Generalitat de Catalunya. Els convenis amb més d&apos;un participant no es sumen al còmput d&apos;imports, ja que no es disposa de les dades exactes de distribució entre participants. Poden contenir dades incompletes.
+            </p>
+          </div>
+        )}
 
         {/* 17. Share Card */}
         <div className="glass-subtle p-8 glass-in">

@@ -17,6 +17,34 @@ export default function MethodologyPage() {
         <h1 className="font-heading text-3xl font-bold mb-8">La <em className="italic">metodologia</em></h1>
 
         <div className="glass p-4 sm:p-8 space-y-8 overflow-hidden">
+          {/* Institutional Callout */}
+          <section className="glass-subtle border-l-4 border-primary/40 p-4 sm:p-6 rounded-r-xl">
+            <p className="text-foreground leading-relaxed">
+              El <em>score</em> Menjometre és un <strong>índex de concentració estadística</strong>.
+              Mesura el grau en què una entitat destaca estadísticament per volum de fons
+              públic, freqüència de transaccions i posició relativa dins la seva categoria
+              temàtica — comparada amb la resta d&apos;entitats del sistema.
+            </p>
+            <p className="text-foreground leading-relaxed mt-3">
+              Un <em>score</em> alt indica que els criteris estadístics aplicats situen l&apos;entitat
+              per sobre de la mitjana en un o més eixos. <strong>No indica cap irregularitat,
+              mal ús ni valoració moral sobre l&apos;entitat.</strong> Universitats que reben recerca
+              any rere any, grans ajuntaments que canalitzen fons cap al territori, o hospitals
+              que concentren fons sanitaris obtindran <em>scores</em> alts pels seus patrons
+              de recepció de fons públics — patrons completament normals per a entitats d&apos;aquesta naturalesa.
+            </p>
+            <p className="text-foreground-muted leading-relaxed mt-3 text-sm">
+              Tots els indicadors utilitzen <em>percentile rank</em> — la mateixa tècnica
+              estadística emprada per les agències de rating, els índexs de transparència
+              internacional i les autoritats de competència. Un cop l&apos;entitat supera
+              el llindar mínim d&apos;inclusió, la seva posició ve determinada exclusivament
+              per la seva posició relativa dins la distribució. Els pesos, llindars i
+              qualsevol canvi a l&apos;algorisme es documenten al{" "}
+              <a href="https://gitlab.com/menjometre/menjometre#changelog-de-scoring" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">changelog del repositori</a>.
+              El codi és obert i auditable.
+            </p>
+          </section>
+
           {/* Data Sources */}
           <section>
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">
@@ -45,7 +73,7 @@ export default function MethodologyPage() {
                   La <strong>Base de Datos Nacional de Subvenciones</strong> aporta ~300.000
                   registres actius (2022–2026) de subvencions d&apos;administracions estatals
                   i provincials que el RAISC no cobreix. Conte CIF i organisme atorgant,
-                  pero sense geografia. Finestra mòbil de 4 anys (sense dades pre-2022).
+                  però sense geografia. Finestra mòbil de 4 anys (sense dades pre-2022).
                 </p>
               </div>
 
@@ -54,248 +82,47 @@ export default function MethodologyPage() {
                   3. Dades Obertes de Catalunya — Contractes públics
                 </h3>
                 <p className="text-foreground-muted leading-relaxed">
-                  ~1,7 milions de contractes públics (2015–2026) importats via SODA API
-                  (dataset <code className="text-xs glass-subtle px-1 py-0.5 rounded">ybgg-dgi6</code>,
-                  la mateixa font que{" "}
-                  <a href="https://contractes.cat" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">contractes.cat</a>).
-                  Inclou CIF adjudicatari, tipus de contracte, procediment d&apos;adjudicació,
-                  número de lot, i import sense IVA. Els contractes amb múltiples lots es
-                  desglossen per lot individual. Es mantenen en una taula separada (<code className="text-xs glass-subtle px-1 py-0.5 rounded">contracts</code>)
-                  i <strong>no afecten la puntuació Menjometre</strong>, pero s&apos;utilitzen per a
-                  l&apos;anàlisi de risc contractual i el càlcul de fons públics totals.
+                  ~1,7 milions de contractes públics (2015–2026), la mateixa font que{" "}
+                  <a href="https://contractes.cat" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">contractes.cat</a>.
+                  Inclou CIF adjudicatari, tipus de contracte, procediment d&apos;adjudicació
+                  i import sense IVA. S&apos;integren al <em>score</em> Menjometre i al càlcul
+                  de fons públics totals.
                 </p>
               </div>
             </div>
           </section>
 
-          {/* Reconciliation */}
+          {/* How data is processed */}
           <section>
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              Reconciliació de dades
-            </h2>
-
-            <div className="space-y-3 text-foreground-muted leading-relaxed">
-              <div>
-                <strong className="text-foreground">RAISC vs BDNS:</strong>{" "}
-                141.000 registres de BDNS que duplicaven entrades del RAISC (mateix
-                codi BDNS + entitat) estan marcats com a <em>superseded</em> i exclosos
-                de tots els càlculs. El RAISC es la font autoritativa: quan existeix al RAISC,
-                el registre BDNS equivalent queda invalidat.
-              </div>
-              <div>
-                <strong className="text-foreground">Bandera <code className="text-xs glass-subtle px-1 py-0.5 rounded">superseded</code>:</strong>{" "}
-                Indica que un registre ha estat substituït per una entrada d&apos;una font
-                de major qualitat. Els registres marcats com a superseded no computen en
-                imports totals, comptatges de subvencions, ni puntuació. Això evita
-                dobles comptabilitzacions.
-              </div>
-              <div>
-                <strong className="text-foreground">Fons públics totals:</strong>{" "}
-                El camp <code className="text-xs glass-subtle px-1 py-0.5 rounded">total_public_funds</code> combina
-                subvencions (no superseded) + contractes per entitat, oferint el quadre
-                complet de finançament públic rebut.
-              </div>
-            </div>
-          </section>
-
-          {/* Aggregation Pipeline */}
-          <section>
-            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              Pipeline d&apos;agregació
-            </h2>
-            <p className="text-foreground-muted leading-relaxed">
-              Els totals per entitat es calculen exclusivament sobre subvencions no
-              superseded. L&apos;agregació es fa directament en SQL per rendiment
-              (segonds vs minuts amb PostgREST). El procés:
-            </p>
-            <ol className="list-decimal list-inside space-y-2 mt-3 ml-2 text-foreground-muted leading-relaxed">
-              <li>
-                <strong>Subvencions:</strong> SUM/COUNT agrupat per <code className="text-xs glass-subtle px-1 py-0.5 rounded">entity_id</code> (clau canònica),
-                excloent registres <code className="text-xs glass-subtle px-1 py-0.5 rounded">superseded = true</code>.
-              </li>
-              <li>
-                <strong>Contractes:</strong> SUM/COUNT agrupat per <code className="text-xs glass-subtle px-1 py-0.5 rounded">entity_id</code> des
-                de la taula <code className="text-xs glass-subtle px-1 py-0.5 rounded">contracts</code>.
-              </li>
-              <li>
-                <strong>Combinació:</strong> <code className="text-xs glass-subtle px-1 py-0.5 rounded">total_public_funds</code> =
-                total subvencions + total contractes.
-              </li>
-              <li>
-                <strong>Vista materialitzada:</strong> <code className="text-xs glass-subtle px-1 py-0.5 rounded">homepage_stats_mv</code> es
-                refresca per servir estadístiques de la pàgina principal en &lt;100ms.
-              </li>
-            </ol>
-          </section>
-
-          {/* Entity Normalization */}
-          <section>
-            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              Normalització d&apos;entitats
-            </h2>
-            <p className="text-foreground-muted leading-relaxed">
-              Les entitats s&apos;identifiquen mitjançant un procés de normalització en múltiples passos:
-            </p>
-
-            <div className="space-y-3 mt-4 text-foreground-muted leading-relaxed">
-              <div>
-                <strong className="text-foreground">Generació del slug:</strong>{" "}
-                El nom de l&apos;entitat es converteix a majúscules, s&apos;eliminen diacrítics
-                (descomposició NFD), s&apos;estandarditzen sufixos corporatius (S.A.→SA, S.L.→SL,
-                S.C.C.L.→SCCL), i es reemplacen caràcters no alfanumèrics per guions.
-              </div>
-              <div>
-                <strong className="text-foreground">Resolució d&apos;identitat:</strong>{" "}
-                CIF com a identificador primari (estable entre variacions de nom); slug com a
-                fallback quan no hi ha CIF disponible. Les joins internes utilitzen{" "}
-                <code className="text-xs glass-subtle px-1 py-0.5 rounded">entity_id</code> com a clau canònica.
-              </div>
-              <div>
-                <strong className="text-foreground">Beneficiaris no publicables:</strong>{" "}
-                Entitats anonimitzades creades per departament amb{" "}
-                <code className="text-xs glass-subtle px-1 py-0.5 rounded">is_anonymized = true</code>.
-              </div>
-              <div>
-                <strong className="text-foreground">Parsing del BDNS:</strong>{" "}
-                El camp <code className="text-xs glass-subtle px-1 py-0.5 rounded">beneficiario</code> del BDNS
-                conté &quot;NIF/CIF NOM ENTITAT&quot; concatenat. Es separa via regex i el CIF
-                es valida contra patrons espanyols (CIF:{" "}
-                <code className="text-xs glass-subtle px-1 py-0.5 rounded">[A-Z]\d&#123;7,8&#125;[A-Z0-9]?</code>,
-                NIF: <code className="text-xs glass-subtle px-1 py-0.5 rounded">\d&#123;8&#125;[A-Z]</code>).
-              </div>
-            </div>
-          </section>
-
-          {/* Deduplication */}
-          <section>
-            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              Deduplicació
-            </h2>
-            <p className="text-foreground-muted leading-relaxed">
-              Cada font de dades té la seva pròpia estratègia de deduplicació, organitzada
-              jeràrquicament:
-            </p>
-
-            <div className="space-y-3 mt-4 text-foreground-muted leading-relaxed">
-              <div>
-                <strong className="text-foreground">RAISC:</strong>{" "}
-                Unicitat per <code className="text-xs glass-subtle px-1 py-0.5 rounded">raisc_clau</code> — prevé
-                la reimportació del mateix registre SODA.
-              </div>
-              <div>
-                <strong className="text-foreground">BDNS:</strong>{" "}
-                Deduplicació en memòria sobre la combinació{" "}
-                <code className="text-xs glass-subtle px-1 py-0.5 rounded">entity_slug|bdns_code|amount|department</code>.
-              </div>
-              <div>
-                <strong className="text-foreground">RAISC↔BDNS:</strong>{" "}
-                La reconciliació marca els registres BDNS com a{" "}
-                <code className="text-xs glass-subtle px-1 py-0.5 rounded">superseded</code> quan el
-                mateix <code className="text-xs glass-subtle px-1 py-0.5 rounded">bdns_code</code> +{" "}
-                <code className="text-xs glass-subtle px-1 py-0.5 rounded">entity_id</code> existeix al RAISC.
-              </div>
-              <div>
-                <strong className="text-foreground">Contractes:</strong>{" "}
-                Deduplicació a dos nivells — primer per CIF:{" "}
-                <code className="text-xs glass-subtle px-1 py-0.5 rounded">(codi_expedient, cif, lot_number)</code> quan
-                el CIF és disponible; fallback per slug:{" "}
-                <code className="text-xs glass-subtle px-1 py-0.5 rounded">(codi_expedient, entity_slug, lot_number)</code>.
-                A més, els registres resum (sense número de lot) s&apos;eliminen quan el
-                mateix expedient té registres específics per lot.
-              </div>
-              <div>
-                <strong className="text-foreground">Entitats:</strong>{" "}
-                Constraint UNIQUE sobre CIF (primari) i sobre slug (secundari).
-              </div>
-            </div>
-          </section>
-
-          {/* Data Validation */}
-          <section>
-            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              Validació de dades
-            </h2>
-            <p className="text-foreground-muted leading-relaxed">
-              Regles de validació aplicades durant la importació:
-            </p>
-            <ul className="list-disc list-inside space-y-2 mt-3 ml-2 text-foreground-muted leading-relaxed">
-              <li>Imports ≤ 0 EUR → registre descartat</li>
-              <li>RAISC: anys &lt; 2016 o &gt; 2030 → subvenció descartada</li>
-              <li>CIF amb menys de 6 caràcters → tractat com a nul</li>
-              <li>Contractes: han de tenir almenys un camp d&apos;import (sense IVA o amb IVA)</li>
-            </ul>
-          </section>
-
-          {/* Purpose Hierarchy */}
-          <section>
-            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              Jerarquia de finalitats
-            </h2>
-            <p className="text-foreground-muted leading-relaxed">
-              Les subvencions es classifiquen segons una jerarquia de finalitats a 3 nivells:
-            </p>
-            <ul className="list-disc list-inside space-y-2 mt-3 ml-2 text-foreground-muted leading-relaxed">
-              <li>
-                <strong>L0</strong> — <code className="text-xs glass-subtle px-1 py-0.5 rounded">finalitat_publica</code>:{" "}
-                Resultat públic (p.ex. &quot;Educació&quot;)
-              </li>
-              <li>
-                <strong>L1</strong> — <code className="text-xs glass-subtle px-1 py-0.5 rounded">finalitat_rais</code>:{" "}
-                16 categories netes del RAISC — <strong>utilitzada per al càlcul de dominància</strong>
-              </li>
-              <li>
-                <strong>L2</strong> — <code className="text-xs glass-subtle px-1 py-0.5 rounded">subfinalitat</code>:{" "}
-                Sub-categoria específica
-              </li>
-            </ul>
-            <p className="text-foreground-muted leading-relaxed mt-3">
-              El BDNS utilitza <code className="text-xs glass-subtle px-1 py-0.5 rounded">convocatoria</code> (nom
-              de la convocatòria) com a finalitat. Quan{" "}
-              <code className="text-xs glass-subtle px-1 py-0.5 rounded">finalitat_rais</code> no està disponible,
-              s&apos;utilitza el camp genèric <code className="text-xs glass-subtle px-1 py-0.5 rounded">purpose</code>.
-            </p>
-          </section>
-
-          {/* Geographic Data */}
-          <section>
-            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              Dades geogràfiques
+              Com es processen les dades
             </h2>
             <div className="space-y-3 text-foreground-muted leading-relaxed">
-              <div>
-                <strong className="text-foreground">Font:</strong>{" "}
-                El RAISC proveeix el camp <code className="text-xs glass-subtle px-1 py-0.5 rounded">codi_territorial</code> (p.ex.
-                &quot;13_08&quot;), mapejat a comarca, província i vegueria via la
-                taula <code className="text-xs glass-subtle px-1 py-0.5 rounded">territorial_mapping</code> (42
-                comarques + 4 províncies).
-              </div>
-              <div>
-                <strong className="text-foreground">Cobertura:</strong>{" "}
-                El BDNS no té geografia; els contractes tampoc. Les entitats hereten
-                la geografia dels seus registres RAISC.
-              </div>
+              <p>
+                Les dades de les tres fonts es creuen per CIF (identificador fiscal) per
+                consolidar tota la informació d&apos;una mateixa entitat en una sola fitxa.
+                Quan un registre apareix tant al RAISC com al BDNS, es manté el del RAISC
+                (font primària) i el del BDNS es descarta per evitar dobles comptabilitzacions.
+              </p>
+              <p>
+                El camp <strong>fons públics totals</strong> suma subvencions + contractes +
+                crèdits ICF per entitat, oferint el quadre complet de fons públics rebut.
+                Els crèdits ICF (préstecs reemborsables) es comptabilitzen per separat de les
+                subvencions a fons perdut.
+              </p>
             </div>
           </section>
 
-          {/* Entity vs Person */}
+          {/* Entity Classification */}
           <section>
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              Classificació: entitats vs persones físiques
+              Classificació d&apos;entitats
             </h2>
             <p className="text-foreground-muted leading-relaxed">
-              El RAISC identifica els beneficiaris amb codi de tipologia. Els codis <strong>PFA</strong>{" "}
-              (Persona Fisica Autonoma) corresponen a persones fisiques: ~41.000 beneficiaris
-              amb ~3.160M EUR en subvencions.
-            </p>
-            <p className="text-foreground-muted leading-relaxed mt-2">
-              Aquestes persones estan <strong>separades del ranking principal</strong> i son
-              accessibles al tab &quot;Persones Fisiques&quot;. El ranking per defecte mostra
-              només entitats jurídiques (associacions, fundacions, empreses, administracions).
-            </p>
-            <p className="text-foreground-muted leading-relaxed mt-2">
-              Les ~256.000 entitats que provenen exclusivament de BDNS (sense codi de tipologia
-              RAISC) es tracten com a entitats jurídiques, ja que el BDNS cobreix principalment
-              ajuntaments, empreses i fundacions.
+              Les persones físiques autònomes (~41.000 beneficiaris) estan <strong>separades
+              del ranking principal</strong> i son accessibles al tab &ldquo;Persones
+              Físiques&rdquo;. El ranking per defecte mostra només entitats jurídiques
+              (associacions, fundacions, empreses, administracions).
             </p>
           </section>
 
@@ -304,47 +131,15 @@ export default function MethodologyPage() {
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">
               Etiquetes i categories
             </h2>
-
-            <div className="space-y-3 text-foreground-muted leading-relaxed">
-              <div>
-                <strong className="text-foreground">Tercer Sector:</strong>{" "}
-                Classificació en 3 capes amb prioritat decreixent:
-                <ol className="list-decimal list-inside mt-2 ml-4 space-y-1 text-sm">
-                  <li>
-                    <strong>Registres oficials</strong> (creuament per CIF): empreses d&apos;inserció
-                    (dataset <code className="text-xs glass-subtle px-1 py-0.5 rounded">d9jt-yqkn</code>),
-                    centres especials de treball (<code className="text-xs glass-subtle px-1 py-0.5 rounded">pr46-nkms</code>),
-                    entitats jurídiques socials (<code className="text-xs glass-subtle px-1 py-0.5 rounded">y6fz-g3ff</code>,
-                    filtrat per classificació + tipus d&apos;entitat).
-                  </li>
-                  <li>
-                    <strong>Heurística CIF:</strong>{" "}
-                    <code className="text-xs glass-subtle px-1 py-0.5 rounded">beneficiary_type = &quot;JSA&quot;</code> (associacions),
-                    excloent entitats públiques (CIF prefix P/Q/S, nom conté AJUNTAMENT,
-                    DIPUTACIÓ, etc.).
-                  </li>
-                  <li>
-                    <strong>Detecció per paraules clau</strong> al nom de l&apos;entitat.
-                  </li>
-                </ol>
-                La capa 1 mai és sobreescrita per la 2 o la 3.
-              </div>
-              <div>
-                <strong className="text-foreground">Premsa:</strong>{" "}
-                Entitats i subvencions vinculades a mitjans de comunicació, identificades
-                per 82 patrons de nom d&apos;entitat (p.ex. &quot;DIARI&quot;, &quot;RÀDIO&quot;,
-                &quot;TELEVISIÓ&quot;, &quot;EDITORIAL&quot;) i 13 paraules clau de finalitat de subvenció
-                (p.ex. &quot;comunicació&quot;, &quot;premsa&quot;, &quot;publicitat institucional&quot;).
-              </div>
-              <div>
-                <strong className="text-foreground">Fundacions:</strong>{" "}
-                Entitats amb &quot;FUNDACI&quot; al nom oficial.
-              </div>
-              <div>
-                <strong className="text-foreground">Observatoris:</strong>{" "}
-                Entitats amb &quot;OBSERVATORI&quot; al nom oficial.
-              </div>
-            </div>
+            <p className="text-foreground-muted leading-relaxed">
+              Les entitats es classifiquen automàticament en categories mitjançant
+              creuament amb registres oficials de la Generalitat i detecció per nom:
+              <strong> Tercer Sector</strong> (empreses d&apos;inserció, centres especials de
+              treball, entitats socials), <strong>Premsa</strong> (mitjans de comunicació),{" "}
+              <strong>Fundacions</strong>, <strong>Observatoris</strong> i{" "}
+              <strong>Administracions</strong> (ens públics). Aquestes categories permeten
+              filtrar el ranking per comparar entitats de naturalesa similar.
+            </p>
           </section>
 
           {/* Contracts Risk Analysis */}
@@ -353,46 +148,28 @@ export default function MethodologyPage() {
               Patrons contractuals
             </h2>
             <p className="text-foreground-muted leading-relaxed">
-              A partir de les dades de contractació pública, es calculen indicadors de risc
-              que no formen part de la puntuació Menjometre pero s&apos;exposen a la
-              fitxa de cada entitat:
+              A partir de les dades de contractació pública, es calculen indicadors
+              estadístics complementaris que no formen part del <em>score</em> Menjometre
+              però s&apos;exposen a la fitxa de cada entitat:
             </p>
 
             <div className="space-y-3 mt-4 text-foreground-muted leading-relaxed">
               <div>
-                <strong className="text-foreground">Adjudicació directa (sole-source):</strong>{" "}
-                Contractes amb un sol licitador (<code className="text-xs glass-subtle px-1 py-0.5 rounded">num_bidders = 1</code>),
-                disponible per ~388.000 contractes. També s&apos;identifiquen mitjançant el tipus
-                de procediment: <em>Contracte menor</em> i <em>Negociat sense publicitat</em>.
-                Quan la mateixa entitat + òrgan acumula 3 o més contractes amb un sol
-                licitador, es nota com a patró de repetició.
+                <strong className="text-foreground">Adjudicació directa:</strong>{" "}
+                Contractes amb un sol licitador o amb procediment de tipus{" "}
+                <em>Contracte menor</em> o <em>Negociat sense publicitat</em>.
               </div>
               <div>
-                <strong className="text-foreground">Fragmentació (fraccionament):</strong>{" "}
-                Contractes en el rang 14.900–15.000 EUR (just sota el llindar de
-                licitació pública obligatòria de 15.000 EUR sense IVA, segons l&apos;article
-                118.1 de la LCSP — Llei 9/2017). Quan un òrgan contractant adjudica
-                3 o més contractes en aquest rang a la mateixa entitat, es marca com a
-                risc de fraccionament. Les entitats s&apos;ordenen per nombre absolut de
-                contractes propers al llindar. L&apos;indicador es calculat, no prové
-                directament del SODA.
+                <strong className="text-foreground">Fragmentació:</strong>{" "}
+                Contractes en el rang 14.900–15.000 EUR, just sota el llindar de
+                licitació pública obligatòria de 15.000 EUR sense IVA (article
+                118.1 de la LCSP — Llei 9/2017).
               </div>
               <div>
                 <strong className="text-foreground">Finançadors compartits:</strong>{" "}
-                Identifica òrgans de la Generalitat que atorguen tant subvencions com
-                contractes a la mateixa entitat, permetent visualitzar la relació
-                financera completa entre administració i beneficiari.
+                Òrgans que atorguen tant subvencions com contractes a la mateixa entitat.
               </div>
             </div>
-
-            <p className="text-foreground-muted leading-relaxed mt-4 text-sm">
-              <strong className="text-foreground">Mètriques dinàmiques:</strong>{" "}
-              Les mètriques de competència contractual (<code className="text-xs glass-subtle px-1 py-0.5 rounded">sole_source_pct</code>,{" "}
-              <code className="text-xs glass-subtle px-1 py-0.5 rounded">fragmentation_count</code>, etc.) es calculen
-              dinàmicament via la funció RPC <code className="text-xs glass-subtle px-1 py-0.5 rounded">get_contract_competition_stats</code> en
-              temps de lectura a les fitxes d&apos;entitat, garantint valors sempre actuals
-              sense necessitat de re-executar scripts d&apos;anàlisi.
-            </p>
           </section>
 
           {/* Network / Xarxa */}
@@ -471,136 +248,121 @@ export default function MethodologyPage() {
             </p>
           </section>
 
-          {/* Enrichment */}
-          <section>
-            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              Enriquiment de dades
-            </h2>
-            <p className="text-foreground-muted leading-relaxed">
-              Les fitxes d&apos;entitat s&apos;enriqueixen amb informació addicional
-              obtinguda exclusivament de <strong>fonts públiques</strong>. El procés
-              d&apos;enriquiment utilitza:
-            </p>
-            <ul className="list-disc list-inside space-y-1 mt-2 ml-2 text-foreground-muted leading-relaxed">
-              <li>
-                <strong>Registres oficials:</strong> Registre d&apos;Entitats de la
-                Generalitat, portal de transparència, registres mercantils i de fundacions.
-              </li>
-              <li>
-                <strong>Cerca web automatitzada:</strong> SerperAPI per localitzar informació
-                pública sobre càrrecs directius, retribucions declarades i perfils institucionals.
-              </li>
-              <li>
-                <strong>Classificació amb IA:</strong> GPT-4o per estructurar i classificar
-                la informació obtinguda (noms de càrrecs, tipologia d&apos;entitat, sector
-                d&apos;activitat) a partir de fonts públiques ja existents.
-              </li>
-            </ul>
-            <p className="text-foreground-muted leading-relaxed mt-3">
-              Cap dada privada o confidencial s&apos;utilitza en cap moment. Tota la informació
-              prové de fonts accessibles públicament. El procés d&apos;enriquiment pot contenir
-              errors de classificació o informació desactualitzada.
-            </p>
-          </section>
-
           {/* Scoring Algorithm */}
           <section id="algorisme">
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              Algorisme de puntuació (Menjometre Score)
+              Algorisme de <em>score</em> (Menjometre Score)
             </h2>
             <p className="text-foreground-muted leading-relaxed">
-              El score es compon de 4 indicadors base, cadascun valorat de 0 a 100.
-              Només es puntuen entitats amb un mínim de <strong>3 subvencions</strong> i{" "}
-              <strong>5.000 EUR totals</strong>. Per sota d&apos;aquest llindar, score = 0.
+              El <em>score</em> es compon de <strong>4 indicadors ponderats</strong>, cadascun
+              valorat de 0 a 100. Cada indicador utilitza <em>percentile rank</em> —
+              la posició relativa de l&apos;entitat dins la distribució de totes les
+              entitats puntuades.
+            </p>
+
+            <div className="glass-subtle p-4 rounded-xl mt-4 space-y-2">
+              <div className="grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1 text-sm">
+                <span className="font-bold text-foreground">1.</span>
+                <span className="text-foreground">Volum</span>
+                <span className="text-primary font-bold text-right">40%</span>
+                <span className="font-bold text-foreground">2.</span>
+                <span className="text-foreground">Freqüència</span>
+                <span className="text-primary font-bold text-right">30%</span>
+                <span className="font-bold text-foreground">3.</span>
+                <span className="text-foreground">Dominància</span>
+                <span className="text-primary font-bold text-right">20%</span>
+                <span className="font-bold text-foreground">4.</span>
+                <span className="text-foreground">Comptes anuals <span className="text-foreground-muted text-xs">(opcional)</span></span>
+                <span className="text-primary font-bold text-right">10%</span>
+              </div>
+            </div>
+
+            <p className="text-foreground-muted leading-relaxed mt-4">
+              <strong className="text-foreground">Per què aquests pesos?</strong>{" "}
+              L&apos;objectiu de l&apos;algorisme és identificar entitats que concentren
+              volums significatius de fons públics de manera recurrent. Una petita
+              associació que rep una subvenció puntual de 3.000 EUR no apareixerà al radar:
+              el llindar mínim és de 25.000 EUR en fons públics. El pes més alt recau sobre
+              el volum (40%) i la freqüència (30%) perquè són els indicadors que millor
+              distingeixen entre entitats amb una relació estructural amb la recepció de fons
+              públic i entitats amb relacions puntuals.
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
-              Quan existeixen dades de transparència (registre oficial, comptes anuals,
-              dependència de subvencions), s&apos;afegeix un 5è component (transparència)
-              i es calcula la mitjana de 5 (20% cadascun). Sense transparència, es la
-              mitjana de 4 (25% cadascun). Així, les entitats no es penalitzen per la
-              falta de dades de transparència.
+              Quan l&apos;entitat no està obligada a dipositar comptes anuals segons
+              l&apos;Art. 322-15 del Codi Civil de Catalunya, el quart component s&apos;omet
+              i els pesos es redistribueixen proporcionalment entre els altres tres,
+              sense penalitzar l&apos;entitat.
             </p>
           </section>
 
           <section>
             <h3 className="font-heading text-lg font-bold text-foreground mb-2">
-              1. Volum Total
+              1. Volum (40%)
             </h3>
             <p className="text-foreground-muted leading-relaxed">
-              Percentil de l&apos;import total rebut respecte a totes les entitats.
-              Una entitat al percentil 95 rep score 95.
-            </p>
-            <code className="block glass-subtle p-3 rounded-xl text-sm mt-2 text-foreground-muted font-mono">
-              score_volume = percentile_rank(total_amount) × 100
-            </code>
-          </section>
-
-          <section>
-            <h3 className="font-heading text-lg font-bold text-foreground mb-2">
-              2. Concentració Departamental
-            </h3>
-            <p className="text-foreground-muted leading-relaxed">
-              Índex Herfindahl-Hirschman (HHI) de la distribució per
-              departaments. Si tots els diners venen d&apos;un sol departament, HHI
-              = 1 (score 100). Si es diversificat, HHI tendeix a 0.
-            </p>
-            <code className="block glass-subtle p-3 rounded-xl text-sm mt-2 text-foreground-muted font-mono">
-              shares = [import_dept_i / total_amount]
-              <br />
-              hhi = sum(share^2)
-              <br />
-              score_concentration = hhi × 100
-            </code>
-          </section>
-
-          <section>
-            <h3 className="font-heading text-lg font-bold text-foreground mb-2">
-              3. Recurrència
-            </h3>
-            <p className="text-foreground-muted leading-relaxed">
-              Anys consecutius màxims rebent subvencions dividit pels anys
-              possibles. 10 anys seguits sense interrupció = 100. Entitats amb
-              només 1 any = 0 (no significatiu).
-            </p>
-            <code className="block glass-subtle p-3 rounded-xl text-sm mt-2 text-foreground-muted font-mono">
-              score_recurrence = max_consecutive_years / (last_year -
-              first_year + 1) × 100
-            </code>
-          </section>
-
-          <section>
-            <h3 className="font-heading text-lg font-bold text-foreground mb-2">
-              4. Dominància per Finalitat
-            </h3>
-            <p className="text-foreground-muted leading-relaxed">
-              Quota màxima de l&apos;entitat en qualsevol finalitat. S&apos;utilitzen les 16
-              categories de <code className="text-xs glass-subtle px-1 py-0.5 rounded">finalitat_rais</code> del
-              RAISC com a taxonomia primària; quan no disponible, es fa servir el
-              camp <code className="text-xs glass-subtle px-1 py-0.5 rounded">purpose</code> genèric.
-              Només es consideren finalitats amb un total superior a 100.000 EUR
-              (llindar de materialitat). Si una entitat acapara el 40% d&apos;una
-              finalitat = score 40.
-            </p>
-            <code className="block glass-subtle p-3 rounded-xl text-sm mt-2 text-foreground-muted font-mono">
-              score_dominance = max(entity_amount_in_purpose /
-              total_purpose_amount) × 100
-            </code>
-          </section>
-
-          <section>
-            <h3 className="font-heading text-lg font-bold text-foreground mb-2">
-              5. Transparència (opcional)
-            </h3>
-            <p className="text-foreground-muted leading-relaxed">
-              Disponible per ~53.000 entitats inscrites al registre d&apos;entitats
-              de la Generalitat. Combina: presència al registre oficial, comptes anuals
-              dipositats, i percentatge de dependència de subvencions. Un score alt
-              indica manca de transparència (no inscrita, sense comptes, alta dependència).
+              <strong className="text-foreground">Què mesura:</strong> la posició relativa
+              de l&apos;entitat pel total de fons públics rebuts (subvencions + contractes),
+              comparada amb totes les entitats.
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
-              Quan no hi ha dades de transparència, aquest component s&apos;omet i la
-              puntuació es calcula amb els 4 components restants (25% cadascun), sense
-              penalitzar l&apos;entitat.
+              <strong className="text-foreground">Per què existeix:</strong> el volum total
+              de fons públics és la mètrica més directa per mesurar la magnitud de
+              recursos públics canalitzats cap a una entitat.
+            </p>
+          </section>
+
+          <section>
+            <h3 className="font-heading text-lg font-bold text-foreground mb-2">
+              2. Freqüència (30%)
+            </h3>
+            <p className="text-foreground-muted leading-relaxed">
+              <strong className="text-foreground">Què mesura:</strong> la intensitat de la
+              relació amb el sector públic, mesurada com el nombre de transaccions
+              (subvencions + contractes) per any d&apos;activitat.
+            </p>
+            <p className="text-foreground-muted leading-relaxed mt-2">
+              <strong className="text-foreground">Per què existeix:</strong> una entitat
+              que rep desenes o centenars de transaccions públiques cada any manté una
+              relació estructural amb l&apos;administració, no puntual. La distribució
+              va de menys d&apos;1 transacció/any fins a 500+/any.
+            </p>
+          </section>
+
+          <section>
+            <h3 className="font-heading text-lg font-bold text-foreground mb-2">
+              3. Dominància (20%)
+            </h3>
+            <p className="text-foreground-muted leading-relaxed">
+              <strong className="text-foreground">Què mesura:</strong> la posició relativa
+              de l&apos;entitat dins la seva categoria temàtica principal — com de gran és
+              comparada amb les altres entitats que operen en el mateix àmbit.
+            </p>
+            <p className="text-foreground-muted leading-relaxed mt-2">
+              <strong className="text-foreground">Per què existeix:</strong> dues entitats
+              amb el mateix volum total poden tenir situacions molt diferents: una pot ser
+              una de moltes en un àmbit ampli, mentre l&apos;altra pot ser la principal
+              receptora en un àmbit reduït. La dominància combina subvencions (per categoria
+              de finalitat) i contractes (per codi CPV), ponderada proporcionalment al
+              volum de cada font.
+            </p>
+          </section>
+
+          <section>
+            <h3 className="font-heading text-lg font-bold text-foreground mb-2">
+              4. Comptes anuals (10%, opcional)
+            </h3>
+            <p className="text-foreground-muted leading-relaxed">
+              <strong className="text-foreground">Què mesura:</strong> el grau de compliment
+              d&apos;una obligació legal objectiva — el dipòsit de comptes anuals al Registre
+              d&apos;Entitats Jurídiques de Catalunya, segons l&apos;Art. 322-15 del Codi
+              Civil de Catalunya (Llei 4/2008).
+            </p>
+            <p className="text-foreground-muted leading-relaxed mt-2">
+              <strong className="text-foreground">Per què no aplica a totes les entitats:</strong>{" "}
+              les empreses, universitats i ens públics dipositen comptes a altres registres
+              que el nostre dataset no captura. Puntuar-les sobre dades incompletes les
+              penalitzaria injustament. Per això queden excloses i el seu <em>score</em> es
+              calcula amb els tres components restants.
             </p>
           </section>
 
@@ -633,17 +395,17 @@ export default function MethodologyPage() {
               Administracions com a beneficiaries
             </h2>
             <p className="text-foreground-muted leading-relaxed">
-              Les bases de dades de subvencions (BDNS i RAISC) inclouen transferencies entre
-              administracions publiques. Per exemple, l&apos;Estat transfereix fons a les
-              comunitats autonomes, diputacions i ajuntaments. Aixo fa que la Generalitat
+              Les bases de dades de subvencions (BDNS i RAISC) inclouen transferències entre
+              administracions públiques. Per exemple, l&apos;Estat transfereix fons a les
+              comunitats autònomes, diputacions i ajuntaments. Això fa que la Generalitat
               de Catalunya aparegui com una de les principals receptores de subvencions,
-              ja que rep fons estatals que despres redistribueix al territori catala.
+              ja que rep fons estatals que després redistribueix al territori català.
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
-              Aixo no es una anomalia sino el funcionament normal del sistema de
-              financament autonomic. Per facilitar l&apos;analisi, hem afegit el tab
-              &ldquo;Administracions&rdquo; a la pagina de subvencions, que permet
-              filtrar i comparar exclusivament entitats publiques.
+              Això no és una anomalia sinó el funcionament normal del sistema de
+              fons públics autonòmic. Per facilitar l&apos;anàlisi, hem afegit el tab
+              &ldquo;Administracions&rdquo; a la pàgina de subvencions, que permet
+              filtrar i comparar exclusivament entitats públiques.
             </p>
           </section>
 
@@ -653,16 +415,16 @@ export default function MethodologyPage() {
               Sobre les dates
             </h2>
             <p className="text-foreground-muted leading-relaxed">
-              El camp &ldquo;Data concessio&rdquo; que es mostra a les fitxes d&apos;entitat
-              correspon a la <strong>data de concessio oficial</strong> de la subvencio,
-              es a dir, quan l&apos;organ competent va aprovar formalment l&apos;atorgament.
+              El camp &ldquo;Data concessió&rdquo; que es mostra a les fitxes d&apos;entitat
+              correspon a la <strong>data de concessió oficial</strong> de la subvenció,
+              és a dir, quan l&apos;òrgan competent va aprovar formalment l&apos;atorgament.
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
-              Aquesta data <strong>no es la data de pagament</strong> (quan els fons es van
-              transferir efectivament) ni la <strong>data de justificacio</strong> (quan
-              l&apos;entitat va demostrar l&apos;us correcte dels fons). El proces complet
-              sol seguir l&apos;ordre: concessio → pagament → justificacio, amb mesos
-              o fins i tot anys de diferencia entre cada fase.
+              Aquesta data <strong>no és la data de pagament</strong> (quan els fons es van
+              transferir efectivament) ni la <strong>data de justificació</strong> (quan
+              l&apos;entitat va demostrar l&apos;ús correcte dels fons). El procés complet
+              sol seguir l&apos;ordre: concessió → pagament → justificació, amb mesos
+              o fins i tot anys de diferència entre cada fase.
             </p>
           </section>
 
@@ -672,20 +434,20 @@ export default function MethodologyPage() {
               Limitacions del score
             </h2>
             <p className="text-foreground-muted leading-relaxed">
-              L&apos;algorisme de puntuacio aplica els mateixos criteris a totes les entitats
-              independentment de la seva mida o tipologia. Aixo vol dir que un ajuntament
-              gran i una associacio petita es comparen amb el mateix barem.
+              L&apos;algorisme de <em>score</em> aplica els mateixos criteris a totes les entitats
+              independentment de la seva mida o tipologia. Això vol dir que un ajuntament
+              gran i una associació petita es comparen amb el mateix barem.
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
               Recomanem comparar entitats dins de la mateixa categoria per obtenir una
-              visio mes significativa. Utilitzeu els tabs de filtratge (&ldquo;Administracions&rdquo;,
-              &ldquo;Tercer Sector&rdquo;, &ldquo;Fundacions&rdquo;, etc.) a la pagina
+              visió més significativa. Utilitzeu els tabs de filtratge (&ldquo;Administracions&rdquo;,
+              &ldquo;Tercer Sector&rdquo;, &ldquo;Fundacions&rdquo;, etc.) a la pàgina
               de subvencions per comparar entitats de naturalesa similar.
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
-              Una puntuacio alta no implica cap irregularitat. Simplement indica que
-              l&apos;entitat presenta patrons estadistics (volum, concentracio, recurrencia
-              o dominancia) que la situen per sobre de la mitjana en un o mes indicadors.
+              Un <em>score</em> alt no implica cap irregularitat. Simplement indica que
+              l&apos;entitat presenta patrons estadístics (volum, freqüència
+              o dominància) que la situen per sobre de la mitjana en un o més indicadors.
             </p>
           </section>
 
@@ -702,6 +464,53 @@ export default function MethodologyPage() {
             </p>
 
             <div className="mt-4 space-y-3">
+              <h3 className="font-heading text-base font-bold text-foreground">
+                Llengua i cultura
+              </h3>
+              <ul className="text-foreground-muted text-sm leading-relaxed list-disc list-inside space-y-2">
+                <li>
+                  <strong>Curs nivell C de català: 250 EUR</strong> — CPNL, preus públics 2024-2025.{" "}
+                  <a href="https://www.cpnl.cat/cursos-de-catala/preus/" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline">Font</a>
+                </li>
+                <li>
+                  <strong>Doblatge d&apos;una pel·lícula al català: 30.000 EUR</strong> — Tarifes
+                  subvencionables ICEC/Dept. Cultura, llargmetratge estàndard.{" "}
+                  <a href="https://llengua.gencat.cat/en/detalls/noticia/mes-recursos-que-mai-al-doblatge-i-la-subtitulacio-en-catala" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline">Font</a>
+                </li>
+                <li>
+                  <strong>Professor/a de català/any: 47.000 EUR</strong> — Dept. Educació 2024, brut + SS inclosa.{" "}
+                  <a href="https://educacio.gencat.cat/ca/arees-actuacio/professors/retribucions/taules-retribucio/" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline">Font</a>
+                </li>
+                <li><strong>Biblioteca de 10.000 exemplars: 147.000 EUR</strong> — Preu mitjà del llibre 2024: 14,69 EUR (FGEE) × 10.000.</li>
+              </ul>
+
+              <h3 className="font-heading text-base font-bold text-foreground">
+                Formació i recerca
+              </h3>
+              <ul className="text-foreground-muted text-sm leading-relaxed list-disc list-inside space-y-2">
+                <li>
+                  <strong>Curs universitari per a adults: 1.000 EUR</strong> — UOC, preus públics regulats 2024-2025.{" "}
+                  <a href="https://www.uoc.edu/ca/estudis/formacio-continua" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline">Font</a>
+                </li>
+                <li>
+                  <strong>Matrícula universitària anual: 1.200 EUR</strong> — Decret 113/2024 (DOGC), 60 crèdits × 17,69 EUR + taxes.{" "}
+                  <a href="https://universitats.gencat.cat/ca/acces-universitat/sobre-preus-beques/preus-estudis-universitaris/" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline">Font</a>
+                </li>
+                <li>
+                  <strong>Beca Erasmus (9 mesos): 3.500 EUR</strong> — SEPIE 2024, 350 EUR/mes (Grup 1) + ajut viatge.{" "}
+                  <a href="https://sepie.es/convocatoria/en-convocatoria.html" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline">Font</a>
+                </li>
+                <li>
+                  <strong>Beca per a màster públic: 4.000 EUR</strong> — MEC 2024-2025, matrícula + complement renda.{" "}
+                  <a href="https://www.becaseducacion.gob.es/becas-y-ayudas/universidad-grado-master/tipos-de-becas.html" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline">Font</a>
+                </li>
+                <li>
+                  <strong>Investigador/a científic/any: 55.000 EUR</strong> — Contract postdoctoral Juan de la Cierva
+                  (AEI): salari + SS patronal + overhead institucional 21%.{" "}
+                  <a href="https://www.aei.gob.es/convocatorias/buscador-convocatorias/ayudas-contratos-juan-cierva-formacion-2024" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline">Font</a>
+                </li>
+              </ul>
+
               <h3 className="font-heading text-base font-bold text-foreground">
                 Personal (serveis directes)
               </h3>
@@ -776,7 +585,7 @@ export default function MethodologyPage() {
             </div>
 
             <p className="text-foreground-muted leading-relaxed mt-4">
-              Es mostren 3 equivalències seleccionades aleatòriament entre les
+              Es mostren 3 equivalències seleccionades <strong>aleatòriament</strong> entre les
               adequades per l&apos;escala de l&apos;import, garantint diversitat
               de categories (personal, professional, infraestructura). La
               comparativa de la targeta compartible és sempre determinista.
@@ -791,8 +600,8 @@ export default function MethodologyPage() {
             <p className="text-foreground-muted leading-relaxed">
               L&apos;objectiu del Menjometre Score és ajudar ciutadans i periodistes a identificar
               patrons estadístics que mereixen atenció pública. La majoria de subvencions són
-              legítimes i necessàries. Una puntuació alta identifica concentració, recurrència o
-              dominància — no irregularitat.
+              legítimes i necessàries. Un <em>score</em> alt identifica patrons estadístics
+              de volum, freqüència o dominància — no irregularitat.
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
               Tot el codi és obert i auditable. Les dades es reprodueixen sense
@@ -811,9 +620,10 @@ export default function MethodologyPage() {
               {" "}i{" "}
               <a href="https://contractes.cat" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">contractes.cat</a>
               {" "}de{" "}
-              <a href="https://x.com/gmnzgerard" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">Gerard Giménez Adsuar</a>,
-              que va obrir el camí fent accessibles les dades obertes de subvencions i
-              contractes públics a Catalunya.
+              <a href="https://x.com/gmnzgerard" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">Gerard Giménez Adsuar</a>.
+              Si ets desenvolupador/a i vols contribuir — corregir dades, millorar
+              l&apos;algorisme, afegir noves fonts o optimitzar el rendiment — el
+              repositori és obert a contribucions.
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
               Aquesta web ha estat creada al 100% amb IA a instrucció de{" "}
@@ -837,17 +647,24 @@ export default function MethodologyPage() {
             </h2>
             <p className="text-foreground-muted leading-relaxed">
               Menjometre és un projecte obert. Si tens suggeriments, has detectat
-              un error a les dades, o vols proposar una millora, obre un{" "}
-              <em>issue</em> al nostre repositori:
+              un error a les dades, o vols proposar una millora:
             </p>
-            <a
-              href="https://gitlab.com/menjometre/menjometre/-/issues/new"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 mt-3 px-4 py-2 glass-subtle text-primary hover:text-primary-light font-medium rounded-xl transition-colors"
-            >
-              Obre un issue a GitLab →
-            </a>
+            <div className="flex flex-col sm:flex-row gap-3 mt-3">
+              <a
+                href="/suggeriments"
+                className="inline-flex items-center gap-2 px-4 py-2 glass-subtle text-primary hover:text-primary-light font-medium rounded-xl transition-colors"
+              >
+                Envia un suggeriment →
+              </a>
+              <a
+                href="https://gitlab.com/menjometre/menjometre/-/issues/new"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2 glass-subtle text-primary hover:text-primary-light font-medium rounded-xl transition-colors"
+              >
+                Obre un issue a GitLab →
+              </a>
+            </div>
           </section>
 
         </div>

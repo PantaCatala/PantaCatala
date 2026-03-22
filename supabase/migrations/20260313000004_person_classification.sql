@@ -5,8 +5,11 @@
 ALTER TABLE entities ADD COLUMN IF NOT EXISTS is_person BOOLEAN DEFAULT FALSE;
 ALTER TABLE entities ADD COLUMN IF NOT EXISTS is_anonymized BOOLEAN DEFAULT FALSE;
 
--- 1b. Mark PFA as persons
-UPDATE entities SET is_person = true WHERE beneficiary_type = 'PFA';
+-- 1b. Mark PFA as persons (ONLY if CIF looks like a personal NIF, not a company)
+-- Company CIFs start with A-W; personal NIFs start with 0-9, X, Y, Z
+UPDATE entities SET is_person = true
+WHERE beneficiary_type = 'PFA'
+  AND (cif IS NULL OR LEFT(cif, 1) SIMILAR TO '[0-9XYZK]');
 
 -- 1c. Backfill beneficiary_type from grants for NULL-type entities with RAISC data
 UPDATE entities e SET beneficiary_type = sub.bt
@@ -17,8 +20,10 @@ FROM (
 ) sub
 WHERE e.slug = sub.entity_slug AND e.beneficiary_type IS NULL;
 
--- 1d. Mark any newly-discovered PFA
-UPDATE entities SET is_person = true WHERE beneficiary_type = 'PFA' AND is_person = false;
+-- 1d. Mark any newly-discovered PFA (same CIF guard)
+UPDATE entities SET is_person = true
+WHERE beneficiary_type = 'PFA' AND is_person = false
+  AND (cif IS NULL OR LEFT(cif, 1) SIMILAR TO '[0-9XYZK]');
 
 -- 1e. Index
 CREATE INDEX IF NOT EXISTS idx_entities_is_person ON entities (is_person) WHERE is_person = true;

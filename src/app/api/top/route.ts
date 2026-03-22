@@ -13,8 +13,8 @@ const SELECT_FIELDS = [
   "municipality", "comarca",
   "total_amount", "total_grants", "first_grant_year", "last_grant_year",
   "total_contracts", "total_contract_amount", "total_public_funds",
-  "menjometre_score", "score_volume", "score_concentration",
-  "score_recurrence", "score_dominance", "score_accountability",
+  "menjometre_score", "score_volume", "score_frequency",
+  "score_concentration", "score_recurrence", "score_dominance", "score_accountability",
   "sole_source_pct", "fragmentation_risk", "contract_risk_score",
   "is_premsa", "is_tercer_sector", "is_person", "is_partit_sindicat", "is_public_admin",
 ].join(", ");

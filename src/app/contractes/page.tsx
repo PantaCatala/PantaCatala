@@ -54,7 +54,7 @@ async function getContractsRankingData(params: Awaited<Props["searchParams"]>) {
   const supabase = createServerClient();
   const page = parseInt(params.page ?? "1", 10);
   const sort = params.sort ?? "total_contract_amount";
-  const order = params.order ?? "desc";
+  const order = "desc";
   const query = params.q ?? "";
 
   const COLUMNS = "id, slug, name, cif, total_contracts, total_contract_amount, total_public_funds, sole_source_count, sole_source_amount, sole_source_pct, fragmentation_risk, fragmentation_count, contract_risk_score, primary_organ, primary_contract_type, municipality, total_amount, total_grants, menjometre_score";
@@ -63,6 +63,7 @@ async function getContractsRankingData(params: Awaited<Props["searchParams"]>) {
     .from("entities")
     .select(COLUMNS, { count: "planned" })
     .gt("total_contracts", 0)
+    .gte("total_contract_amount", 1000)
     .eq("is_anonymized", false);
 
   // Search filter
@@ -85,7 +86,7 @@ async function getContractsRankingData(params: Awaited<Props["searchParams"]>) {
   }
 
   // Sort
-  const ascending = order === "asc";
+  const ascending = false;
   dbQuery = dbQuery.order(sort, { ascending });
 
   // Pagination
@@ -111,8 +112,8 @@ async function getFilteredContractsRankingData(params: Awaited<Props["searchPara
   const supabase = createServerClient();
   const page = parseInt(params.page ?? "1", 10);
   const sort = params.sort ?? "total_contract_amount";
-  const order = params.order ?? "desc";
-  const ascending = order === "asc";
+  const order = "desc";
+  const ascending = false;
   const offset = (page - 1) * PAGE_SIZE;
 
   const rpcSort = sort === "total_contracts" ? "total_contracts" : sort === "name" ? "name" : "total_amount";
@@ -257,7 +258,7 @@ export default async function ContractesPage({ searchParams }: Props) {
           currentPage={rankingData.page}
           totalPages={rankingData.totalPages}
           currentSort={params.sort ?? "total_contract_amount"}
-          currentOrder={(params.order as "asc" | "desc") ?? "desc"}
+          currentOrder={"desc"}
           currentQuery={params.q ?? ""}
         />
       </main>
