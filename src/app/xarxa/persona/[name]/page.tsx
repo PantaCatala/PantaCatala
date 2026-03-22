@@ -83,6 +83,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${displayName} — ${entities.length} entitats, ${formatEuros(totalPublicFunds)} en fons públics`,
     description: `${displayName} apareix a ${entities.length} entitats receptores de fons públics.`,
+    robots: { index: false, follow: false },
   };
 }
 
