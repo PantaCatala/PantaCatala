@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { formatEuros } from "@/lib/utils";
+import { formatEuros, getScoreCategory } from "@/lib/utils";
 import type { Entity } from "@/types";
 
 interface ContractsRankingTableProps {
@@ -17,6 +17,7 @@ interface ContractsRankingTableProps {
 }
 
 const SORTABLE_COLUMNS = [
+  { key: "menjometre_score", label: "Score", center: true },
   { key: "total_contract_amount", label: "Import" },
   { key: "total_contracts", label: "Contractes" },
   { key: "name", label: "Entitat" },
@@ -46,9 +47,8 @@ export function ContractsRankingTable({
   }
 
   function handleSort(column: string) {
-    const newOrder =
-      currentSort === column && currentOrder === "desc" ? "asc" : "desc";
-    updateParams({ sort: column, order: newOrder, page: "1" });
+    // Always sort descending (highest first) — no ascending option
+    updateParams({ sort: column, order: "desc", page: "1" });
   }
 
   const startRank = (currentPage - 1) * PAGE_SIZE;
@@ -107,6 +107,27 @@ export function ContractsRankingTable({
               >
                 <td className="px-3 py-2.5 text-foreground-subtle tabular-nums">
                   {startRank + index + 1}
+                </td>
+                <td className="px-2 py-2.5 text-center">
+                  {entity.menjometre_score > 0 ? (() => {
+                    const cat = getScoreCategory(entity.menjometre_score);
+                    const colorMap: Record<string, string> = {
+                      baix: "bg-green-500/15 text-green-700",
+                      moderat: "bg-yellow-500/15 text-yellow-700",
+                      alt: "bg-orange-500/15 text-orange-700",
+                      "molt-alt": "bg-red-500/15 text-red-700",
+                    };
+                    return (
+                      <span
+                        className={`inline-block text-[10px] font-semibold tabular-nums px-2 py-0.5 rounded-full ${colorMap[cat.key] ?? ""}`}
+                        title={cat.labelCa}
+                      >
+                        {entity.menjometre_score.toFixed(0)}
+                      </span>
+                    );
+                  })() : (
+                    <span className="text-foreground-subtle text-[10px]">—</span>
+                  )}
                 </td>
                 <td className="px-3 py-2.5 tabular-nums">
                   {formatEuros(entity.total_contract_amount)}

@@ -105,8 +105,9 @@ export interface Entity {
   last_grant_year: number | null;
   menjometre_score: number;
   score_volume: number;
-  score_concentration: number;
-  score_recurrence: number;
+  score_frequency: number;
+  score_concentration: number | null;
+  score_recurrence: number | null;
   score_dominance: number;
   score_accountability: number | null;
   accountability_ratio: number | null;
@@ -179,6 +180,10 @@ export interface Entity {
   exec_comp_to_grants_pct: number | null;
   total_contracts: number;
   total_contract_amount: number;
+  total_credits: number;
+  total_credit_amount: number;
+  total_convenis: number;
+  total_conveni_amount: number;
   total_public_funds: number;
   sole_source_count: number;
   sole_source_amount: number;
@@ -233,6 +238,7 @@ export interface Grant {
   is_state_aid: boolean;
   state_aid_mechanism: string | null;
   eu_reference: string | null;
+  is_credit: boolean;
   is_premsa: boolean;
   superseded: boolean;
   created_at: string;
@@ -259,6 +265,34 @@ export interface EntityYearlyStats {
   purposes: string[];
   contract_count: number;
   contract_amount: number;
+}
+
+export interface Conveni {
+  id: string;
+  entity_id: string;
+  entity_slug: string | null;
+  conveni_number: string | null;
+  title: string | null;
+  purpose: string | null;
+  category: string | null;
+  section_code: string | null;
+  section: string | null;
+  signatory_department: string | null;
+  signatory_local_entities: string | null;
+  signatory_others: string | null;
+  aoc_codes: string | null;
+  amount_generalitat: number | null;
+  amount_local: number | null;
+  amount_other: number | null;
+  amount_total: number | null;
+  signature_date: string | null;
+  signature_year: number | null;
+  expiry_date: string | null;
+  is_active: boolean | null;
+  is_renewable: boolean | null;
+  document_url: string | null;
+  source_dataset: string;
+  created_at: string;
 }
 
 export interface Contract {
@@ -308,10 +342,24 @@ export interface DataSyncLog {
   error_message: string | null;
 }
 export interface ExecutiveCompensation {
-  person_name: string;
   position: string;
   annual_compensation: number;
-  grant_description: string | null;
+  min_year: number | null;
+  max_year: number | null;
+  record_count: number;
+}
+
+export interface NetworkConnection {
+  id: string;
+  connection_type: string;
+  detail: string;
+  strength: number;
+  related_entity: {
+    slug: string;
+    name: string;
+    menjometre_score: number;
+    total_public_funds: number;
+  };
 }
 
 export interface BormeAdminSpan {

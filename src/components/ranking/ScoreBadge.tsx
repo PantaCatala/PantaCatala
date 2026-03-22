@@ -19,7 +19,7 @@ const colorMap = {
   "molt-alt": "bg-score-molt-alt/8 text-score-molt-alt border-score-molt-alt/20",
 };
 
-export function ScoreBadge({ score, size = "md", showLabel = true }: ScoreBadgeProps) {
+export function ScoreBadge({ score, size = "md", showLabel = false }: ScoreBadgeProps) {
   const category = getScoreCategory(score);
 
   return (

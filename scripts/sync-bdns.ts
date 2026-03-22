@@ -18,6 +18,7 @@
  */
 
 import { createClient } from "@supabase/supabase-js";
+import { remapSlugsToExistingCifs } from "./lib/entity-resolver";
 import { config } from "dotenv";
 
 config({ path: ".env.local" });
@@ -159,6 +160,16 @@ function slugify(name: string): string {
  * NIF format: 8 digits + letter, or letter + 7 digits + letter (CIF).
  * Foreign IDs may have different formats (e.g. IT06290080727).
  */
+/**
+ * Check if a beneficiary name looks like a natural person with a partially
+ * anonymized NIF (e.g. "***8736** MERINO BLAZQUEZ AINHOA").
+ * These are individual grant recipients — not relevant for detecting
+ * concentration patterns and a GDPR risk to publish.
+ */
+function isAnonymizedPerson(name: string): boolean {
+  return /\*{2,}/.test(name);
+}
+
 function parseBeneficiario(raw: string): { cif: string | null; name: string } {
   if (!raw || !raw.trim()) return { cif: null, name: "Desconegut" };
 
@@ -188,7 +199,9 @@ function parseBeneficiario(raw: string): { cif: string | null; name: string } {
 }
 
 function mapBDNSToGrant(record: BDNSConcesion, entitySlug: string, cif: string | null) {
-  const amount = record.importe;
+  // Use importe (loan principal) for all records, matching subvencions.cat display
+  // Fallback to ayudaEquivalente when importe is 0/null (some BDNS préstamos)
+  const amount = record.importe > 0 ? record.importe : (record.ayudaEquivalente || 0);
   if (!amount || amount <= 0) return null;
 
   const grantYear = record.fechaConcesion
@@ -207,6 +220,7 @@ function mapBDNSToGrant(record: BDNSConcesion, entitySlug: string, cif: string |
     bdns_code: record.numeroConvocatoria || null,
     convocatoria: record.convocatoria || null,
     source_dataset: "bdns_concesiones",
+    is_credit: /INSTITUT CATAL.*FINANCES/i.test(record.nivel3 || ""),
   };
 }
 
@@ -260,102 +274,134 @@ async function updateSyncLog(
 async function upsertEntities(records: BDNSConcesion[]) {
   const entityMap = new Map<string, ReturnType<typeof mapBDNSToEntity>>();
 
+  let skippedPersons = 0;
   for (const record of records) {
     const { cif, name } = parseBeneficiario(record.beneficiario);
+
+    // Skip natural persons with partially anonymized NIFs (GDPR)
+    if (isAnonymizedPerson(name)) {
+      skippedPersons++;
+      continue;
+    }
+
     const entity = mapBDNSToEntity(name, cif);
 
-    if (!entityMap.has(entity.slug)) {
-      entityMap.set(entity.slug, entity);
-    } else if (cif && !entityMap.get(entity.slug)!.cif) {
-      // Prefer records that have a CIF
-      entityMap.get(entity.slug)!.cif = cif;
+    // CIF-first: use CIF as key when available, slug as fallback
+    const entityKey = entity.cif || entity.slug;
+    const existing = entityMap.get(entityKey);
+    if (!existing) {
+      entityMap.set(entityKey, entity);
+    } else {
+      // Enrich: prefer CIF if current entry doesn't have one
+      if (cif && !existing.cif) existing.cif = cif;
     }
   }
 
+  if (skippedPersons > 0) console.log(`  Skipped ${skippedPersons} natural persons (anonymized NIF)`);
+
   const entities = Array.from(entityMap.values());
 
-  // Upsert in chunks of 500
-  for (let i = 0; i < entities.length; i += 500) {
-    const chunk = entities.slice(i, i + 500);
+  // Cross-batch CIF lookup: remap slugs to match existing DB entities by CIF
+  const remapped = await remapSlugsToExistingCifs(entities, supabase);
+  if (remapped > 0) console.log(`  Remapped ${remapped} entities to existing CIF slugs`);
 
+  const withCif = entities.filter((e) => e.cif);
+  const withoutCif = entities.filter((e) => !e.cif);
+
+  // Upsert entities WITH CIF — CIF is the identity
+  for (let i = 0; i < withCif.length; i += 500) {
+    const chunk = withCif.slice(i, i + 500);
     const { error } = await supabase.from("entities").upsert(
-      chunk.map((e) => ({
-        slug: e.slug,
-        name: e.name,
-        ...(e.cif ? { cif: e.cif } : {}),
-      })),
-      { onConflict: "slug", ignoreDuplicates: false }
+      chunk.map((e) => ({ slug: e.slug, name: e.name, cif: e.cif })),
+      { onConflict: "cif", ignoreDuplicates: false }
     );
-
     if (error) {
-      if (
-        error.message.includes("idx_entities_cif_unique") ||
-        error.message.includes("duplicate key")
-      ) {
-        // CIF conflict: upsert one-by-one, skipping CIF on conflict
-        for (const entity of chunk) {
-          const { error: singleErr } = await supabase.from("entities").upsert(
-            { slug: entity.slug, name: entity.name },
-            { onConflict: "slug" }
-          );
-          if (singleErr) {
-            console.error(`  Entity upsert single error:`, singleErr.message);
+      // Slug conflict: entity exists with different slug but same CIF
+      if (error.message.includes("entities_slug_key") || error.message.includes("duplicate key")) {
+        for (const e of chunk) {
+          // Update by CIF, keeping existing slug
+          const { error: updateErr } = await supabase.from("entities")
+            .update({ name: e.name })
+            .eq("cif", e.cif!);
+          if (updateErr) {
+            // CIF not in DB yet — insert with slug
+            await supabase.from("entities").upsert(
+              { slug: e.slug, name: e.name, cif: e.cif },
+              { onConflict: "slug", ignoreDuplicates: false }
+            );
           }
         }
       } else {
-        console.error(`  Entity upsert error (chunk ${i}):`, error.message);
+        console.error(`  Entity upsert (CIF) error:`, error.message);
       }
     }
   }
 
-  // Second pass: update CIF where it's currently null
-  for (const entity of entities) {
-    if (entity.cif) {
-      await supabase
-        .from("entities")
-        .update({ cif: entity.cif })
-        .eq("slug", entity.slug)
-        .is("cif", null);
-    }
+  // Upsert entities WITHOUT CIF — slug is the identity
+  for (let i = 0; i < withoutCif.length; i += 500) {
+    const chunk = withoutCif.slice(i, i + 500);
+    const { error } = await supabase.from("entities").upsert(
+      chunk.map((e) => ({ slug: e.slug, name: e.name })),
+      { onConflict: "slug", ignoreDuplicates: false }
+    );
+    if (error) console.error(`  Entity upsert (slug) error:`, error.message);
   }
 
   return entities.length;
 }
 
 async function insertGrants(records: BDNSConcesion[]) {
-  // Build slug → id mapping
+  // Build CIF → entity and slug → entity mappings
+  const cifSet = new Set<string>();
   const slugSet = new Set<string>();
   const parsedRecords: { record: BDNSConcesion; slug: string; cif: string | null }[] = [];
 
   for (const record of records) {
     const { cif, name } = parseBeneficiario(record.beneficiario);
+
+    // Skip natural persons with partially anonymized NIFs (GDPR)
+    if (isAnonymizedPerson(name)) continue;
+
     const slug = slugify(name);
     slugSet.add(slug);
+    if (cif) cifSet.add(cif);
     parsedRecords.push({ record, slug, cif });
   }
 
-  const slugs = Array.from(slugSet);
-  const slugToId = new Map<string, string>();
-
-  for (let i = 0; i < slugs.length; i += 200) {
-    const chunk = slugs.slice(i, i + 200);
-    const { data: entityRows } = await supabase
-      .from("entities")
-      .select("id, slug")
-      .in("slug", chunk);
-
-    for (const e of entityRows ?? []) {
-      slugToId.set(e.slug, e.id);
+  // CIF-first entity lookup
+  const cifToEntity = new Map<string, { id: string; slug: string }>();
+  const cifs = Array.from(cifSet);
+  for (let i = 0; i < cifs.length; i += 200) {
+    const chunk = cifs.slice(i, i + 200);
+    const { data } = await supabase.from("entities").select("id, slug, cif").in("cif", chunk);
+    for (const e of data ?? []) {
+      if (e.cif) cifToEntity.set(e.cif, { id: e.id, slug: e.slug });
     }
+  }
+
+  // Slug fallback for entities without CIF
+  const slugToId = new Map<string, string>();
+  const slugsWithoutCif = Array.from(slugSet).filter(
+    (s) => !parsedRecords.some((r) => r.slug === s && r.cif && cifToEntity.has(r.cif))
+  );
+  for (let i = 0; i < slugsWithoutCif.length; i += 200) {
+    const chunk = slugsWithoutCif.slice(i, i + 200);
+    const { data } = await supabase.from("entities").select("id, slug").in("slug", chunk);
+    for (const e of data ?? []) slugToId.set(e.slug, e.id);
   }
 
   const grants = parsedRecords
     .map(({ record, slug, cif }) => mapBDNSToGrant(record, slug, cif))
     .filter((g): g is NonNullable<typeof g> => g !== null)
-    .map((g) => ({
-      ...g,
-      entity_id: slugToId.get(g.entity_slug) || null,
-    }));
+    .map((g) => {
+      // CIF-first: use canonical entity from CIF lookup
+      const byCif = g.cif ? cifToEntity.get(g.cif) : null;
+      return {
+        ...g,
+        entity_id: byCif?.id || slugToId.get(g.entity_slug) || null,
+        entity_slug: byCif?.slug || g.entity_slug, // Use canonical slug
+      };
+    });
 
   // Deduplicate in memory: entity_slug|bdns_code|amount|department
   const seen = new Set<string>();
