@@ -46,9 +46,14 @@ function getWarning(key: string, value: number, entity: Entity): string | undefi
   }
 }
 
-/** Check if entity type is subject to Art. 322-15 CCCat accountability */
+/** Check if entity type is subject to Art. 322-15 CCCat accountability.
+ *  Only applies to associations/foundations (CIF prefix G, F, R, Q, S),
+ *  NOT private companies (A=SA, B=SL, etc.) */
 function isAccountabilityApplicable(entity: Entity): boolean {
-  return entity.score_accountability != null;
+  if (entity.score_accountability == null) return false;
+  if (!entity.cif) return false;
+  const prefix = entity.cif.charAt(0);
+  return ['G', 'F', 'R', 'Q', 'S'].includes(prefix);
 }
 
 export function ScoreBreakdown({ entity }: { entity: Entity }) {
