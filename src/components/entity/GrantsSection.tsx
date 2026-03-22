@@ -118,7 +118,7 @@ export function GrantsSection({
                   <th className="pb-2 pr-4" title="Quan es va concedir oficialment, no quan es van rebre els fons">Data concessio</th>
                   <th className="pb-2 pr-4">Import</th>
                   <th className="pb-2 pr-4">Organ concedent</th>
-                  <th className="pb-2 pr-4">Finalitat</th>
+                  <th className="pb-2 pr-4">Convocatòria</th>
                   <th className="pb-2 w-8" title="Link a la convocatòria oficial (DOGC o BDNS)">Font</th>
                 </tr>
               </thead>
@@ -143,8 +143,15 @@ export function GrantsSection({
                         <span className="truncate block">{g.department}</span>
                         {sourceLine && <span className="block text-[9px] text-foreground-subtle/50 tabular-nums">{sourceLine}</span>}
                       </td>
-                      <td className="py-2.5 pr-4 text-foreground-muted truncate max-w-48">
-                        {g.purpose ?? g.sub_purpose ?? "-"}
+                      <td className="py-2.5 pr-4 text-foreground-muted max-w-72">
+                        {g.convocatoria ? (
+                          <>
+                            <span className="block text-xs leading-snug line-clamp-2">{g.convocatoria}</span>
+                            {g.raisc_clau && <span className="block text-[9px] text-foreground-subtle/50 tabular-nums mt-0.5">{g.raisc_clau}</span>}
+                          </>
+                        ) : (
+                          <span className="truncate block">{g.purpose ?? g.sub_purpose ?? "-"}</span>
+                        )}
                       </td>
                       <td className="py-2.5 text-center whitespace-nowrap">
                         {url && (
@@ -175,9 +182,11 @@ export function GrantsSection({
               const sourceLine = getSourceLine(g);
               return (
                 <div key={g.id} className="glass-subtle p-3 space-y-1.5">
-                  {(g.purpose || g.sub_purpose) && (
+                  {g.convocatoria ? (
+                    <p className="text-xs font-medium line-clamp-2 leading-snug">{g.convocatoria}</p>
+                  ) : (g.purpose || g.sub_purpose) ? (
                     <p className="text-xs font-medium truncate">{g.purpose ?? g.sub_purpose}</p>
-                  )}
+                  ) : null}
                   <div className="flex justify-between items-baseline">
                     <span className="text-xs text-foreground-muted tabular-nums">
                       {g.grant_date ? new Date(g.grant_date).toLocaleDateString("ca-ES", { day: "2-digit", month: "2-digit", year: "numeric" }) : g.grant_year ?? "-"}

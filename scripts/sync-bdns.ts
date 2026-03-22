@@ -19,6 +19,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { remapSlugsToExistingCifs } from "./lib/entity-resolver";
+import { execSync } from "child_process";
 import { config } from "dotenv";
 
 config({ path: ".env.local" });
@@ -27,6 +28,47 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
+
+/**
+ * Load all bdns_codes that already exist in RAISC grants.
+ * Used to skip BDNS grants that are duplicates of RAISC.
+ * This avoids the need for post-import reconciliation.
+ */
+async function loadRaiscBdnsCodes(): Promise<Set<string>> {
+  console.log("Loading RAISC bdns_codes for dedup...");
+  try {
+    const result = execSync(
+      `docker exec supabase_db_Menjometre psql -U postgres -t -A -c "SELECT DISTINCT bdns_code FROM grants WHERE source_dataset = 'raisc_concessions' AND bdns_code IS NOT NULL;"`,
+      { maxBuffer: 200 * 1024 * 1024 } // 200MB buffer for ~1.3M codes
+    ).toString();
+    const codes = new Set(result.split("\n").filter(Boolean));
+    console.log(`  Loaded ${codes.size.toLocaleString()} RAISC bdns_codes`);
+    return codes;
+  } catch {
+    console.warn("  WARNING: Could not load RAISC bdns_codes via Docker. Falling back to PostgREST (slower)...");
+    // Fallback: load via PostgREST with cursor pagination
+    const codes = new Set<string>();
+    let lastCode = "";
+    while (true) {
+      const { data } = await supabase
+        .from("grants")
+        .select("bdns_code")
+        .eq("source_dataset", "raisc_concessions")
+        .not("bdns_code", "is", null)
+        .gt("bdns_code", lastCode)
+        .order("bdns_code", { ascending: true })
+        .limit(1000);
+      if (!data || data.length === 0) break;
+      for (const r of data) if (r.bdns_code) codes.add(r.bdns_code);
+      lastCode = data[data.length - 1].bdns_code;
+    }
+    console.log(`  Loaded ${codes.size.toLocaleString()} RAISC bdns_codes (via PostgREST)`);
+    return codes;
+  }
+}
+
+// Global set — loaded once at startup
+let raiscBdnsCodes: Set<string> = new Set();
 
 // ============================================================
 // BDNS API types
@@ -284,6 +326,11 @@ async function upsertEntities(records: BDNSConcesion[]) {
       continue;
     }
 
+    // Skip grants already covered by RAISC (dedup by bdns_code)
+    if (record.codConcesion && raiscBdnsCodes.has(String(record.codConcesion))) {
+      continue; // RAISC has this grant — don't create entity for it
+    }
+
     const entity = mapBDNSToEntity(name, cif);
 
     // CIF-first: use CIF as key when available, slug as fallback
@@ -361,6 +408,9 @@ async function insertGrants(records: BDNSConcesion[]) {
 
     // Skip natural persons with partially anonymized NIFs (GDPR)
     if (isAnonymizedPerson(name)) continue;
+
+    // Skip grants already covered by RAISC (dedup by bdns_code)
+    if (record.codConcesion && raiscBdnsCodes.has(String(record.codConcesion))) continue;
 
     const slug = slugify(name);
     slugSet.add(slug);
@@ -569,6 +619,9 @@ async function main() {
       console.log(`Resuming from page ${startPage} (offset ${lastSync.last_offset})`);
     }
   }
+
+  // Load RAISC bdns_codes for pre-import dedup (skip grants already in RAISC)
+  raiscBdnsCodes = await loadRaiscBdnsCodes();
 
   const syncId = await createSyncLog();
   console.log(`Sync ID: ${syncId}`);

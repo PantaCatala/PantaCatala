@@ -172,68 +172,62 @@ export function AccountabilitySection({ entity, financials }: AccountabilitySect
         </div>
       )}
 
-      {/* Yearly Financial Table */}
-      {financials.length > 0 && (
-        <div className="max-h-48 overflow-y-auto">
-          <table className="w-full text-xs">
-            <thead className="sticky top-0 bg-white/80 backdrop-blur-sm">
-              <tr className="text-foreground-subtle text-left">
-                <th className="py-1 pr-3 font-medium">Any</th>
-                <th className="py-1 pr-3 font-medium text-right">
-                  <span className="group/tooltip relative cursor-help">
-                    Grau dep.
-                    <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute bottom-full right-0 mb-2 w-56 glass-subtle p-3 text-xs text-foreground-muted z-50 shadow-lg tooltip-arrow text-left font-normal">
-                      % dels ingressos totals que provenen de subvencions públiques (posició 21700 / ingressos totals)
-                    </span>
-                  </span>
-                </th>
-                <th className="py-1 pr-3 font-medium text-right">
-                  <span className="group/tooltip relative cursor-help">
-                    Cost pers.
-                    <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute bottom-full right-0 mb-2 w-56 glass-subtle p-3 text-xs text-foreground-muted z-50 shadow-lg tooltip-arrow text-left font-normal">
-                      Cost de personal: % dels ingressos totals destinat a despeses de personal (posició 26200 / ingressos totals)
-                    </span>
-                  </span>
-                </th>
-                <th className="py-1 font-medium text-right">
-                  <span className="group/tooltip relative cursor-help">
-                    Ingressos
-                    <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute bottom-full right-0 mb-2 w-56 glass-subtle p-3 text-xs text-foreground-muted z-50 shadow-lg tooltip-arrow text-left font-normal">
-                      Ingressos totals: suma d&apos;ingressos per activitats (posició 20500) i subvencions oficials (posició 21700)
-                    </span>
-                  </span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="text-foreground-muted">
-              {[...financials].reverse().map((f) => (
-                <tr key={f.year} className="border-t border-white/20">
-                  <td className="py-1 pr-3 tabular-nums">{f.year}</td>
-                  <td className="py-1 pr-3 text-right tabular-nums">
-                    {f.grant_dependency_pct != null ? (
-                      <span className={pctTextColor(f.grant_dependency_pct, depThresholds)}>
-                        {formatPct(f.grant_dependency_pct)}
+      {/* Yearly Financial Table — only show rows from official accounts (soda_comptes_anuals) */}
+      {(() => {
+        const officialFinancials = financials.filter(f => f.source === "soda_comptes_anuals");
+        if (officialFinancials.length === 0) return null;
+        return (
+          <div>
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-foreground-subtle text-left">
+                  <th className="py-1 pr-3 font-medium">Any</th>
+                  <th className="py-1 pr-3 font-medium text-right">
+                    <span className="group/tooltip relative cursor-help">
+                      Grau dep.
+                      <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute top-full right-0 mt-1 w-56 glass-subtle p-3 text-xs text-foreground-muted z-50 shadow-lg text-left font-normal">
+                        % dels ingressos totals que provenen de subvencions públiques
                       </span>
-                    ) : "—"}
-                  </td>
-                  <td className="py-1 pr-3 text-right tabular-nums">
-                    {f.personnel_cost_pct != null ? (
-                      <span className={pctTextColor(f.personnel_cost_pct, perThresholds)}>
-                        {formatPct(f.personnel_cost_pct)}
+                    </span>
+                  </th>
+                  <th className="py-1 pr-3 font-medium text-right">
+                    <span className="group/tooltip relative cursor-help">
+                      Cost pers.
+                      <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute top-full right-0 mt-1 w-56 glass-subtle p-3 text-xs text-foreground-muted z-50 shadow-lg text-left font-normal">
+                        % dels ingressos totals destinat a despeses de personal
                       </span>
-                    ) : "—"}
-                  </td>
-                  <td className="py-1 text-right tabular-nums">
-                    {f.revenue != null || f.grant_income != null
-                      ? formatEuros((f.revenue ?? 0) + (f.grant_income ?? 0))
-                      : "—"}
-                  </td>
+                    </span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody className="text-foreground-muted">
+                {[...officialFinancials].reverse().map((f) => (
+                  <tr key={f.year} className="border-t border-white/20">
+                    <td className="py-1 pr-3 tabular-nums">{f.year}</td>
+                    <td className="py-1 pr-3 text-right tabular-nums">
+                      {f.grant_dependency_pct != null ? (
+                        <span className={pctTextColor(f.grant_dependency_pct, depThresholds)}>
+                          {formatPct(f.grant_dependency_pct)}
+                        </span>
+                      ) : "—"}
+                    </td>
+                    <td className="py-1 pr-3 text-right tabular-nums">
+                      {f.personnel_cost_pct != null ? (
+                        <span className={pctTextColor(f.personnel_cost_pct, perThresholds)}>
+                          {formatPct(f.personnel_cost_pct)}
+                        </span>
+                      ) : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="text-[9px] text-foreground-subtle/60 mt-1">
+              Font: Comptes anuals dipositats al REJC (Registre d&apos;Entitats Jurídiques)
+            </p>
+          </div>
+        );
+      })()}
 
       {/* Documents Publics */}
       {((entity.registry_id_entitat && entity.files_accounts) || (entity.in_official_registry && entity.cif)) && (

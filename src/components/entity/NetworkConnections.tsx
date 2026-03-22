@@ -24,8 +24,10 @@ interface NetworkConnectionsProps {
 
 const TYPE_LABELS: Record<string, string> = {
   shared_person: "Responsables compartits",
-  shared_domain: "Domini compartit",
-  supernode_cluster: "Cluster supernodes",
+  shared_funder: "Finançador comú",
+  sole_source_repeat: "Contractes directes recurrents",
+  shared_domain: "Domini web compartit",
+  supernode_cluster: "Grup d'entitats vinculades",
 };
 
 export function NetworkConnections({ connections, centralEntity }: NetworkConnectionsProps) {
