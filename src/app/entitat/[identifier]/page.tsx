@@ -332,7 +332,7 @@ async function getEntityData(
     entity.fragmentation_count = Number(contractStats.fragmentation_count);
     entity.first_contract_year = contractStats.first_contract_year;
     entity.last_contract_year = contractStats.last_contract_year;
-    entity.total_public_funds = entity.total_amount + entity.total_contract_amount + (entity.total_credit_amount || 0) + (entity.total_conveni_amount || 0);
+    entity.total_public_funds = entity.total_amount + entity.total_contract_amount + (entity.total_credit_amount || 0);
   }
 
   // Use precomputed counts when no filters; exact PostgREST count when filtered
@@ -699,51 +699,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
           </div>
         )}
 
-        {/* 16b. Convenis table */}
-        {conveniRows && conveniRows.length > 0 && (
-          <div className="card-dossier grain p-6">
-            <h3 className="text-lg mb-1" style={{ fontFamily: "var(--font-heading)" }}>
-              Convenis de col·laboració
-            </h3>
-            <p className="text-xs text-foreground-muted mb-4">
-              {entity.total_convenis} convenis · {formatEuros(entity.total_conveni_amount)}
-            </p>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-white/20 text-foreground-subtle uppercase tracking-[0.1em]">
-                    <th className="text-left py-2 px-2">Any</th>
-                    <th className="text-right py-2 px-2">Import</th>
-                    <th className="text-left py-2 px-2">Objecte</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {conveniRows.map((cv: { id: string; title: string | null; amount_total: number | null; signature_year: number | null; signatory_department: string | null; document_url: string | null }) => (
-                    <tr key={cv.id} className="border-t border-white/10">
-                      <td className="py-2 px-2 tabular-nums">{cv.signature_year ?? "—"}</td>
-                      <td className="py-2 px-2 tabular-nums text-right">{cv.amount_total ? formatEurosExact(cv.amount_total) : "—"}</td>
-                      <td className="py-2 px-2 text-foreground-muted">
-                        <span className="line-clamp-2">
-                          {cv.document_url ? (
-                            <a href={cv.document_url} target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">{cv.title || cv.signatory_department || "—"}</a>
-                          ) : (cv.title || cv.signatory_department || "—")}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {entity.total_convenis > 50 && (
-                <p className="mt-2 text-xs text-foreground-subtle">
-                  Mostrant els 50 convenis de major import (de {entity.total_convenis} totals)
-                </p>
-              )}
-            </div>
-            <p className="mt-3 text-[10px] text-foreground-subtle italic">
-              Dades extretes del <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Convenis-de-col-laboraci-i-cooperaci-de-la-General/exh2-diuf" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">Portal de dades obertes</a>. Acords de cooperació amb la Generalitat de Catalunya. Poden contenir dades incompletes.
-            </p>
-          </div>
-        )}
+        {/* 16b. Convenis — data in DB only, not shown in UI */}
 
         {/* 17. Share Card */}
         <div className="glass-subtle p-8 glass-in">
