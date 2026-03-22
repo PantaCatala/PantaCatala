@@ -160,6 +160,16 @@ function slugify(name: string): string {
  * NIF format: 8 digits + letter, or letter + 7 digits + letter (CIF).
  * Foreign IDs may have different formats (e.g. IT06290080727).
  */
+/**
+ * Check if a beneficiary name looks like a natural person with a partially
+ * anonymized NIF (e.g. "***8736** MERINO BLAZQUEZ AINHOA").
+ * These are individual grant recipients — not relevant for detecting
+ * concentration patterns and a GDPR risk to publish.
+ */
+function isAnonymizedPerson(name: string): boolean {
+  return /\*{2,}/.test(name);
+}
+
 function parseBeneficiario(raw: string): { cif: string | null; name: string } {
   if (!raw || !raw.trim()) return { cif: null, name: "Desconegut" };
 
@@ -264,8 +274,16 @@ async function updateSyncLog(
 async function upsertEntities(records: BDNSConcesion[]) {
   const entityMap = new Map<string, ReturnType<typeof mapBDNSToEntity>>();
 
+  let skippedPersons = 0;
   for (const record of records) {
     const { cif, name } = parseBeneficiario(record.beneficiario);
+
+    // Skip natural persons with partially anonymized NIFs (GDPR)
+    if (isAnonymizedPerson(name)) {
+      skippedPersons++;
+      continue;
+    }
+
     const entity = mapBDNSToEntity(name, cif);
 
     // CIF-first: use CIF as key when available, slug as fallback
@@ -278,6 +296,8 @@ async function upsertEntities(records: BDNSConcesion[]) {
       if (cif && !existing.cif) existing.cif = cif;
     }
   }
+
+  if (skippedPersons > 0) console.log(`  Skipped ${skippedPersons} natural persons (anonymized NIF)`);
 
   const entities = Array.from(entityMap.values());
 
@@ -338,6 +358,10 @@ async function insertGrants(records: BDNSConcesion[]) {
 
   for (const record of records) {
     const { cif, name } = parseBeneficiario(record.beneficiario);
+
+    // Skip natural persons with partially anonymized NIFs (GDPR)
+    if (isAnonymizedPerson(name)) continue;
+
     const slug = slugify(name);
     slugSet.add(slug);
     if (cif) cifSet.add(cif);
