@@ -264,7 +264,7 @@ async function getEntityData(
     // ICF credits (grants with is_credit = true)
     supabase
       .from("grants")
-      .select("id, amount, grant_year, department, purpose, raisc_code, convocatoria")
+      .select("id, amount, grant_year, department, purpose, raisc_code, convocatoria, regulatory_url_ca")
       .eq("entity_id", entity.id)
       .eq("is_credit", true)
       .not("superseded", "is", true)
@@ -677,7 +677,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
                   </tr>
                 </thead>
                 <tbody>
-                  {creditGrants.map((c: { id: string; amount: number; grant_year: number | null; department: string; purpose: string | null; raisc_code: string | null; convocatoria: string | null }) => (
+                  {creditGrants.map((c: { id: string; amount: number; grant_year: number | null; department: string; purpose: string | null; raisc_code: string | null; convocatoria: string | null; regulatory_url_ca: string | null }) => (
                     <tr key={c.id} className="border-t border-white/10">
                       <td className="py-2 px-2 tabular-nums whitespace-nowrap">{c.grant_year ?? "—"}</td>
                       <td className="py-2 px-2 text-foreground-muted">{c.department}</td>
@@ -686,7 +686,11 @@ export default async function EntityPage({ params, searchParams }: Props) {
                         <span className="ml-1.5 text-[9px] text-amber-700 bg-amber-100 px-1 py-0.5 rounded">Préstec</span>
                       </td>
                       <td className="py-2 px-2 text-foreground-muted">
-                        <span className="line-clamp-2 text-[11px]">{c.convocatoria || c.purpose || c.raisc_code || "—"}</span>
+                        <span className="line-clamp-2 text-[11px]">
+                          {c.regulatory_url_ca ? (
+                            <a href={c.regulatory_url_ca} target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">{c.convocatoria || c.purpose || c.raisc_code || "—"}</a>
+                          ) : (c.convocatoria || c.purpose || c.raisc_code || "—")}
+                        </span>
                       </td>
                     </tr>
                   ))}
