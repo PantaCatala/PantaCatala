@@ -30,7 +30,7 @@ async function getStats() {
     }>(),
     supabase
       .from("entities")
-      .select("id, slug, name, cif, total_amount, total_grants, menjometre_score, municipality")
+      .select("id, slug, name, cif, total_amount, total_grants, total_contracts, total_public_funds, menjometre_score, municipality")
       .gt("total_amount", 0)
       .eq("is_anonymized", false)
       .eq("is_person", false)
@@ -38,7 +38,7 @@ async function getStats() {
       .limit(5),
     supabase
       .from("entities")
-      .select("id, slug, name, cif, total_amount, total_grants, menjometre_score, municipality")
+      .select("id, slug, name, cif, total_amount, total_grants, total_contracts, total_public_funds, menjometre_score, municipality")
       .gt("menjometre_score", 0)
       .eq("is_anonymized", false)
       .eq("is_person", false)
@@ -109,7 +109,9 @@ function GrantEntityRow({ entity, index, showScore }: { entity: Entity; index: n
           {entity.name}
         </p>
         <p className="text-xs text-foreground-subtle mt-0.5">
-          {formatEuros(entity.total_amount)} · {entity.total_grants} subvencions
+          {formatEuros(entity.total_public_funds || entity.total_amount)}
+          {entity.total_grants > 0 && ` · ${entity.total_grants} subv.`}
+          {entity.total_contracts > 0 && ` · ${entity.total_contracts} contr.`}
           {entity.municipality && ` · ${entity.municipality}`}
         </p>
       </div>

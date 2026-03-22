@@ -6,6 +6,7 @@
  */
 
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { remapSlugsToExistingCifs } from "./entity-resolver";
 
 // ============================================================
 // Types
@@ -98,6 +99,7 @@ export interface MappedGrant {
   is_state_aid: boolean;
   state_aid_mechanism: string | null;
   eu_reference: string | null;
+  is_credit: boolean;
 }
 
 // ============================================================
@@ -298,6 +300,7 @@ export function mapToGrant(row: RaiscRow, entitySlug: string): MappedGrant | nul
     is_state_aid: row.ajut_d_estat === "Si" || row.ajut_d_estat === "SI" || row.ajut_d_estat === "Sí",
     state_aid_mechanism: row.ajut_d_estat_mecanisme_d_autoritzaci_ || null,
     eu_reference: row.ajut_d_estat_refer_ncia_ue || null,
+    is_credit: row.finalitat_rais === "CRÈDIT OFICIAL I SUPORT FINANCER",
   };
 }
 
@@ -392,6 +395,10 @@ export async function upsertEntitiesBatch(
   }
 
   const uniqueByCif = Array.from(cifMap.values());
+
+  // Cross-batch CIF lookup: remap slugs to match existing DB entities
+  const remapped = await remapSlugsToExistingCifs(uniqueByCif, supabase);
+  if (remapped > 0) console.log(`  Remapped ${remapped} entities to existing CIF slugs`);
 
   // Upsert entities WITH CIF — CIF is the identity
   for (let i = 0; i < uniqueByCif.length; i += 500) {

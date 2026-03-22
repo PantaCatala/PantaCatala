@@ -351,7 +351,7 @@ export default async function RankingPage({ searchParams }: Props) {
 
         <div className="mb-6 mt-4">
           <h1 className="font-heading text-2xl sm:text-3xl font-bold">
-            Registre d&apos;entitats <em className="italic">{typeLabel}</em>
+            Top 100 per Score Menjometre
           </h1>
           <p className="text-foreground-muted text-sm mt-1">
             {ranking.totalCount.toLocaleString("ca-ES")} {activeType === "persones" ? "persones fisiques" : "entitats"}
