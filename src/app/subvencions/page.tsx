@@ -88,7 +88,7 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
   const supabase = createServerClient();
   const page = parseInt(params.page ?? "1", 10);
   const sort = params.sort ?? "total_amount";
-  const order = params.order ?? "desc";
+  const order = "desc";
   const query = params.q ?? "";
   const type = params.type ?? "";
   const accountability = params.accountability === "1";
@@ -139,7 +139,7 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
   }
 
   // Sort
-  const ascending = order === "asc";
+  const ascending = false;
   dbQuery = dbQuery.order(sort, { ascending });
 
   // Pagination
@@ -165,8 +165,8 @@ async function getFilteredRankingData(params: Awaited<Props["searchParams"]>) {
   const supabase = createServerClient();
   const page = parseInt(params.page ?? "1", 10);
   const sort = params.sort ?? "total_amount";
-  const order = params.order ?? "desc";
-  const ascending = order === "asc";
+  const order = "desc";
+  const ascending = false;
   const offset = (page - 1) * PAGE_SIZE;
 
   const { data, error } = await supabase.rpc("search_grants_entities", {
@@ -469,7 +469,7 @@ export default async function RankingPage({ searchParams }: Props) {
           currentPage={ranking.page}
           totalPages={ranking.totalPages}
           currentSort={params.sort ?? "total_amount"}
-          currentOrder={(params.order as "asc" | "desc") ?? "desc"}
+          currentOrder={"desc"}
           currentQuery={params.q ?? ""}
           departments={filters.departments}
           years={filters.years}

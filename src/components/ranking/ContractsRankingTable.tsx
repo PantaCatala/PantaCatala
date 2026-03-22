@@ -47,9 +47,8 @@ export function ContractsRankingTable({
   }
 
   function handleSort(column: string) {
-    const newOrder =
-      currentSort === column && currentOrder === "desc" ? "asc" : "desc";
-    updateParams({ sort: column, order: newOrder, page: "1" });
+    // Always sort descending (highest first) — no ascending option
+    updateParams({ sort: column, order: "desc", page: "1" });
   }
 
   const startRank = (currentPage - 1) * PAGE_SIZE;
