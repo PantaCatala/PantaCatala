@@ -189,7 +189,9 @@ function parseBeneficiario(raw: string): { cif: string | null; name: string } {
 }
 
 function mapBDNSToGrant(record: BDNSConcesion, entitySlug: string, cif: string | null) {
-  const amount = record.importe;
+  // Use importe (loan principal) for all records, matching subvencions.cat display
+  // Fallback to ayudaEquivalente when importe is 0/null (some BDNS préstamos)
+  const amount = record.importe > 0 ? record.importe : (record.ayudaEquivalente || 0);
   if (!amount || amount <= 0) return null;
 
   const grantYear = record.fechaConcesion
@@ -208,6 +210,7 @@ function mapBDNSToGrant(record: BDNSConcesion, entitySlug: string, cif: string |
     bdns_code: record.numeroConvocatoria || null,
     convocatoria: record.convocatoria || null,
     source_dataset: "bdns_concesiones",
+    is_credit: /INSTITUT CATAL.*FINANCES/i.test(record.nivel3 || ""),
   };
 }
 

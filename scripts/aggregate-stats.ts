@@ -34,8 +34,8 @@ function main() {
   console.log("=== Fast Entity Stats Aggregation (pure SQL) ===\n");
   const t0 = Date.now();
 
-  // Step 1: Grant aggregation — entity totals
-  console.log("Step 1: Aggregating grant totals per entity...");
+  // Step 1: Grant aggregation — entity totals (excluding ICF credits)
+  console.log("Step 1: Aggregating grant totals per entity (excl. credits)...");
   runSQL("Update entity grant totals", `
     WITH agg AS (
       SELECT entity_id,
@@ -44,7 +44,7 @@ function main() {
         MIN(grant_year) FILTER (WHERE grant_year IS NOT NULL) AS first_grant_year,
         MAX(grant_year) FILTER (WHERE grant_year IS NOT NULL) AS last_grant_year
       FROM grants
-      WHERE superseded IS NOT TRUE AND entity_id IS NOT NULL
+      WHERE superseded IS NOT TRUE AND is_credit IS NOT TRUE AND entity_id IS NOT NULL
       GROUP BY entity_id
     )
     UPDATE entities e SET
@@ -61,8 +61,34 @@ function main() {
       first_grant_year = NULL, last_grant_year = NULL
     WHERE id NOT IN (
       SELECT DISTINCT entity_id FROM grants
-      WHERE superseded IS NOT TRUE AND entity_id IS NOT NULL
+      WHERE superseded IS NOT TRUE AND is_credit IS NOT TRUE AND entity_id IS NOT NULL
     ) AND total_grants > 0;
+  `);
+
+  // Step 1b: Credit aggregation — separate totals
+  console.log("\nStep 1b: Aggregating credit totals per entity...");
+  runSQL("Update entity credit totals", `
+    WITH credit_agg AS (
+      SELECT entity_id,
+        SUM(amount) AS total_credit_amount,
+        COUNT(*) AS total_credits
+      FROM grants
+      WHERE is_credit = true AND superseded IS NOT TRUE AND entity_id IS NOT NULL
+      GROUP BY entity_id
+    )
+    UPDATE entities e SET
+      total_credit_amount = COALESCE(ca.total_credit_amount, 0),
+      total_credits = COALESCE(ca.total_credits, 0),
+      updated_at = NOW()
+    FROM credit_agg ca WHERE e.id = ca.entity_id;
+  `);
+
+  runSQL("Zero out entities with no credits", `
+    UPDATE entities SET total_credit_amount = 0, total_credits = 0
+    WHERE id NOT IN (
+      SELECT DISTINCT entity_id FROM grants
+      WHERE is_credit = true AND superseded IS NOT TRUE AND entity_id IS NOT NULL
+    ) AND total_credits > 0;
   `);
 
   // Step 2: Grant yearly stats
@@ -113,17 +139,44 @@ function main() {
     FROM contract_agg ca WHERE e.id = ca.entity_id;
   `);
 
-  // Step 5: Compute total_public_funds (grants + contracts)
+  // Step 4b: Conveni aggregation
+  console.log("\nStep 4b: Aggregating conveni stats...");
+  runSQL("Reset conveni fields", `
+    UPDATE entities SET total_convenis = 0, total_conveni_amount = 0
+    WHERE total_convenis > 0 OR total_conveni_amount > 0;
+  `);
+  runSQL("Backfill conveni entity_id", `
+    UPDATE convenis c SET entity_id = e.id
+    FROM entities e WHERE c.entity_slug = e.slug AND c.entity_id IS NULL;
+  `);
+  runSQL("Conveni totals", `
+    WITH conv_agg AS (
+      SELECT entity_id,
+        COUNT(*) AS total_convenis,
+        SUM(COALESCE(amount_total, 0)) AS total_conveni_amount
+      FROM convenis WHERE entity_id IS NOT NULL
+      GROUP BY entity_id
+    )
+    UPDATE entities e SET
+      total_convenis = ca.total_convenis,
+      total_conveni_amount = COALESCE(ca.total_conveni_amount, 0),
+      updated_at = NOW()
+    FROM conv_agg ca WHERE e.id = ca.entity_id;
+  `);
+
+  // Step 5: Compute total_public_funds (grants + contracts + credits + convenis)
   console.log("\nStep 5: Computing total_public_funds...");
   runSQL("Set total_public_funds", `
     UPDATE entities SET
-      total_public_funds = COALESCE(total_amount, 0) + COALESCE(total_contract_amount, 0),
+      total_public_funds = COALESCE(total_amount, 0) + COALESCE(total_contract_amount, 0)
+        + COALESCE(total_credit_amount, 0) + COALESCE(total_conveni_amount, 0),
       updated_at = NOW()
-    WHERE total_amount > 0 OR total_contract_amount > 0;
+    WHERE total_amount > 0 OR total_contract_amount > 0 OR total_credit_amount > 0 OR total_conveni_amount > 0;
   `);
   runSQL("Zero total_public_funds for zero entities", `
     UPDATE entities SET total_public_funds = 0
-    WHERE total_public_funds != 0 AND total_amount = 0 AND total_contract_amount = 0;
+    WHERE total_public_funds != 0 AND total_amount = 0 AND total_contract_amount = 0
+      AND total_credit_amount = 0 AND total_conveni_amount = 0;
   `);
 
   // Step 6: Yearly contract stats — CIF-first

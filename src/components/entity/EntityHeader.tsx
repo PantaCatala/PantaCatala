@@ -82,7 +82,12 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
               <span> · {entity.registry_tipus_entitat}</span>
             )}
             {!entity.registry_tipus_entitat && entity.beneficiary_type && (
-              <span> · {entity.beneficiary_type}</span>
+              <span> · {({
+                FSA: "Persona física",
+                JSA: "Entitat sense activitat econòmica",
+                PFA: "PIME / Autònom",
+                GRA: "Gran empresa",
+              } as Record<string, string>)[entity.beneficiary_type] || entity.beneficiary_type}</span>
             )}
             {entity.classification_general && (
               <span> · {entity.classification_general}</span>
@@ -97,31 +102,22 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
         {score > 0 && (
           <div className="w-full md:w-64 lg:w-72 border-t md:border-t-0 md:border-l border-white/30 pt-4 md:pt-0 md:pl-6 mt-2 md:mt-0 overflow-hidden">
             <ScoreBreakdown entity={entity} />
-            {entity.total_contracts > 0 && (entity.sole_source_pct > 0 || entity.fragmentation_count > 0) && (
-              <div className="mt-3 pt-3 border-t border-white/20">
-                <span className={`inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.1em] px-2 py-1 rounded-full ${
-                  entity.sole_source_pct >= 50 ? "bg-red-500/10 text-red-700" :
-                  entity.sole_source_pct >= 25 ? "bg-orange-500/10 text-orange-700" :
-                  "bg-yellow-500/10 text-yellow-700"
-                }`}>
-                  <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                  Perfil contractual
-                </span>
-              </div>
-            )}
           </div>
         )}
       </div>
 
       {/* Stats row */}
-      <div className={`grid grid-cols-2 ${entity.total_contracts > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
+      <div className={`grid grid-cols-2 ${entity.total_contracts > 0 || entity.total_credit_amount > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
         {[
-          ...(entity.total_contracts > 0
+          ...(entity.total_contracts > 0 || entity.total_credit_amount > 0
             ? [{ value: formatEuros(entity.total_public_funds || entity.total_amount), label: "Fons públics totals", source: null }]
             : []),
-          { value: formatEuros(entity.total_amount), label: entity.total_contracts > 0 ? "Subvencions" : "Total rebut", source: null },
+          { value: formatEuros(entity.total_amount), label: entity.total_contracts > 0 || entity.total_credit_amount > 0 ? "Subvencions" : "Total rebut", source: null },
           ...(entity.total_contracts > 0
             ? [{ value: formatEuros(entity.total_contract_amount), label: "Contractes", source: null }]
+            : []),
+          ...(entity.total_credit_amount > 0
+            ? [{ value: formatEuros(entity.total_credit_amount), label: "Préstecs ICF", source: null }]
             : []),
           { value: entity.total_grants > 0 && entity.total_contracts > 0
             ? `${formatNumber(entity.total_grants)} + ${formatNumber(entity.total_contracts)}`
