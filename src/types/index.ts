@@ -253,6 +253,7 @@ export interface EntityFinancialYearly {
   personnel_cost: number | null;
   grant_dependency_pct: number | null;
   personnel_cost_pct: number | null;
+  source: string | null;
 }
 
 export interface EntityYearlyStats {
