@@ -36,9 +36,12 @@ export default function MethodologyPage() {
             <p className="text-foreground-muted leading-relaxed mt-3 text-sm">
               Tots els indicadors utilitzen <em>percentile rank</em> — la mateixa tècnica
               estadística emprada per les agències de rating, els índexs de transparència
-              internacional i les autoritats de competència. Cap llindar és discrecional:
-              la posició de cada entitat ve determinada exclusivament per la seva posició
-              relativa dins la distribució. El codi és obert i auditable.
+              internacional i les autoritats de competència. Un cop l&apos;entitat supera
+              el llindar mínim d&apos;inclusió, la seva posició ve determinada exclusivament
+              per la seva posició relativa dins la distribució. Els pesos, llindars i
+              qualsevol canvi a l&apos;algorisme es documenten al{" "}
+              <a href="https://gitlab.com/menjometre/menjometre#changelog-de-scoring" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">changelog del repositori</a>.
+              El codi és obert i auditable.
             </p>
           </section>
 
@@ -70,7 +73,7 @@ export default function MethodologyPage() {
                   La <strong>Base de Datos Nacional de Subvenciones</strong> aporta ~300.000
                   registres actius (2022–2026) de subvencions d&apos;administracions estatals
                   i provincials que el RAISC no cobreix. Conte CIF i organisme atorgant,
-                  pero sense geografia. Finestra mòbil de 4 anys (sense dades pre-2022).
+                  però sense geografia. Finestra mòbil de 4 anys (sense dades pre-2022).
                 </p>
               </div>
 
@@ -147,7 +150,7 @@ export default function MethodologyPage() {
             <p className="text-foreground-muted leading-relaxed">
               A partir de les dades de contractació pública, es calculen indicadors
               estadístics complementaris que no formen part del <em>score</em> Menjometre
-              pero s&apos;exposen a la fitxa de cada entitat:
+              però s&apos;exposen a la fitxa de cada entitat:
             </p>
 
             <div className="space-y-3 mt-4 text-foreground-muted leading-relaxed">
@@ -392,17 +395,17 @@ export default function MethodologyPage() {
               Administracions com a beneficiaries
             </h2>
             <p className="text-foreground-muted leading-relaxed">
-              Les bases de dades de subvencions (BDNS i RAISC) inclouen transferencies entre
-              administracions publiques. Per exemple, l&apos;Estat transfereix fons a les
-              comunitats autonomes, diputacions i ajuntaments. Aixo fa que la Generalitat
+              Les bases de dades de subvencions (BDNS i RAISC) inclouen transferències entre
+              administracions públiques. Per exemple, l&apos;Estat transfereix fons a les
+              comunitats autònomes, diputacions i ajuntaments. Això fa que la Generalitat
               de Catalunya aparegui com una de les principals receptores de subvencions,
-              ja que rep fons estatals que despres redistribueix al territori catala.
+              ja que rep fons estatals que després redistribueix al territori català.
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
-              Aixo no es una anomalia sino el funcionament normal del sistema de
-              financament autonomic. Per facilitar l&apos;analisi, hem afegit el tab
-              &ldquo;Administracions&rdquo; a la pagina de subvencions, que permet
-              filtrar i comparar exclusivament entitats publiques.
+              Això no és una anomalia sinó el funcionament normal del sistema de
+              fons públics autonòmic. Per facilitar l&apos;anàlisi, hem afegit el tab
+              &ldquo;Administracions&rdquo; a la pàgina de subvencions, que permet
+              filtrar i comparar exclusivament entitats públiques.
             </p>
           </section>
 
@@ -412,16 +415,16 @@ export default function MethodologyPage() {
               Sobre les dates
             </h2>
             <p className="text-foreground-muted leading-relaxed">
-              El camp &ldquo;Data concessio&rdquo; que es mostra a les fitxes d&apos;entitat
-              correspon a la <strong>data de concessio oficial</strong> de la subvencio,
-              es a dir, quan l&apos;organ competent va aprovar formalment l&apos;atorgament.
+              El camp &ldquo;Data concessió&rdquo; que es mostra a les fitxes d&apos;entitat
+              correspon a la <strong>data de concessió oficial</strong> de la subvenció,
+              és a dir, quan l&apos;òrgan competent va aprovar formalment l&apos;atorgament.
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
-              Aquesta data <strong>no es la data de pagament</strong> (quan els fons es van
-              transferir efectivament) ni la <strong>data de justificacio</strong> (quan
-              l&apos;entitat va demostrar l&apos;us correcte dels fons). El proces complet
-              sol seguir l&apos;ordre: concessio → pagament → justificacio, amb mesos
-              o fins i tot anys de diferencia entre cada fase.
+              Aquesta data <strong>no és la data de pagament</strong> (quan els fons es van
+              transferir efectivament) ni la <strong>data de justificació</strong> (quan
+              l&apos;entitat va demostrar l&apos;ús correcte dels fons). El procés complet
+              sol seguir l&apos;ordre: concessió → pagament → justificació, amb mesos
+              o fins i tot anys de diferència entre cada fase.
             </p>
           </section>
 
@@ -432,19 +435,19 @@ export default function MethodologyPage() {
             </h2>
             <p className="text-foreground-muted leading-relaxed">
               L&apos;algorisme de <em>score</em> aplica els mateixos criteris a totes les entitats
-              independentment de la seva mida o tipologia. Aixo vol dir que un ajuntament
-              gran i una associacio petita es comparen amb el mateix barem.
+              independentment de la seva mida o tipologia. Això vol dir que un ajuntament
+              gran i una associació petita es comparen amb el mateix barem.
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
               Recomanem comparar entitats dins de la mateixa categoria per obtenir una
-              visio mes significativa. Utilitzeu els tabs de filtratge (&ldquo;Administracions&rdquo;,
-              &ldquo;Tercer Sector&rdquo;, &ldquo;Fundacions&rdquo;, etc.) a la pagina
+              visió més significativa. Utilitzeu els tabs de filtratge (&ldquo;Administracions&rdquo;,
+              &ldquo;Tercer Sector&rdquo;, &ldquo;Fundacions&rdquo;, etc.) a la pàgina
               de subvencions per comparar entitats de naturalesa similar.
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
               Un <em>score</em> alt no implica cap irregularitat. Simplement indica que
-              l&apos;entitat presenta patrons estadistics (volum, concentracio, recurrencia
-              o dominancia) que la situen per sobre de la mitjana en un o mes indicadors.
+              l&apos;entitat presenta patrons estadístics (volum, freqüència
+              o dominància) que la situen per sobre de la mitjana en un o més indicadors.
             </p>
           </section>
 
@@ -582,7 +585,7 @@ export default function MethodologyPage() {
             </div>
 
             <p className="text-foreground-muted leading-relaxed mt-4">
-              Es mostren 3 equivalències seleccionades aleatòriament entre les
+              Es mostren 3 equivalències seleccionades <strong>aleatòriament</strong> entre les
               adequades per l&apos;escala de l&apos;import, garantint diversitat
               de categories (personal, professional, infraestructura). La
               comparativa de la targeta compartible és sempre determinista.
@@ -617,9 +620,10 @@ export default function MethodologyPage() {
               {" "}i{" "}
               <a href="https://contractes.cat" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">contractes.cat</a>
               {" "}de{" "}
-              <a href="https://x.com/gmnzgerard" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">Gerard Giménez Adsuar</a>,
-              que va obrir el camí fent accessibles les dades obertes de subvencions i
-              contractes públics a Catalunya.
+              <a href="https://x.com/gmnzgerard" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">Gerard Giménez Adsuar</a>.
+              Si ets desenvolupador/a i vols contribuir — corregir dades, millorar
+              l&apos;algorisme, afegir noves fonts o optimitzar el rendiment — el
+              repositori és obert a contribucions.
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
               Aquesta web ha estat creada al 100% amb IA a instrucció de{" "}
@@ -643,17 +647,24 @@ export default function MethodologyPage() {
             </h2>
             <p className="text-foreground-muted leading-relaxed">
               Menjometre és un projecte obert. Si tens suggeriments, has detectat
-              un error a les dades, o vols proposar una millora, obre un{" "}
-              <em>issue</em> al nostre repositori:
+              un error a les dades, o vols proposar una millora:
             </p>
-            <a
-              href="https://gitlab.com/menjometre/menjometre/-/issues/new"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 mt-3 px-4 py-2 glass-subtle text-primary hover:text-primary-light font-medium rounded-xl transition-colors"
-            >
-              Obre un issue a GitLab →
-            </a>
+            <div className="flex flex-col sm:flex-row gap-3 mt-3">
+              <a
+                href="/suggeriments"
+                className="inline-flex items-center gap-2 px-4 py-2 glass-subtle text-primary hover:text-primary-light font-medium rounded-xl transition-colors"
+              >
+                Envia un suggeriment →
+              </a>
+              <a
+                href="https://gitlab.com/menjometre/menjometre/-/issues/new"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2 glass-subtle text-primary hover:text-primary-light font-medium rounded-xl transition-colors"
+              >
+                Obre un issue a GitLab →
+              </a>
+            </div>
           </section>
 
         </div>
