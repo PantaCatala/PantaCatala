@@ -245,7 +245,7 @@ async function getEntityData(
     supabase.rpc("get_department_breakdown", { p_entity_id: entity.id }),
     supabase
       .from("entity_financials_yearly")
-      .select("id, entity_id, year, revenue, grant_income, personnel_cost, grant_dependency_pct, personnel_cost_pct")
+      .select("id, entity_id, year, revenue, grant_income, personnel_cost, grant_dependency_pct, personnel_cost_pct, source")
       .eq("entity_id", entity.id)
       .order("year", { ascending: true }),
     supabase.rpc("get_executive_compensations_grouped", { p_entity_id: entity.id }),
