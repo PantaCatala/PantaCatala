@@ -103,6 +103,19 @@ export interface MappedGrant {
 }
 
 // ============================================================
+// CIF classification
+// ============================================================
+
+/** Company CIF prefixes (A-W excluding personal NIF prefixes 0-9, X, Y, Z) */
+const COMPANY_CIF_PREFIXES = new Set("ABCDEFGHJNPQRSUVW".split(""));
+
+/** Returns true if the CIF belongs to a company (not a natural person) */
+export function isCompanyCif(cif: string | null | undefined): boolean {
+  if (!cif || cif.length < 2) return false;
+  return COMPANY_CIF_PREFIXES.has(cif[0].toUpperCase());
+}
+
+// ============================================================
 // Slugify
 // ============================================================
 
@@ -371,7 +384,7 @@ export async function upsertEntitiesBatch(
         chunk.map((e) => ({
           slug: e.slug,
           name: e.name,
-          is_anonymized: e.slug.startsWith("BENEF-NO-PUBLICABLE"),
+          is_anonymized: e.slug.startsWith("BENEF-NO-PUBLICABLE") && !isCompanyCif(e.cif),
           ...(e.comarca_code ? { comarca_code: e.comarca_code } : {}),
           ...(e.province_code ? { province_code: e.province_code } : {}),
           ...(e.comarca ? { comarca: e.comarca } : {}),
