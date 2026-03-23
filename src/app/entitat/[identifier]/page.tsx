@@ -333,7 +333,7 @@ async function getEntityData(
     entity.fragmentation_count = Number(contractStats.fragmentation_count);
     entity.first_contract_year = contractStats.first_contract_year;
     entity.last_contract_year = contractStats.last_contract_year;
-    entity.total_public_funds = entity.total_amount + entity.total_contract_amount;
+    entity.total_public_funds = entity.total_amount + entity.total_contract_amount + (entity.total_credit_amount || 0);
   }
 
   // Use precomputed counts when no filters; exact PostgREST count when filtered
