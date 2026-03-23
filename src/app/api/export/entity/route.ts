@@ -81,6 +81,9 @@ export async function GET(request: NextRequest) {
   if (type === "contracts") {
     return await exportContracts(supabase, entitySlug, entityCif, entityName, format, year);
   }
+  if (type === "convenis") {
+    return await exportConvenis(supabase, entitySlug, entityName, format, year);
+  }
   return await exportGrants(supabase, entitySlug, entityName, format, year);
 }
 
@@ -97,7 +100,7 @@ async function exportGrants(
   while (true) {
     let q = supabase
       .from("grants")
-      .select("id, grant_year, amount, department, purpose, bdns_code, source_dataset")
+      .select("id, grant_year, grant_date, amount, department, purpose, bdns_code, source_dataset, convocatoria, instrument_type, regulatory_url_ca, memoria_url")
       .eq("entity_slug", entitySlug)
       .or("superseded.is.null,superseded.eq.false")
       .order("id", { ascending: true })
@@ -114,11 +117,16 @@ async function exportGrants(
     for (const row of data) {
       allRows.push({
         year: row.grant_year,
+        date: row.grant_date,
         amount: row.amount,
         department: row.department,
         purpose: row.purpose,
         bdns_code: row.bdns_code,
         source: row.source_dataset,
+        convocatoria: row.convocatoria,
+        instrument_type: row.instrument_type,
+        regulatory_url: row.regulatory_url_ca,
+        memoria_url: row.memoria_url,
       });
     }
     lastId = data[data.length - 1].id;
@@ -149,7 +157,7 @@ async function exportContracts(
   while (true) {
     let q = supabase
       .from("contracts")
-      .select("id, contract_year, amount, amount_with_vat, organ, contract_type, procedure_type, num_bidders, description")
+      .select("id, contract_year, contract_date, amount, amount_with_vat, organ, contract_type, procedure_type, num_bidders, description, cpv_code, codi_expedient, publication_url, lot_number")
       .or("superseded.is.null,superseded.eq.false")
       .order("id", { ascending: true })
       .gt("id", lastId)
@@ -167,6 +175,7 @@ async function exportContracts(
     for (const row of data) {
       allRows.push({
         year: row.contract_year,
+        date: row.contract_date,
         amount: row.amount,
         amount_with_vat: row.amount_with_vat,
         organ: row.organ,
@@ -174,6 +183,10 @@ async function exportContracts(
         procedure_type: row.procedure_type,
         num_bidders: row.num_bidders,
         description: row.description,
+        cpv_code: row.cpv_code,
+        codi_expedient: row.codi_expedient,
+        publication_url: row.publication_url,
+        lot_number: row.lot_number,
       });
     }
     lastId = data[data.length - 1].id;
@@ -187,6 +200,47 @@ async function exportContracts(
   allRows.sort((a, b) => ((b.year as number) ?? 0) - ((a.year as number) ?? 0));
 
   return formatResponse(allRows, entityName, "contractes", format);
+}
+
+async function exportConvenis(
+  supabase: ReturnType<typeof createServerClient>,
+  entitySlug: string,
+  entityName: string,
+  format: string,
+  year: number | null,
+) {
+  let q = supabase
+    .from("convenis")
+    .select("signature_year, signature_date, title, signatory_department, category, amount_total, amount_generalitat, document_url, is_active, expiry_date")
+    .eq("entity_slug", entitySlug)
+    .order("signature_year", { ascending: false })
+    .limit(MAX_EXPORT_ROWS);
+  if (year) q = q.eq("signature_year", year);
+
+  const { data, error } = await q;
+
+  if (error) {
+    return Response.json({ error: "Failed to fetch convenis" }, { status: 500 });
+  }
+
+  if (!data || data.length === 0) {
+    return Response.json({ error: "No convenis found" }, { status: 404 });
+  }
+
+  const allRows = data.map((row) => ({
+    year: row.signature_year,
+    date: row.signature_date,
+    title: row.title,
+    department: row.signatory_department,
+    category: row.category,
+    amount: row.amount_total,
+    amount_generalitat: row.amount_generalitat,
+    document_url: row.document_url,
+    is_active: row.is_active,
+    expiry_date: row.expiry_date,
+  }));
+
+  return formatResponse(allRows, entityName, "convenis", format);
 }
 
 function formatResponse(
