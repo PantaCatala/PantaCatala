@@ -8,7 +8,7 @@ interface PartyScore {
   party: string;
   entity_slug: string | null;
   politician_count: number;
-  median_years_in_office: number;
+  avg_years_in_office: number;
   median_salary: number;
   total_salary_mass: number;
   active_count: number;
@@ -40,7 +40,7 @@ function PartyRow({ p, rank }: { p: PartyScore; rank: number }) {
           <p className="text-sm text-foreground-muted/90 leading-snug">
             {p.politician_count} càrrecs
             <span className="text-foreground-subtle"> · </span>
-            {p.median_years_in_office.toFixed(1)} anys mediana
+            {p.avg_years_in_office.toFixed(1)} anys-càrrec promig
             {p.median_salary > 0 && (
               <>
                 <span className="text-foreground-subtle"> · </span>

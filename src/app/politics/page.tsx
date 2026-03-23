@@ -7,6 +7,8 @@ import { PartyChart } from "@/components/politics/PartyChart";
 import PoliticianTable from "@/components/politics/PoliticianTable";
 import { AppointeesTimeline } from "@/components/politics/AppointeesTimeline";
 
+export const revalidate = 300; // ISR: refresh every 5 minutes
+
 export const metadata: Metadata = {
   title: "Partits Polítics — Càrrecs Públics | Menjometre.cat",
   description:
@@ -18,7 +20,7 @@ interface PartyScore {
   party: string;
   entity_slug: string | null;
   politician_count: number;
-  median_years_in_office: number;
+  avg_years_in_office: number;
   median_salary: number;
   total_salary_mass: number;
   active_count: number;
@@ -43,7 +45,7 @@ export default async function PoliticsPage() {
   const [partiesRes, politiciansRes, timelineRes] = await Promise.all([
     supabase
       .from("party_scores")
-      .select("id, party, entity_slug, politician_count, median_years_in_office, median_salary, total_salary_mass, active_count")
+      .select("id, party, entity_slug, politician_count, avg_years_in_office, median_salary, total_salary_mass, active_count")
       .order("total_salary_mass", { ascending: false, nullsFirst: false }),
     supabase
       .from("politicians")

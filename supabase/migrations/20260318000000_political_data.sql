@@ -147,7 +147,7 @@ CREATE TABLE IF NOT EXISTS party_scores (
   -- Índex Menjometre composite (0-100)
   idx_menjometre NUMERIC(5,2),
   -- Submètriques
-  median_years_in_office NUMERIC(6,2),
+  avg_years_in_office NUMERIC(6,2),
   pct_professional_politician NUMERIC(5,2),    -- % classified as "professional politician"
   median_continuity NUMERIC(5,3),
   median_efecte_ratio NUMERIC(7,2),

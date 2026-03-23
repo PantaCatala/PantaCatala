@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   if (view === "parties") {
     const { data, error } = await supabase
       .from("party_scores")
-      .select("id, party, entity_slug, politician_count, median_years_in_office, median_salary, total_salary_mass, active_count")
+      .select("id, party, entity_slug, politician_count, avg_years_in_office, median_salary, total_salary_mass, active_count")
       .order("total_salary_mass", { ascending: false, nullsFirst: false });
 
     if (error) {
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
 
     let query = supabase
       .from("politicians")
-      .select("id, name, party, peer_group, position, department, salary_eur, score_total, years_in_office, accumulated_years, source")
+      .select("id, name, party, peer_group, position, department, salary_eur, score_total, years_in_office, accumulated_years, source, is_active, pctl_rank")
       .not("score_total", "is", null);
 
     if (party) {

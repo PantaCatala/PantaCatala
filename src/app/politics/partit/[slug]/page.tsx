@@ -3,6 +3,8 @@ import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Header } from "@/components/layout/Header";
+
+export const revalidate = 300; // ISR: refresh every 5 minutes
 import PoliticianTable from "@/components/politics/PoliticianTable";
 import PoliticianDisclaimer from "@/components/politician/PoliticianDisclaimer";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -36,7 +38,7 @@ export default async function PartyDetailPage({ params }: Props) {
 
   const supabase = createServerClient();
 
-  const [partyRes, politiciansRes, allPartyPoliticiansRes] = await Promise.all([
+  const [partyRes, politiciansRes] = await Promise.all([
     supabase
       .from("party_scores")
       .select("*")
@@ -45,25 +47,21 @@ export default async function PartyDetailPage({ params }: Props) {
     supabase
       .from("politicians")
       .select(
-        "id, name, name_normalized, party, peer_group, position, department, score_total, years_in_office, accumulated_years, salary_eur, source"
+        "id, name, name_normalized, party, peer_group, position, department, score_total, years_in_office, accumulated_years, salary_eur, source, is_active, pctl_rank"
       )
       .eq("party", partyName)
+      .eq("is_active", true)
       .not("score_total", "is", null)
       .order("years_in_office", { ascending: false, nullsFirst: false })
       .limit(1000),
-    // All politicians (including unscored) for role distribution
-    supabase
-      .from("politicians")
-      .select("peer_group, source, salary_eur")
-      .eq("party", partyName)
-      .limit(2000),
   ]);
 
   const party = partyRes.data;
   if (!party) notFound();
 
   const politicians = politiciansRes.data ?? [];
-  const allPartyPoliticians = allPartyPoliticiansRes.data ?? [];
+  // Role distribution derived from the same query (no redundant second query)
+  const allPartyPoliticians = politicians;
   const logoSrc = PARTY_LOGOS[partyName] ?? null;
 
   // Role distribution
@@ -125,75 +123,90 @@ export default async function PartyDetailPage({ params }: Props) {
             />
           </section>
 
-          {/* === HERO: Logo + Name + Subtitle === */}
-          <section className="glass p-5 sm:p-6 md:p-8 glass-in mb-6 fade-up">
-            <div className="flex items-center gap-3 justify-center sm:justify-start mb-1">
-              {logoSrc && (
-                <img
-                  src={logoSrc}
-                  alt={`Logo ${partyName}`}
-                  className="h-14 sm:h-16 w-auto object-contain flex-shrink-0"
-                />
-              )}
-              <div>
-                <span className="text-xs uppercase tracking-[0.2em] text-foreground-subtle">
-                  Fitxa de partit
+          {/* === HERO: Dark bg, viral-optimized for screenshot sharing === */}
+          <section className="rounded-2xl overflow-hidden mb-6 fade-up" style={{ backgroundColor: "#0C0F14" }}>
+            {/* Brand header */}
+            <div className="flex items-center justify-between px-5 pt-4 pb-2">
+              <div className="flex items-center gap-1.5">
+                <span
+                  className="inline-flex items-center justify-center w-5 h-5 rounded-sm text-white font-serif text-xs font-bold"
+                  style={{ backgroundColor: "#E8342E" }}
+                >
+                  M
                 </span>
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-heading leading-tight">
-                  {partyName}
-                </h1>
+                <span className="text-[10px] uppercase tracking-[0.12em] font-semibold" style={{ color: "#E8342E" }}>
+                  Menjometre
+                </span>
               </div>
-            </div>
-
-            {/* 4 metric cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-5 border-t border-white/30">
-              <div className="glass-subtle p-3 text-center">
-                <p className="text-2xl sm:text-3xl tabular-nums font-heading">
-                  {party.politician_count}
-                </p>
-                <p className="text-xs uppercase tracking-[0.08em] text-foreground-muted mt-1">
-                  Càrrecs
-                </p>
-              </div>
-              <div className="glass-subtle p-3 text-center">
-                <p className="text-2xl sm:text-3xl tabular-nums font-heading">
-                  {party.median_years_in_office?.toFixed(1) ?? "—"}
-                </p>
-                <p className="text-xs uppercase tracking-[0.08em] text-foreground-muted mt-1">
-                  Anys mediana
-                </p>
-              </div>
-              <div className="glass-subtle p-3 text-center">
-                <p className="text-2xl sm:text-3xl tabular-nums font-heading">
-                  {party.median_salary != null && party.median_salary > 0 ? formatEuros(party.median_salary) : "—"}
-                </p>
-                <p className="text-xs uppercase tracking-[0.08em] text-foreground-muted mt-1">
-                  Sou medià
-                </p>
-              </div>
-              <div className="glass-subtle p-3 text-center">
-                <p className="text-2xl sm:text-3xl tabular-nums font-heading">
-                  {party.total_salary_mass != null && party.total_salary_mass > 0 ? formatEuros(employerCost(party.total_salary_mass)) : "—"}
-                </p>
-                <p className="text-xs uppercase tracking-[0.08em] text-foreground-muted mt-1">
-                  Cost real anual
-                </p>
-                {party.total_salary_mass > 0 && (
-                  <p className="text-[9px] text-foreground-subtle mt-0.5">
-                    {formatEuros(party.total_salary_mass)} salari + SS
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Active/historic context + watermark */}
-            <div className="flex items-center justify-between mt-3">
-              <span className="text-[10px] sm:text-xs text-foreground-subtle/80">
-                {party.active_count > 0
-                  ? `${party.active_count} actius · ${party.politician_count - party.active_count} històrics`
-                  : "Tots els càrrecs són històrics"}
+              <span className="text-[10px] tracking-[0.1em]" style={{ color: "#5A5A63" }}>
+                menjometre.cat
               </span>
-              <span className="text-xs tracking-[0.15em] text-foreground-subtle/60">
+            </div>
+
+            {/* Gradient accent line */}
+            <div className="h-[2px]" style={{ background: "linear-gradient(90deg, #E8342E 0%, #E8342E40 50%, transparent 100%)" }} />
+
+            <div className="px-5 pt-5 pb-4">
+              {/* Party identity */}
+              <div className="flex items-center gap-3 mb-4">
+                {logoSrc && (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={logoSrc}
+                    alt=""
+                    className="h-12 w-12 object-contain flex-shrink-0"
+                  />
+                )}
+                <div>
+                  <h1 className="text-2xl sm:text-3xl font-heading text-white leading-tight">
+                    {partyName}
+                  </h1>
+                  <span className="text-[10px] uppercase tracking-[0.15em]" style={{ color: "#6B6B73" }}>
+                    Fitxa de partit
+                  </span>
+                </div>
+              </div>
+
+              {/* DOMINANT: Average years in office */}
+              <div className="text-center mb-4">
+                <p className="text-7xl sm:text-8xl font-heading font-bold tabular-nums text-white leading-none">
+                  {party.avg_years_in_office?.toFixed(1) ?? "—"}
+                </p>
+                <p className="text-xs uppercase tracking-[0.15em] mt-1.5" style={{ color: "#7A7A85" }}>
+                  Anys-Càrrec Promig
+                </p>
+                <p className="text-sm font-medium mt-1" style={{ color: "#E8342E" }}>
+                  {politicians.length} càrrecs a sou públic
+                </p>
+              </div>
+
+              {/* Secondary stats: salary */}
+              <div className="flex gap-3">
+                <div className="flex-1 rounded-lg p-3 text-center" style={{ backgroundColor: "#1A1D24" }}>
+                  <p className="text-2xl font-heading tabular-nums text-white">
+                    {party.median_salary != null && party.median_salary > 0 ? formatEuros(party.median_salary) : "—"}
+                  </p>
+                  <p className="text-[10px] uppercase tracking-[0.1em] mt-0.5" style={{ color: "#7A7A85" }}>
+                    Sou medià
+                  </p>
+                </div>
+                <div className="flex-1 rounded-lg p-3 text-center" style={{ backgroundColor: "#1A1D24" }}>
+                  <p className="text-2xl font-heading tabular-nums text-white">
+                    {party.total_salary_mass != null && party.total_salary_mass > 0 ? formatEuros(party.total_salary_mass) : "—"}
+                  </p>
+                  <p className="text-[10px] uppercase tracking-[0.1em] mt-0.5" style={{ color: "#7A7A85" }}>
+                    Massa salarial
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer: sources */}
+            <div className="flex items-center justify-between px-5 pb-4">
+              <span className="text-[10px]" style={{ color: "#5A5A63" }}>
+                Fonts: Parlament · Transparència · DOGC
+              </span>
+              <span className="text-[10px] tracking-[0.12em]" style={{ color: "#3A3A43" }}>
                 menjometre.cat
               </span>
             </div>
@@ -244,7 +257,7 @@ export default async function PartyDetailPage({ params }: Props) {
               </div>
               <p className="text-xs text-foreground-subtle mt-3">
                 {roleDistribution.length} tipus de càrrec · {totalRoles} càrrecs totals
-                {totalSalaryFromRoles > 0 && ` · ${formatEuros(employerCost(totalSalaryFromRoles))} cost real anual (incl. SS)`}
+                {totalSalaryFromRoles > 0 && ` · ${formatEuros(totalSalaryFromRoles)} massa salarial documentada`}
               </p>
               <p className="text-[10px] text-foreground-subtle/70 mt-1.5 leading-relaxed">
                 Fonts: Parlament de Catalunya, Portal de Transparència (retribucions, activitats, directius sector públic, històric consellers), Gobierto Direcció Pública, DOGC.
@@ -293,7 +306,7 @@ export default async function PartyDetailPage({ params }: Props) {
               partyName={partyName}
               logoSrc={logoSrc}
               politicianCount={party.politician_count}
-              medianYears={party.median_years_in_office}
+              avgYears={party.avg_years_in_office}
               medianSalary={party.median_salary}
               totalSalaryMass={party.total_salary_mass}
             />

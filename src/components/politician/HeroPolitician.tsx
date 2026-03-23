@@ -1,5 +1,4 @@
-import { Tooltip } from "@/components/ui/Tooltip";
-import { scoreClasses as getScoreClasses, scoreLabel, scoreHexColor, formatCostTotal } from "@/lib/political/score-display";
+import { scoreHexColor, formatCostTotal } from "@/lib/political/score-display";
 
 const SALARY_SOURCE_LABELS: Record<string, string> = {
   retribucions: "Transparència CAT",
@@ -17,7 +16,7 @@ function displayName(name: string): string {
     .toLowerCase()
     .replace(/(^|\s|'|-)\p{L}/gu, (c) => c.toUpperCase())
     .replace(/\b(De|Del|Dels|La|Les|El|Els|D|L|I)\b/g, (m) => m.toLowerCase())
-    .replace(/^./, (c) => c.toUpperCase()); // Ensure first char is uppercase
+    .replace(/^./, (c) => c.toUpperCase());
 }
 
 interface PartyHistoryEntry {
@@ -49,24 +48,17 @@ interface Props {
   conflictCount: number;
   declarationCount: number;
   narrative: string;
+  accumulatedYears?: number | null;
+  pctlRank?: number | null;
+  bormeCompanyCount?: number;
 }
 
-/**
- * Build a party label from party_history: "CiU > JxCat" for multi-party politicians.
- * Deduplicates and orders by source priority.
- */
 function formatPartyHistory(party: string | null, history: PartyHistoryEntry[] | null): string | null {
   if (!history || history.length <= 1) {
     return party && party !== "NA" ? party : null;
   }
-  // Deduplicate party names while preserving order
   const SOURCE_ORDER: Record<string, number> = {
-    wikipedia: 1, // oldest affiliations
-    parlament: 2,
-    "3cat": 3,
-    gobierto: 4,
-    activitats: 5,
-    retribucions: 6, // most recent
+    wikipedia: 1, parlament: 2, "3cat": 3, gobierto: 4, activitats: 5, retribucions: 6,
   };
   const sorted = [...history]
     .filter((h) => h.party && h.party !== "NA")
@@ -81,9 +73,8 @@ function formatPartyHistory(party: string | null, history: PartyHistoryEntry[] |
   }
   if (unique.length === 0) return party && party !== "NA" ? party : null;
   if (unique.length === 1) return unique[0];
-  return unique.join(" \u203A "); // › separator for party progression
+  return unique.join(" \u203A ");
 }
-
 
 function formatPosition(source: string, position: string | null, peerGroup: string): string {
   if (source === "parlament") return "Diputat/da";
@@ -100,112 +91,85 @@ function formatDate(d: string | null): string | null {
   }
 }
 
-const SCORE_METRICS: { key: string; label: string; description: string; propKey: string }[] = [
-  {
-    key: "acumulacio",
-    label: "Anys-Càrrec",
-    description: "Suma dels anys en cada càrrec públic ocupat. No és seqüencial: un any en dos càrrecs compta com a dos.",
-    propKey: "scoreAcumulacio",
-  },
-  {
-    key: "efecte_carrec",
-    label: "Var. Patrimonial",
-    description: "Variació del patrimoni net declarat entre primera i última legislatura. Només diputats.",
-    propKey: "scoreEfecteCarrec",
-  },
-];
-
 export default function HeroPolitician(props: Props) {
   const {
     name, party, partyHistory, partyLogoSrc, peerGroup, position,
-    appointmentDate, cessationDate, scoreTotal,
-    scoreOpacitat, scoreXarxaControl, scoreEfecteCarrec,
-    scoreAcumulacio, scoreRetribucio,
-    isHighlighted, yearsInOffice, salaryEur, scoreComponents,
-    source, narrative,
+    appointmentDate, cessationDate, yearsInOffice, salaryEur,
+    source, conflictCount, bormeCompanyCount,
+    accumulatedYears, pctlRank,
   } = props;
 
   const partyLabel = formatPartyHistory(party, partyHistory);
-
-  const score = scoreTotal ?? 0;
-  const strokeColor = scoreHexColor(score);
-  const sc = getScoreClasses(score);
   const positionText = formatPosition(source, position, peerGroup);
   const startDate = formatDate(appointmentDate);
   const endDate = formatDate(cessationDate);
   const isCurrent = !cessationDate;
 
-  // SVG donut gauge — BIGGER
-  const radius = 44;
-  const circumference = 2 * Math.PI * radius;
-  const progress = (Math.min(score, 100) / 100) * circumference;
-
-  const scores: Record<string, number | null> = {
-    scoreAcumulacio, scoreEfecteCarrec, scoreXarxaControl,
-    scoreOpacitat, scoreRetribucio,
-  };
+  // Dominant number: accumulated years (fallback to yearsInOffice)
+  const years = accumulatedYears ?? yearsInOffice;
+  const percentile = pctlRank;
+  const bormeCount = bormeCompanyCount ?? conflictCount;
 
   return (
-    <div className="glass p-5 sm:p-6 md:p-8 glass-in max-w-full">
-      {/* Top row: Score donut + Name + Metadata */}
-      <div className="flex flex-col sm:flex-row gap-5 sm:gap-6 items-center sm:items-start">
-        {/* Score gauge — BIGGER (w-36) */}
-        {score > 0 && (
-          <div className="flex-shrink-0">
-            <div className="relative w-36 h-36">
-              <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-                <circle
-                  cx="50" cy="50" r={radius}
-                  fill="none"
-                  stroke="rgba(0,0,0,0.05)"
-                  strokeWidth="5"
-                />
-                <circle
-                  cx="50" cy="50" r={radius}
-                  fill="none"
-                  stroke={strokeColor}
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={circumference - progress}
-                  className="transition-all duration-1000 ease-out"
-                  style={{ filter: `drop-shadow(0 0 6px ${strokeColor}40)` }}
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className={`text-4xl font-heading tabular-nums font-bold ${sc.text}`}>
-                  {score.toFixed(1)}
-                </span>
-                <span className="text-xs uppercase tracking-[0.1em] text-foreground-subtle mt-0.5">
-                  {scoreLabel(score)}
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
+    <div className="rounded-2xl overflow-hidden" style={{ backgroundColor: "#0C0F14" }}>
+      {/* Brand header */}
+      <div className="flex items-center justify-between px-5 pt-4 pb-2">
+        <div className="flex items-center gap-1.5">
+          <span
+            className="inline-flex items-center justify-center w-5 h-5 rounded-sm text-white font-serif text-xs font-bold"
+            style={{ backgroundColor: "#E8342E" }}
+          >
+            M
+          </span>
+          <span className="text-[10px] uppercase tracking-[0.12em] font-semibold" style={{ color: "#E8342E" }}>
+            Menjometre
+          </span>
+        </div>
+        <span className="text-[10px] tracking-[0.1em]" style={{ color: "#5A5A63" }}>
+          menjometre.cat
+        </span>
+      </div>
 
-        {/* Name + metadata */}
-        <div className="flex-1 min-w-0 text-center sm:text-left">
-          <div className="flex items-center gap-2 mb-1 flex-wrap justify-center sm:justify-start">
-            <span className="text-xs uppercase tracking-[0.2em] text-foreground-subtle">
-              Fitxa pública
-            </span>
-            {isHighlighted && (
-              <span className="text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
-                Destacat
-              </span>
-            )}
-            {yearsInOffice != null && yearsInOffice >= 8 && (
-              <span className="text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-foreground/5 text-foreground-muted font-semibold">
-                Polític de carrera
-              </span>
+      {/* Gradient accent line */}
+      <div className="h-[2px]" style={{ background: "linear-gradient(90deg, #E8342E 0%, #E8342E40 50%, transparent 100%)" }} />
+
+      {/* Main content */}
+      <div className="px-5 pt-5 pb-4">
+        {/* DOMINANT: Years number */}
+        {years != null && years > 0 ? (
+          <div className="text-center mb-4">
+            <p className="text-7xl sm:text-8xl font-heading font-bold tabular-nums text-white leading-none">
+              {years.toFixed(1)}
+            </p>
+            <p className="text-xs uppercase tracking-[0.15em] mt-1.5" style={{ color: "#7A7A85" }}>
+              Anys-Càrrec
+            </p>
+            {percentile != null && percentile > 0 && (
+              <p className="text-sm font-medium mt-1" style={{ color: "#E8342E" }}>
+                Més que el {percentile}% dels càrrecs
+              </p>
             )}
           </div>
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-heading leading-tight break-words">
+        ) : salaryEur ? (
+          /* Fallback: salary as dominant if no years */
+          <div className="text-center mb-4">
+            <p className="text-6xl sm:text-7xl font-heading font-bold tabular-nums text-white leading-none">
+              {formatCostTotal(salaryEur)}
+            </p>
+            <p className="text-xs uppercase tracking-[0.15em] mt-1.5" style={{ color: "#7A7A85" }}>
+              Retribució anual
+            </p>
+          </div>
+        ) : null}
+
+        {/* Name + party + position */}
+        <div className="text-center sm:text-left">
+          <h1 className="text-2xl sm:text-3xl font-heading text-white leading-tight break-words">
             {displayName(name)}
           </h1>
-          <p className="text-foreground-muted text-sm mt-2 flex items-center gap-1.5 justify-center sm:justify-start">
+          <p className="text-sm mt-1.5 flex items-center gap-1.5 justify-center sm:justify-start" style={{ color: "#A0A0AA" }}>
             {partyLogoSrc && (
+              /* eslint-disable-next-line @next/next/no-img-element */
               <img
                 src={partyLogoSrc}
                 alt=""
@@ -213,117 +177,59 @@ export default function HeroPolitician(props: Props) {
               />
             )}
             {partyLabel && <span>{partyLabel}</span>}
-            {partyLabel && <span> · </span>}
-            {positionText}
+            {partyLabel && <span className="mx-0.5">·</span>}
+            <span>{positionText}</span>
           </p>
           {(startDate || endDate) && (
-            <p className="text-foreground-subtle text-xs mt-1">
+            <p className="text-xs mt-1" style={{ color: "#6B6B73" }}>
               {isCurrent && startDate && `En el càrrec des de ${startDate}`}
               {!isCurrent && startDate && endDate && `${startDate} — ${endDate}`}
-            </p>
-          )}
-
-          {/* THE NARRATIVE LINE — viral element */}
-          {narrative && (
-            <p className="text-sm font-medium mt-3 leading-snug text-foreground">
-              {narrative}
+              {!isCurrent && !endDate && startDate && `Des de ${startDate} (cessat)`}
             </p>
           )}
         </div>
-      </div>
 
-      {/* Score breakdown bars — BIGGER */}
-      {score > 0 && (
-        <div className="mt-6 pt-5 border-t border-white/30">
-          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
-            {SCORE_METRICS.map(({ key, label, description, propKey }) => {
-              const value = scores[propKey];
-              const hasValue = value != null;
-              const displayValue = hasValue ? value : 0;
-
-              return (
-                <div key={key}>
-                  <div className="flex justify-between text-sm mb-1">
-                    <Tooltip label={label} description={description} />
-                    <span className="tabular-nums font-medium">
-                      {hasValue ? displayValue.toFixed(1) : "—"}
-                    </span>
-                  </div>
-                  <div className="h-3 bg-black/5 rounded-full overflow-hidden gauge-bar">
-                    {hasValue && (
-                      <div
-                        className="h-full rounded-full gauge-animate"
-                        style={{
-                          width: `${Math.min(displayValue, 100)}%`,
-                          backgroundColor: scoreHexColor(displayValue),
-                        }}
-                      />
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-            {/* Data completeness indicator */}
-            <div className="flex items-center gap-2 self-end" title="Components amb dades disponibles de 2 possibles.">
-              <span className="text-xs uppercase tracking-[0.1em] text-foreground-subtle">Dades</span>
-              <div className="flex items-center gap-1">
-                {[scoreAcumulacio, scoreEfecteCarrec].map((val, i) => (
-                  <span
-                    key={i}
-                    className={`w-2.5 h-2.5 rounded-full ${val != null ? "bg-primary" : "bg-foreground-subtle/20"}`}
-                  />
-                ))}
+        {/* Secondary stats: salary + BORME ties */}
+        {(salaryEur || bormeCount > 0) && (
+          <div className="flex gap-3 mt-5">
+            {salaryEur && years != null && (
+              <div className="flex-1 rounded-lg p-3 text-center" style={{ backgroundColor: "#1A1D24" }}>
+                <p className="text-2xl font-heading tabular-nums text-white">
+                  {(salaryEur / 1000).toFixed(0)}K €
+                </p>
+                <p className="text-[10px] uppercase tracking-[0.1em] mt-0.5" style={{ color: "#7A7A85" }}>
+                  Retribució
+                </p>
+                {SALARY_SOURCE_LABELS[source] && (
+                  <p className="text-[8px] mt-0.5" style={{ color: "#4A4A53" }}>
+                    Font: {SALARY_SOURCE_LABELS[source]}
+                  </p>
+                )}
               </div>
-              <span className="text-xs text-foreground-subtle">{Math.min(scoreComponents, 2)}/2</span>
-            </div>
+            )}
+            {bormeCount > 0 && (
+              <div className="flex-1 rounded-lg p-3 text-center" style={{ backgroundColor: "#1A1D24" }}>
+                <p className="text-2xl font-heading tabular-nums text-white">
+                  {bormeCount}
+                </p>
+                <p className="text-[10px] uppercase tracking-[0.1em] mt-0.5" style={{ color: "#7A7A85" }}>
+                  Empreses vinculades
+                </p>
+                <p className="text-[8px] mt-0.5" style={{ color: "#4A4A53" }}>
+                  Font: Registre Mercantil
+                </p>
+              </div>
+            )}
           </div>
-        </div>
-      )}
-
-      {/* Stats row — 3 KEY numbers, BIGGER */}
-      <div className="grid grid-cols-3 gap-3 mt-5 pt-5 border-t border-white/30">
-        <div className="glass-subtle p-3 text-center overflow-hidden group relative">
-          <p className="text-xl sm:text-2xl tabular-nums font-heading truncate">
-            {yearsInOffice != null ? `${yearsInOffice.toFixed(1)}` : "—"}
-          </p>
-          <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 truncate">
-            Anys-Càrrec
-          </p>
-          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 p-2 bg-background/95 backdrop-blur border border-foreground/10 rounded-lg text-[10px] text-foreground-muted leading-relaxed opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-10">
-            Suma dels anys en cada càrrec públic ocupat. Un any en dos càrrecs simultanis compta com a dos.
-          </div>
-        </div>
-        <div className="glass-subtle p-3 text-center overflow-hidden">
-          <p className="text-xl sm:text-2xl tabular-nums font-heading truncate">
-            {salaryEur ? `${formatCostTotal(salaryEur)}` : "—"}
-          </p>
-          <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 truncate">
-            Cost real (EUR)
-          </p>
-          {salaryEur && (
-            <p className="text-[9px] text-foreground-subtle mt-0.5">
-              {(salaryEur / 1000).toFixed(0)}K salari + SS
-              {SALARY_SOURCE_LABELS[source] && (
-                <span className="block text-[8px] text-foreground-subtle/60 mt-0.5">
-                  Font: {SALARY_SOURCE_LABELS[source]}
-                </span>
-              )}
-            </p>
-          )}
-        </div>
-        <div className="glass-subtle p-3 text-center overflow-hidden">
-          <p className="text-sm sm:text-base tabular-nums font-heading truncate" title={positionText}>
-            {positionText}
-          </p>
-          <p className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 truncate">
-            Càrrec
-          </p>
-        </div>
+        )}
       </div>
 
-      {/* Watermark for screenshots */}
-      <div className="text-right mt-3">
-        <span className="text-xs tracking-[0.15em] text-foreground-subtle/60">
+      {/* Footer: sources */}
+      <div className="flex items-center justify-between px-5 pb-4">
+        <span className="text-[10px]" style={{ color: "#5A5A63" }}>
+          Fonts: Parlament · Transparència · DOGC
+        </span>
+        <span className="text-[10px] tracking-[0.12em]" style={{ color: "#3A3A43" }}>
           menjometre.cat
         </span>
       </div>

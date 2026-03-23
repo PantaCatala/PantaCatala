@@ -114,7 +114,7 @@ export default async function PoliticianPage({ params }: Props) {
   // Fetch all data in parallel
   const [politicianRes, declarationsRes, conflictsRes, efecteRes, positionsRes] =
     await Promise.all([
-      supabase.from("politicians").select("id, name, party, party_history, peer_group, position, department, appointment_date, cessation_date, score_total, score_opacitat, score_xarxa_control, score_efecte_carrec, score_acumulacio, score_retribucio, is_highlighted, years_in_office, salary_eur, score_components, source, updated_at, total_public_years, total_public_years_pctl, accumulated_years, accumulated_years_pctl").eq("id", id).single(),
+      supabase.from("politicians").select("id, name, party, party_history, peer_group, position, department, appointment_date, cessation_date, score_total, score_opacitat, score_xarxa_control, score_efecte_carrec, score_acumulacio, score_retribucio, is_highlighted, years_in_office, salary_eur, score_components, source, updated_at, total_public_years, total_public_years_pctl, accumulated_years, accumulated_years_pctl, is_active, pctl_rank, borme_company_count").eq("id", id).single(),
       supabase
         .from("political_declarations")
         .select("*")
@@ -242,6 +242,9 @@ export default async function PoliticianPage({ params }: Props) {
             conflictCount={conflicts.length}
             declarationCount={declarations.length}
             narrative={narrative}
+            accumulatedYears={politician.accumulated_years ?? politician.total_public_years ?? politician.years_in_office}
+            pctlRank={politician.accumulated_years_pctl != null ? Math.round(politician.accumulated_years_pctl) : null}
+            bormeCompanyCount={conflicts.filter((c: { is_institutional?: boolean }) => !c.is_institutional).length}
           />
         </section>
 

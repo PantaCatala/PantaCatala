@@ -2,7 +2,7 @@ interface PartyShareCardProps {
   partyName: string;
   logoSrc: string | null;
   politicianCount: number;
-  medianYears: number | null;
+  avgYears: number | null;
   medianSalary: number | null;
   totalSalaryMass: number | null;
 }
@@ -17,7 +17,7 @@ export function PartyShareCard({
   partyName,
   logoSrc,
   politicianCount,
-  medianYears,
+  avgYears,
   medianSalary,
   totalSalaryMass,
 }: PartyShareCardProps) {
@@ -82,13 +82,13 @@ export function PartyShareCard({
               className="text-4xl sm:text-5xl font-heading tabular-nums leading-none"
               style={{ color: "#FFFFFF" }}
             >
-              {medianYears != null ? medianYears.toFixed(1) : "\u2014"}
+              {avgYears != null ? avgYears.toFixed(1) : "\u2014"}
             </p>
             <p
               className="text-xs sm:text-sm uppercase tracking-[0.1em] mt-1.5"
               style={{ color: "#7A7A85" }}
             >
-              Mediana anys en c&agrave;rrec
+              Anys-C&agrave;rrec promig
             </p>
           </div>
 

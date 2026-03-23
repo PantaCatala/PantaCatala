@@ -148,11 +148,15 @@ export default function ScoreBreakdownPolitician({
 
   const issueTitle = encodeURIComponent(`Correcció dades: ${politicianName}`);
 
+  const hasEfecteDataAvailable = efecteData != null && efecteData.changeEur != null;
+  const hasTwoComponents = isDiputat || hasEfecteDataAvailable;
+  const yearsText = yearsInOffice != null ? `${yearsInOffice.toFixed(1)} anys` : null;
+
   return (
     <div className="glass p-5 sm:p-6">
       <div className="flex items-baseline justify-between mb-5">
         <h2 className="font-heading text-xl sm:text-2xl font-semibold">
-          Desglossament
+          Detall de la puntuació
         </h2>
         <span
           className="font-mono text-2xl font-bold tabular-nums"
@@ -165,91 +169,92 @@ export default function ScoreBreakdownPolitician({
         </span>
       </div>
 
-      {/* Info box */}
-      <div className="bg-foreground/[0.03] rounded-lg p-3 mb-5 text-xs text-foreground-muted leading-relaxed">
-        <strong className="text-foreground/80">Què són els anys-càrrec?</strong> Suma dels anys en cada càrrec públic ocupat per aquesta persona.
-        No és temps cronològic: si una persona ocupa dos càrrecs simultanis durant un any, compta com a 2 anys-càrrec.
-        Mesura el pes acumulat d&apos;una persona en el sistema de càrrecs públics.
-        {(isDiputat || (efecteData != null && efecteData.changeEur != null)) && (
-          <span className="block mt-1.5">
-            La puntuació combina anys-càrrec (60%) i variació patrimonial declarada (40%).
-          </span>
+      {/* Plain language explanation */}
+      <p className="text-sm text-foreground-muted leading-relaxed mb-4">
+        {hasTwoComponents ? (
+          <>
+            Aquesta persona acumula {yearsText ?? "temps"} en càrrecs públics
+            i disposa de declaracions patrimonials de {efecteData?.earliestLegislature ? `${(efecteData.latestLegislature ?? 0) - (efecteData.earliestLegislature ?? 0)} legislatures` : "múltiples legislatures"}.
+            La puntuació combina ambdues dimensions (60% trajectòria, 40% variació patrimonial).
+          </>
+        ) : (
+          <>
+            Aquesta persona acumula {yearsText ?? "temps"} en càrrecs públics.
+            La puntuació reflecteix la seva posició relativa respecte
+            de la resta de càrrecs públics documentats a Catalunya.
+          </>
         )}
-        <span className="block mt-1.5 text-foreground-subtle">
-          Fonts: Parlament de Catalunya, Gobierto (Direcció Pública), Portal de Transparència.
-          Les dades reflecteixen el que és públicament disponible — absència de dades no implica absència de fets.
-        </span>
-      </div>
+      </p>
 
-      <div className="space-y-4">
-        {COMPONENTS.map(({ key, label, weight, weightNonDiputat, info }) => {
-          const score = scores[key];
-          const hasValue = score != null;
-          // For non-diputats, skip Var.Patrimonial unless they have efecte data
-          const hasEfecteDataAvailable = efecteData != null && efecteData.changeEur != null;
-          if (!isDiputat && weightNonDiputat === null && !hasEfecteDataAvailable) return null;
-          const showPatrimonyWeight = isDiputat || hasEfecteDataAvailable;
-          const displayWeight = showPatrimonyWeight ? weight : (weightNonDiputat ?? weight);
+      {/* Component bars — only if 2+ components bring real value */}
+      {hasTwoComponents && (
+        <div className="space-y-3 mb-4">
+          {COMPONENTS.map(({ key, label, weight, info }) => {
+            const score = scores[key];
+            const hasValue = score != null;
 
-          const traceText = buildTraceText(key, score, {
-            opacitat, xarxaControl, efecteCarrec, acumulacio, retribucio: null,
-            scoreTotal, yearsInOffice, peerGroup, isDiputat, efecteData, conflictSummary,
-            declarationCategories, politicianName,
-          });
-
-          return (
-            <div key={key}>
-              {/* Label row */}
-              <div className="flex items-baseline justify-between mb-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium">{label}</span>
-                  <span className="text-[10px] text-foreground-subtle">
-                    pes {displayWeight}
+            return (
+              <div key={key}>
+                <div className="flex items-baseline justify-between mb-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium">{label}</span>
+                    <span className="text-[10px] text-foreground-subtle">
+                      pes {weight}
+                    </span>
+                  </div>
+                  <span
+                    className="font-mono text-sm tabular-nums font-semibold"
+                    style={hasValue ? { color: scoreCssColor(score) } : undefined}
+                  >
+                    {hasValue ? score.toFixed(0) : "\u2014"}
                   </span>
                 </div>
-                <span
-                  className="font-mono text-sm tabular-nums font-semibold"
-                  style={
-                    hasValue ? { color: scoreCssColor(score) } : undefined
-                  }
-                >
-                  {hasValue ? score.toFixed(0) : "\u2014"}
-                </span>
+                <div className="h-2 rounded-full bg-foreground/5 overflow-hidden">
+                  {hasValue && (
+                    <div
+                      className="h-full rounded-full gauge-animate"
+                      style={{ width: `${score}%`, backgroundColor: scoreCssColor(score) }}
+                    />
+                  )}
+                </div>
               </div>
+            );
+          })}
+        </div>
+      )}
 
-              {/* Gauge bar */}
-              <div className="h-2 rounded-full bg-foreground/5 overflow-hidden">
-                {hasValue && (
-                  <div
-                    className="h-full rounded-full gauge-animate"
-                    style={{
-                      width: `${score}%`,
-                      backgroundColor: scoreCssColor(score),
-                    }}
-                  />
-                )}
-              </div>
+      {/* Expandable: technical detail + sources */}
+      <details className="mt-3">
+        <summary className="text-xs text-foreground-subtle cursor-pointer hover:text-foreground-muted select-none">
+          Com es calcula? ▸
+        </summary>
+        <div className="mt-2 text-xs text-foreground-muted bg-foreground/[0.02] rounded-lg p-3 leading-relaxed space-y-2">
+          <p>
+            La puntuació es basa en la posició relativa dins el conjunt de tots els càrrecs públics documentats.
+            Un valor de {scoreTotal.toFixed(1)} significa que acumula més anys en càrrecs que el {Math.min(Math.round(scoreTotal), 99)}% de la resta.
+          </p>
+          {hasTwoComponents && efecteData && (
+            <p>
+              Combina trajectòria (60%) i variació patrimonial (40%).
+              Patrimoni: {efecteData.earliestNet != null ? formatEur(efecteData.earliestNet) : "?"} (leg.&nbsp;{efecteData.earliestLegislature ?? "?"}) →{" "}
+              {efecteData.latestNet != null ? formatEur(efecteData.latestNet) : "?"} (leg.&nbsp;{efecteData.latestLegislature ?? "?"}).
+            </p>
+          )}
+        </div>
+      </details>
 
-              {/* Inline info (tooltip alternative for mobile) */}
-              <p className="text-[10px] text-foreground-subtle mt-1 leading-snug">
-                {info}
-              </p>
-
-              {/* Expandable traceability data */}
-              {traceText && (
-                <details className="mt-1">
-                  <summary className="text-[10px] text-foreground-subtle cursor-pointer hover:text-foreground-muted select-none">
-                    Veure dades ▸
-                  </summary>
-                  <div className="mt-1 text-[11px] text-foreground-muted bg-foreground/[0.02] rounded p-2 leading-relaxed">
-                    {traceText}
-                  </div>
-                </details>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      <details className="mt-2">
+        <summary className="text-xs text-foreground-subtle cursor-pointer hover:text-foreground-muted select-none">
+          D&apos;on surten les dades? ▸
+        </summary>
+        <div className="mt-2 text-xs text-foreground-muted bg-foreground/[0.02] rounded-lg p-3 leading-relaxed space-y-1">
+          <a href="https://www.parlament.cat" target="_blank" rel="noopener noreferrer" className="block hover:text-primary">Parlament de Catalunya — diputats i declaracions</a>
+          <a href="https://analisi.transparenciacatalunya.cat/dataset/x9au-abcn" target="_blank" rel="noopener noreferrer" className="block hover:text-primary">Portal de Transparència — retribucions</a>
+          <a href="https://direcciopublica.transparencia.gencat.cat" target="_blank" rel="noopener noreferrer" className="block hover:text-primary">Direcció Pública — nomenaments i cessaments</a>
+          <a href="https://dogc.gencat.cat" target="_blank" rel="noopener noreferrer" className="block hover:text-primary">DOGC — Diari Oficial de la Generalitat</a>
+          <a href="/metodologia" className="block hover:text-primary font-medium mt-1">Metodologia completa ↗</a>
+        </div>
+      </details>
 
       {/* CTA: Report incorrect data */}
       <div className="mt-5 pt-4 border-t border-foreground/5 flex items-start gap-2">
@@ -259,12 +264,10 @@ export default function ScoreBreakdownPolitician({
         <p className="text-[11px] text-foreground-subtle leading-relaxed">
           Veus dades incorrectes o incompletes?{" "}
           <a
-            href={`https://gitlab.com/segellfoscIA/menjometre/-/issues/new?issue[title]=${issueTitle}`}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={`mailto:segellfosc_dev@proton.me?subject=${issueTitle}`}
             className="text-primary hover:underline"
           >
-            Envia&apos;ns una petició de correcció
+            Escriu-nos
           </a>{" "}
           i ho revisarem.
         </p>

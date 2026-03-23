@@ -296,14 +296,9 @@ export default function BusinessTies({ conflicts }: Props) {
       )}
 
       {conflicts.length === 0 && (
-        <div className="py-4 text-center">
-          <p className="text-sm text-foreground-muted">
-            No s&apos;han trobat vincles empresarials al BORME per a aquest càrrec públic.
-          </p>
-          <p className="text-[10px] text-foreground-subtle mt-1">
-            El BORME recull nomenaments i cessaments en societats mercantils. No totes les persones hi consten.
-          </p>
-        </div>
+        <p className="text-sm text-foreground-subtle py-2">
+          Sense vincles al BORME.
+        </p>
       )}
     </div>
   );

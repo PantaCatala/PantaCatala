@@ -85,6 +85,17 @@ function formatDate(d: string | null): string {
   }
 }
 
+function formatDuration(start: string | null, end: string | null): string | null {
+  if (!start) return null;
+  const s = new Date(start);
+  const e = end ? new Date(end) : new Date();
+  if (isNaN(s.getTime()) || isNaN(e.getTime())) return null;
+  const years = (e.getTime() - s.getTime()) / (365.25 * 24 * 60 * 60 * 1000);
+  if (years < 0.1) return null;
+  if (years < 1) return `${Math.round(years * 12)}m`;
+  return `${years.toFixed(1)}a`;
+}
+
 function formatSalary(salary: number): string {
   if (salary >= 1_000_000) return `${(salary / 1_000_000).toFixed(2)}M EUR`;
   if (salary >= 1_000) return `${(salary / 1_000).toFixed(1)}K EUR`;
@@ -178,6 +189,14 @@ export default function PositionHistory({
 
   const dedupedPositions = hasPositions ? deduplicatePositions(positions) : [];
 
+  // If positions exist but none have salary, propagate from fallback
+  if (hasPositions && fallbackSalaryEur && fallbackSalaryEur > 0) {
+    const anySalary = dedupedPositions.some((p) => p.salary_eur != null && p.salary_eur > 0);
+    if (!anySalary && dedupedPositions.length > 0) {
+      dedupedPositions[0] = { ...dedupedPositions[0], salary_eur: fallbackSalaryEur };
+    }
+  }
+
   // Build fallback row if no positions
   const rows = hasPositions
     ? dedupedPositions
@@ -207,25 +226,13 @@ export default function PositionHistory({
         </h3>
         {accumulatedYears != null && accumulatedYears > 0 ? (
           <span className="text-sm tabular-nums font-medium">
-            {accumulatedYears.toFixed(1)} anys-llum
-            {accumulatedYearsPctl != null && (
-              <span className="text-foreground-subtle font-normal text-xs ml-1">
-                (p{accumulatedYearsPctl.toFixed(0)})
-              </span>
-            )}
+            {accumulatedYears.toFixed(1)} anys en càrrecs
           </span>
         ) : totalPublicYears != null && totalPublicYears > 0 ? (
           <span className="text-sm tabular-nums font-medium">
-            {totalPublicYears.toFixed(1)} anys-càrrec
+            {totalPublicYears.toFixed(1)} anys en càrrecs
           </span>
         ) : null}
-      </div>
-
-      {/* Info box */}
-      <div className="bg-foreground/[0.03] rounded-lg p-3 mb-4 text-[10px] text-foreground-subtle leading-relaxed">
-        <strong className="text-foreground-muted">Anys-llum:</strong> suma agregada de la durada de cada càrrec públic ocupat.
-        Si una persona ocupa dos càrrecs simultàniament, ambdós compten — mesura l&apos;acumulació total de nòmines públiques.
-        Fonts: Parlament, Portal de Transparència, Gobierto, DOGC.
       </div>
 
       {rows.length === 0 ? (
@@ -238,41 +245,53 @@ export default function PositionHistory({
           <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-foreground-subtle uppercase tracking-[0.1em] border-b border-white/30">
-                  <th className="pb-2 pr-4">Càrrec</th>
-                  <th className="pb-2 pr-4">Inici</th>
-                  <th className="pb-2 pr-4">Fi</th>
-                  <th className="pb-2 pr-4 text-right">Retribució</th>
-                  <th className="pb-2 pr-4">Institució</th>
+                <tr className="text-left text-foreground-subtle uppercase tracking-[0.08em] border-b border-foreground/10">
+                  <th className="pb-2.5 pr-3 font-medium">Càrrec</th>
+                  <th className="pb-2.5 pr-3 font-medium">Inici</th>
+                  <th className="pb-2.5 pr-3 font-medium">Fi</th>
+                  <th className="pb-2.5 pr-3 font-medium text-right">Durada</th>
+                  <th className="pb-2.5 pr-3 font-medium text-right">Retribució</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((pos, idx) => (
+                {rows.map((pos, idx) => {
+                  const duration = formatDuration(pos.start_date, pos.end_date);
+                  return (
                   <tr
                     key={pos.id || idx}
-                    className="border-b border-white/20 last:border-0"
+                    className="border-b border-foreground/5 last:border-0 hover:bg-foreground/[0.02] transition-colors"
                   >
-                    <td className="py-2.5 pr-4">
-                      <span className="font-medium">
+                    <td className="py-3 pr-3">
+                      <span className="font-medium text-foreground">
                         {titleCase(pos.position || peerGroup)}
                       </span>
                       {pos.department && (
-                        <span className="block text-foreground-muted truncate max-w-64">
+                        <span className="block text-foreground-muted truncate max-w-72 mt-0.5">
                           {titleCase(pos.department)}
                         </span>
                       )}
+                      <span className="block text-[10px] text-foreground-subtle/60 mt-0.5">
+                        {SOURCE_LABELS[pos.source] ?? pos.source}
+                      </span>
                     </td>
-                    <td className="py-2.5 pr-4 text-foreground-muted tabular-nums whitespace-nowrap">
+                    <td className="py-3 pr-3 text-foreground-muted tabular-nums whitespace-nowrap">
                       {formatDate(pos.start_date)}
                     </td>
-                    <td className="py-2.5 pr-4 tabular-nums whitespace-nowrap">
+                    <td className="py-3 pr-3 tabular-nums whitespace-nowrap">
                       {pos.end_date ? (
                         <span className="text-foreground-muted">{formatDate(pos.end_date)}</span>
                       ) : (
-                        <span className="text-foreground-muted">Actualitat</span>
+                        <span className="text-primary/70 font-medium">Actualitat</span>
                       )}
                     </td>
-                    <td className="py-2.5 pr-4 text-right tabular-nums whitespace-nowrap">
+                    <td className="py-3 pr-3 text-right tabular-nums whitespace-nowrap">
+                      {duration ? (
+                        <span className="font-mono font-medium text-foreground">{duration}</span>
+                      ) : (
+                        <span className="text-foreground-subtle">—</span>
+                      )}
+                    </td>
+                    <td className="py-3 pr-3 text-right tabular-nums whitespace-nowrap">
                       {pos.salary_eur != null && pos.salary_eur > 0 ? (
                         <span className="group/sal relative">
                           <span className="font-mono">{formatSalary(pos.salary_eur)}</span>
@@ -293,11 +312,10 @@ export default function PositionHistory({
                         <span className="text-foreground-subtle">—</span>
                       )}
                     </td>
-                    <td className="py-2.5 pr-4 text-foreground-subtle whitespace-nowrap">
-                      {pos.institution || SOURCE_LABELS[pos.source] || pos.source}
-                    </td>
+                    {/* Font shown inline under càrrec name */}
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -331,8 +349,8 @@ export default function PositionHistory({
                     ) : null}
                   </span>
                 </div>
-                <p className="text-[9px] text-foreground-subtle">
-                  {pos.institution || SOURCE_LABELS[pos.source] || pos.source}
+                <p className="text-[9px] text-foreground-subtle/60">
+                  {SOURCE_LABELS[pos.source] ?? pos.source}
                 </p>
               </div>
             ))}
