@@ -31,6 +31,8 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 const GRANTS_PER_PAGE = 50;
 const CONTRACTS_PER_PAGE = 50;
 
+export const revalidate = 60;
+
 interface Props {
   params: Promise<{ identifier: string }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
