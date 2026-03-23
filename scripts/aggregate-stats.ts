@@ -164,19 +164,17 @@ function main() {
     FROM conv_agg ca WHERE e.id = ca.entity_id;
   `);
 
-  // Step 5: Compute total_public_funds (grants + contracts + credits + convenis)
-  console.log("\nStep 5: Computing total_public_funds...");
+  // Step 5: Compute total_public_funds (grants + contracts only — convenis excluded per design decision 2026-03-22)
+  console.log("\nStep 5: Computing total_public_funds (grants + contracts, NO convenis)...");
   runSQL("Set total_public_funds", `
     UPDATE entities SET
-      total_public_funds = COALESCE(total_amount, 0) + COALESCE(total_contract_amount, 0)
-        + COALESCE(total_credit_amount, 0) + COALESCE(total_conveni_amount, 0),
+      total_public_funds = COALESCE(total_amount, 0) + COALESCE(total_contract_amount, 0),
       updated_at = NOW()
-    WHERE total_amount > 0 OR total_contract_amount > 0 OR total_credit_amount > 0 OR total_conveni_amount > 0;
+    WHERE total_amount > 0 OR total_contract_amount > 0;
   `);
   runSQL("Zero total_public_funds for zero entities", `
     UPDATE entities SET total_public_funds = 0
-    WHERE total_public_funds != 0 AND total_amount = 0 AND total_contract_amount = 0
-      AND total_credit_amount = 0 AND total_conveni_amount = 0;
+    WHERE total_public_funds != 0 AND total_amount = 0 AND total_contract_amount = 0;
   `);
 
   // Step 6: Yearly contract stats — CIF-first

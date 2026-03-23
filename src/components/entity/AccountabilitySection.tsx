@@ -172,7 +172,7 @@ export function AccountabilitySection({ entity, financials }: AccountabilitySect
         </div>
       )}
 
-      {/* Yearly Financial Table — only show rows from official accounts (soda_comptes_anuals) */}
+      {/* Yearly Financial Table — only official accounts (soda_comptes_anuals) */}
       {(() => {
         const officialFinancials = financials.filter(f => f.source === "soda_comptes_anuals");
         if (officialFinancials.length === 0) return null;
@@ -185,16 +185,30 @@ export function AccountabilitySection({ entity, financials }: AccountabilitySect
                   <th className="py-1 pr-3 font-medium text-right">
                     <span className="group/tooltip relative cursor-help">
                       Grau dep.
-                      <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute top-full right-0 mt-1 w-56 glass-subtle p-3 text-xs text-foreground-muted z-50 shadow-lg text-left font-normal">
-                        % dels ingressos totals que provenen de subvencions públiques
+                      <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute top-full right-0 mt-1 w-64 glass-subtle p-3 text-xs text-foreground-muted z-50 shadow-lg text-left font-normal">
+                        <strong>Grau de dependència de fons públics</strong><br/>
+                        Subvencions públiques rebudes (Generalitat + altres administracions) dividit pels ingressos totals per activitats.<br/>
+                        <span className="text-foreground-subtle/70">Partides: (pos. 5 + pos. 6) / pos. 20500</span>
                       </span>
                     </span>
                   </th>
                   <th className="py-1 pr-3 font-medium text-right">
                     <span className="group/tooltip relative cursor-help">
                       Cost pers.
-                      <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute top-full right-0 mt-1 w-56 glass-subtle p-3 text-xs text-foreground-muted z-50 shadow-lg text-left font-normal">
-                        % dels ingressos totals destinat a despeses de personal
+                      <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute top-full right-0 mt-1 w-64 glass-subtle p-3 text-xs text-foreground-muted z-50 shadow-lg text-left font-normal">
+                        <strong>Pes del cost de personal</strong><br/>
+                        Despeses de personal (sous, salaris i càrregues socials) dividit pels ingressos totals per activitats.<br/>
+                        <span className="text-foreground-subtle/70">Partides: pos. 26200 / pos. 20500</span>
+                      </span>
+                    </span>
+                  </th>
+                  <th className="py-1 font-medium text-right">
+                    <span className="group/tooltip relative cursor-help">
+                      Ingressos
+                      <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute top-full right-0 mt-1 w-64 glass-subtle p-3 text-xs text-foreground-muted z-50 shadow-lg text-left font-normal">
+                        <strong>Ingressos totals per activitats</strong><br/>
+                        Suma de tots els ingressos derivats de les activitats de l&apos;entitat: vendes, prestació de serveis, subvencions i donacions.<br/>
+                        <span className="text-foreground-subtle/70">Partida: pos. 20500 dels comptes anuals al REJC</span>
                       </span>
                     </span>
                   </th>
@@ -217,6 +231,9 @@ export function AccountabilitySection({ entity, financials }: AccountabilitySect
                           {formatPct(f.personnel_cost_pct)}
                         </span>
                       ) : "—"}
+                    </td>
+                    <td className="py-1 text-right tabular-nums">
+                      {f.revenue != null ? formatEuros(f.revenue) : "—"}
                     </td>
                   </tr>
                 ))}
