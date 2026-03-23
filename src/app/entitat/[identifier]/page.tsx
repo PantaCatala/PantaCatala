@@ -13,6 +13,8 @@ import { DecisionMakers } from "@/components/entity/DecisionMakers";
 import BormeGovernance from "@/components/entity/BormeGovernance";
 import { NetworkConnections } from "@/components/entity/NetworkConnections";
 import type { NetworkConnection } from "@/components/entity/NetworkConnections";
+import { PoliticalConnections } from "@/components/entity/PoliticalConnections";
+import type { PoliticalConnection } from "@/components/entity/PoliticalConnections";
 import { YearlyChart } from "@/components/entity/YearlyChart";
 import { ShareButtons } from "@/components/sharing/ShareButtons";
 import { ShareCard } from "@/components/sharing/ShareCard";
@@ -190,6 +192,7 @@ async function getEntityData(
     { data: contractStatsData },
     { data: creditGrants },
     { data: conveniRows },
+    { data: rawPoliticalConnections },
   ] = await Promise.all([
     // Grant count: use exact count only when filters are active; otherwise use precomputed
     hasGrantFilters
@@ -277,6 +280,43 @@ async function getEntityData(
       .eq("entity_id", entity.id)
       .order("amount_total", { ascending: false, nullsFirst: false })
       .limit(50),
+    // Political connections: politicians with BORME ties to this entity
+    (() => {
+      if (entity.cif) {
+        return supabase
+          .from("political_conflicts")
+          .select(`
+            id,
+            politician_id,
+            borme_role,
+            borme_role_type,
+            is_institutional,
+            total_public_funds,
+            date_start,
+            date_end,
+            politicians!inner(id, name, party, position, score_total, is_highlighted)
+          `)
+          .or(`entity_id.eq.${entity.id},company_nif.eq.${entity.cif}`)
+          .order("total_public_funds", { ascending: false })
+          .limit(50);
+      }
+      return supabase
+        .from("political_conflicts")
+        .select(`
+          id,
+          politician_id,
+          borme_role,
+          borme_role_type,
+          is_institutional,
+          total_public_funds,
+          date_start,
+          date_end,
+          politicians!inner(id, name, party, position, score_total, is_highlighted)
+        `)
+        .eq("entity_id", entity.id)
+        .order("total_public_funds", { ascending: false })
+        .limit(50);
+    })(),
   ]);
 
   // Resolve related entity names for connections
@@ -340,6 +380,28 @@ async function getEntityData(
   const finalGrantCount = hasGrantFilters ? (grantCountRaw ?? 0) : entity.total_grants;
   const finalContractCount = hasContractFilters ? (contractCountRaw ?? 0) : entity.total_contracts;
 
+  // Transform raw political connections into PoliticalConnection[]
+  const politicalConnections: PoliticalConnection[] = (rawPoliticalConnections ?? []).map(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (row: any) => {
+      const pol = row.politicians;
+      return {
+        politician_id: pol.id,
+        politician_name: pol.name,
+        party: pol.party,
+        position: pol.position,
+        score_total: pol.score_total ? Number(pol.score_total) : null,
+        is_highlighted: pol.is_highlighted ?? false,
+        borme_role: row.borme_role,
+        borme_role_type: row.borme_role_type,
+        is_institutional: row.is_institutional ?? false,
+        total_public_funds: Number(row.total_public_funds ?? 0),
+        date_start: row.date_start,
+        date_end: row.date_end,
+      };
+    }
+  );
+
   return {
     entity: entity as Entity,
     entityIdentifier,
@@ -361,6 +423,7 @@ async function getEntityData(
     entityRank,
     creditGrants: (creditGrants ?? []) as Grant[],
     conveniRows: (conveniRows ?? []) as Conveni[],
+    politicalConnections,
   };
 }
 
@@ -463,7 +526,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
     notFound();
   }
 
-  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank, creditGrants, conveniRows } = data;
+  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank, creditGrants, conveniRows, politicalConnections } = data;
   const totalGrantPages = Math.ceil(grantCount / GRANTS_PER_PAGE);
   const totalContractPages = Math.ceil(contractCount / CONTRACTS_PER_PAGE);
 
@@ -616,6 +679,9 @@ export default async function EntityPage({ params, searchParams }: Props) {
 
         {/* 10. BORME Governance */}
         <BormeGovernance admins={bormeAdmins} entityIdentifier={entityIdentifier} />
+
+        {/* 10b. Political Connections */}
+        <PoliticalConnections connections={politicalConnections} />
 
         {/* 11. Decision Makers */}
         <DecisionMakers entity={entity} compensations={compensations} connectedPersonNames={connectedPersonNames} />

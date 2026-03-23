@@ -13,6 +13,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
+import { normalizeName } from "./lib/normalize";
 
 config({ path: ".env.local" });
 
@@ -42,16 +43,6 @@ interface Connection {
   connection_type: string;
   detail: string;
   strength: number;
-}
-
-function normalizeName(name: string): string {
-  return name
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^A-Z ]/g, "")
-    .trim()
-    .replace(/\s+/g, " ");
 }
 
 function extractDomain(email: string): string | null {
