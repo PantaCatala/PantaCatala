@@ -4,13 +4,17 @@
  * Aggregates individual politician data into party-level descriptive metrics.
  * No composite scores — only factual, verifiable numbers:
  *
- *   1. politician_count       — total identified officials
- *   2. median_years_in_office — professionalization proxy
- *   3. median_salary          — typical individual compensation
- *   4. total_salary_mass      — total institutional economic weight
+ *   1. politician_count       — total identified officials (all roles)
+ *   2. avg_years_in_office    — mean total accumulated public years of ACTIVE DIPUTATS only
+ *   3. median_salary          — typical individual compensation (all roles)
+ *   4. total_salary_mass      — total institutional economic weight (all roles)
+ *
+ * avg_years_in_office focuses on active parliamentarians because they are
+ * the representatives with legislative power. It uses total_public_years
+ * (merged intervals from ALL positions across sources) to capture their
+ * full public career, not just the current appointment.
  *
  * Requires: politicians table populated with party field.
- * Minimum 5 politicians per party (small sample protection).
  *
  * Usage:
  *   npx tsx scripts/calculate-party-scores.ts
@@ -22,7 +26,6 @@ import { PARTY_ENTITY_SLUG } from "../src/lib/political/party-entity-mapping";
 
 const args = process.argv.slice(2);
 const DRY_RUN = args.includes("--dry-run");
-const MIN_POLITICIANS = 5;
 
 const PSQL = "docker exec supabase_db_Menjometre psql -U postgres -t -A -F '|'";
 
@@ -46,6 +49,11 @@ function median(values: number[]): number {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
+function average(values: number[]): number {
+  if (values.length === 0) return 0;
+  return values.reduce((s, v) => s + v, 0) / values.length;
+}
+
 // ---------------------------------------------------------------------------
 // Data structures
 // ---------------------------------------------------------------------------
@@ -55,7 +63,12 @@ interface PoliticianRow {
   party: string;
   years_in_office: number | null;
   salary_eur: number | null;
-  cessation_date: string | null;
+  is_active: boolean;
+}
+
+interface DiputatRow {
+  party: string;
+  total_public_years: number;
 }
 
 interface PartyMetrics {
@@ -63,7 +76,8 @@ interface PartyMetrics {
   entity_id: string | null;
   entity_slug: string | null;
   politician_count: number;
-  median_years_in_office: number;
+  avg_years_in_office: number;
+  diputat_count: number;
   median_salary: number;
   total_salary_mass: number;
   active_count: number;
@@ -76,18 +90,35 @@ interface PartyMetrics {
 function loadPoliticiansByParty(): Map<string, PoliticianRow[]> {
   const byParty = new Map<string, PoliticianRow[]>();
   for (const r of rows(
-    `SELECT id, COALESCE(party, 'NA'), years_in_office, salary_eur, cessation_date::text FROM politicians WHERE party IS NOT NULL AND party != 'NA' ORDER BY party`
+    `SELECT id, COALESCE(party, 'NA'), COALESCE(accumulated_years, years_in_office), salary_eur, is_active FROM politicians WHERE party IS NOT NULL AND party != 'NA' AND score_total IS NOT NULL AND source NOT IN ('diputacio_bcn', 'congreso') ORDER BY party`
   )) {
     const p: PoliticianRow = {
       id: r[0],
       party: r[1],
       years_in_office: r[2] ? parseFloat(r[2]) : null,
       salary_eur: r[3] ? parseFloat(r[3]) : null,
-      cessation_date: r[4] || null,
+      is_active: r[4] === "t",
     };
     const arr = byParty.get(p.party) || [];
     arr.push(p);
     byParty.set(p.party, arr);
+  }
+  return byParty;
+}
+
+/** Load active diputats with total_public_years for the years metric */
+function loadActiveDiputatsByParty(): Map<string, DiputatRow[]> {
+  const byParty = new Map<string, DiputatRow[]>();
+  for (const r of rows(
+    `SELECT party, total_public_years FROM politicians WHERE party IS NOT NULL AND party != 'NA' AND peer_group = 'Diputat' AND is_active = true AND total_public_years IS NOT NULL AND source NOT IN ('diputacio_bcn', 'congreso') ORDER BY party`
+  )) {
+    const d: DiputatRow = {
+      party: r[0],
+      total_public_years: parseFloat(r[1]),
+    };
+    const arr = byParty.get(d.party) || [];
+    arr.push(d);
+    byParty.set(d.party, arr);
   }
   return byParty;
 }
@@ -106,27 +137,41 @@ function lookupEntityId(party: string): { entity_id: string | null; entity_slug:
 // Compute party metrics — descriptive only, no composite scores
 // ---------------------------------------------------------------------------
 
-function computePartyMetrics(byParty: Map<string, PoliticianRow[]>): PartyMetrics[] {
+function computePartyMetrics(
+  byParty: Map<string, PoliticianRow[]>,
+  diputatsByParty: Map<string, DiputatRow[]>,
+): PartyMetrics[] {
   const results: PartyMetrics[] = [];
 
-  for (const [party, members] of byParty) {
-    if (members.length < MIN_POLITICIANS) {
-      console.log(`  ${party}: ${members.length} politicians — below minimum (${MIN_POLITICIANS}), skipping`);
+  // Collect all parties that have either politicians or diputats
+  const allParties = new Set([...byParty.keys(), ...diputatsByParty.keys()]);
+
+  for (const party of allParties) {
+    const members = byParty.get(party) || [];
+    const diputats = diputatsByParty.get(party) || [];
+
+    // Include if: has active diputats OR has ≥5 scored politicians
+    if (diputats.length === 0 && members.length < 5) {
+      console.log(`  ${party}: ${members.length} politicians, 0 diputats — skipping`);
       continue;
     }
 
     const entityRef = lookupEntityId(party);
 
-    const yearsValues = members.map(m => m.years_in_office).filter((v): v is number => v != null);
     const salaries = members.map(m => m.salary_eur).filter((v): v is number => v != null);
-    const activeCount = members.filter(m => m.cessation_date == null).length;
+    const activeCount = members.filter(m => m.is_active).length;
+
+    // avg_years_in_office: from active diputats' total_public_years
+    const diputatYears = diputats.map(d => d.total_public_years);
+    const avgYears = average(diputatYears);
 
     results.push({
       party,
       entity_id: entityRef.entity_id,
       entity_slug: entityRef.entity_slug,
       politician_count: members.length,
-      median_years_in_office: Math.round(median(yearsValues) * 100) / 100,
+      avg_years_in_office: Math.round(avgYears * 100) / 100,
+      diputat_count: diputats.length,
       median_salary: Math.round(median(salaries) * 100) / 100,
       total_salary_mass: Math.round(salaries.reduce((s, v) => s + v, 0) * 100) / 100,
       active_count: activeCount,
@@ -144,27 +189,33 @@ function main() {
   console.log("=== Party Metrics Calculator (Descriptive) ===\n");
 
   const byParty = loadPoliticiansByParty();
+  const diputatsByParty = loadActiveDiputatsByParty();
 
   console.log(`Parties with politicians: ${byParty.size}`);
   for (const [party, members] of [...byParty.entries()].sort((a, b) => b[1].length - a[1].length)) {
-    console.log(`  ${party}: ${members.length}`);
+    const dips = diputatsByParty.get(party);
+    const dipInfo = dips ? ` (${dips.length} diputats actius)` : "";
+    console.log(`  ${party}: ${members.length}${dipInfo}`);
   }
 
-  const metrics = computePartyMetrics(byParty);
+  const metrics = computePartyMetrics(byParty, diputatsByParty);
   console.log(`\nParties with metrics: ${metrics.length}\n`);
 
-  // Write to DB
+  // Write to DB (wrapped in transaction to avoid partial state)
   if (!DRY_RUN && metrics.length > 0) {
-    runSQL("DELETE FROM party_scores;");
+    const esc = (s: string) => s.replace(/'/g, "''");
+    runSQL("BEGIN");
+    runSQL("DELETE FROM party_scores");
 
     for (const m of metrics) {
       const entityIdSql = m.entity_id ? `'${m.entity_id}'` : "NULL";
-      const entitySlugSql = m.entity_slug ? `'${m.entity_slug}'` : "NULL";
+      const entitySlugSql = m.entity_slug ? `'${esc(m.entity_slug)}'` : "NULL";
 
       runSQL(
-        `INSERT INTO party_scores (party, entity_id, entity_slug, politician_count, median_years_in_office, median_salary, total_salary_mass, active_count) VALUES ('${m.party}', ${entityIdSql}, ${entitySlugSql}, ${m.politician_count}, ${m.median_years_in_office}, ${m.median_salary}, ${m.total_salary_mass}, ${m.active_count});`
+        `INSERT INTO party_scores (party, entity_id, entity_slug, politician_count, avg_years_in_office, median_salary, total_salary_mass, active_count) VALUES ('${esc(m.party)}', ${entityIdSql}, ${entitySlugSql}, ${m.politician_count}, ${m.avg_years_in_office}, ${m.median_salary}, ${m.total_salary_mass}, ${m.active_count})`
       );
     }
+    runSQL("COMMIT");
     console.log(`  Written ${metrics.length} party metrics to DB.`);
   } else if (DRY_RUN) {
     console.log("  [DRY-RUN] Would write party metrics.");
@@ -173,15 +224,24 @@ function main() {
   // Print results
   console.log("\n=== Mètriques descriptives per partit ===\n");
   const sorted = [...metrics].sort((a, b) => b.total_salary_mass - a.total_salary_mass);
-  console.log("Party".padEnd(20) + "N".padStart(5) + "Actius".padStart(7) + "Med.Anys".padStart(10) + "Med.Sou".padStart(12) + "Massa Sal.".padStart(14));
-  console.log("-".repeat(68));
+  console.log(
+    "Party".padEnd(22) +
+    "N".padStart(5) +
+    "Dips".padStart(6) +
+    "Actius".padStart(7) +
+    "Prom.Anys".padStart(10) +
+    "Med.Sou".padStart(12) +
+    "Massa Sal.".padStart(14)
+  );
+  console.log("-".repeat(76));
   for (const m of sorted) {
     const status = m.active_count === 0 ? " [HIST]" : "";
     console.log(
-      m.party.padEnd(20) +
+      m.party.padEnd(22) +
       String(m.politician_count).padStart(5) +
+      String(m.diputat_count).padStart(6) +
       String(m.active_count).padStart(7) +
-      m.median_years_in_office.toFixed(1).padStart(10) +
+      m.avg_years_in_office.toFixed(1).padStart(10) +
       `${(m.median_salary / 1000).toFixed(0)}K`.padStart(12) +
       `${(m.total_salary_mass / 1_000_000).toFixed(2)}M`.padStart(14) +
       status
