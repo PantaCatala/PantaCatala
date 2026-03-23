@@ -38,8 +38,21 @@ interface EntityRow {
   is_premsa: boolean;
   is_tercer_sector: boolean;
   is_person: boolean;
+  is_partit_sindicat: boolean;
+  is_public_admin: boolean;
   website: string | null;
   org_description: string | null;
+  contract_risk_score: number | null;
+  grant_dependency_pct: number | null;
+  registration_date: string | null;
+  has_borme_data: boolean;
+  files_accounts: boolean;
+  latest_account_year: number | null;
+  total_convenis: number;
+  total_conveni_amount: number;
+  exec_compensation_total: number | null;
+  first_contract_year: number | null;
+  last_contract_year: number | null;
 }
 
 const ENTITY_FIELDS = [
@@ -50,8 +63,13 @@ const ENTITY_FIELDS = [
   "total_public_funds",
   "menjometre_score", "score_volume", "score_frequency",
   "score_concentration", "score_recurrence", "score_dominance", "score_accountability",
-  "is_premsa", "is_tercer_sector", "is_person",
+  "is_premsa", "is_tercer_sector", "is_person", "is_partit_sindicat", "is_public_admin",
   "website", "org_description",
+  "contract_risk_score", "grant_dependency_pct", "registration_date",
+  "has_borme_data", "files_accounts", "latest_account_year",
+  "total_convenis", "total_conveni_amount",
+  "exec_compensation_total",
+  "first_contract_year", "last_contract_year",
 ].join(", ");
 
 export function OPTIONS() {
@@ -179,8 +197,21 @@ export async function GET(
     is_premsa: entity.is_premsa,
     is_tercer_sector: entity.is_tercer_sector,
     is_person: entity.is_person,
+    is_partit_sindicat: entity.is_partit_sindicat,
+    is_public_admin: entity.is_public_admin,
     website: entity.website,
     org_description: entity.org_description,
+    contract_risk_score: entity.contract_risk_score,
+    grant_dependency_pct: entity.grant_dependency_pct,
+    registration_date: entity.registration_date,
+    has_borme_data: entity.has_borme_data,
+    files_accounts: entity.files_accounts,
+    latest_account_year: entity.latest_account_year,
+    total_convenis: entity.total_convenis,
+    total_conveni_amount: entity.total_conveni_amount,
+    exec_compensation_total: entity.exec_compensation_total,
+    first_contract_year: entity.first_contract_year,
+    last_contract_year: entity.last_contract_year,
     equivalencies: computeEquivalencies(totalFunds),
     url: `https://menjometre.cat/entitat/${entity.slug.toLowerCase()}`,
   };

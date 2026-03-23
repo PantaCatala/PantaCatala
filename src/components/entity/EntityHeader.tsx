@@ -107,17 +107,14 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
       </div>
 
       {/* Stats row */}
-      <div className={`grid grid-cols-2 ${entity.total_contracts > 0 || entity.total_credit_amount > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
+      <div className={`grid grid-cols-2 ${entity.total_contracts > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
         {[
-          ...(entity.total_contracts > 0 || entity.total_credit_amount > 0
+          ...(entity.total_contracts > 0
             ? [{ value: formatEuros(entity.total_public_funds || entity.total_amount), label: "Fons públics totals", source: null }]
             : []),
-          { value: formatEuros(entity.total_amount), label: entity.total_contracts > 0 || entity.total_credit_amount > 0 ? "Subvencions" : "Total rebut", source: null },
+          { value: formatEuros(entity.total_amount), label: entity.total_contracts > 0 ? "Subvencions" : "Total rebut", source: null },
           ...(entity.total_contracts > 0
             ? [{ value: formatEuros(entity.total_contract_amount), label: "Contractes", source: null }]
-            : []),
-          ...(entity.total_credit_amount > 0
-            ? [{ value: formatEuros(entity.total_credit_amount), label: "Préstecs ICF", source: null }]
             : []),
           { value: entity.total_grants > 0 && entity.total_contracts > 0
             ? `${formatNumber(entity.total_grants)} + ${formatNumber(entity.total_contracts)}`
