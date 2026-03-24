@@ -164,7 +164,9 @@ export async function GET(request: Request) {
         {(() => {
           const hasContracts = (entity.total_contracts ?? 0) > 0;
           const totalFunds = hasContracts ? (entity.total_public_funds || entity.total_amount) : entity.total_amount;
-          const bestEq = getBestEquivalence(totalFunds);
+          const numYears = Math.max(1, (entity.last_grant_year ?? 2026) - (entity.first_grant_year ?? 2016) + 1);
+          const annualFunds = Math.round(totalFunds / numYears);
+          const bestEq = getBestEquivalence(annualFunds);
           return (
             <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginTop: "auto", marginBottom: "20px" }}>
               <div style={{ display: "flex", gap: "60px" }}>
