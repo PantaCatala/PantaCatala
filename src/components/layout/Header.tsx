@@ -8,6 +8,7 @@ import { SearchAutocomplete } from "@/components/SearchAutocomplete";
 const NAV_LINKS = [
   { href: "/subvencions", label: "Subvencions" },
   { href: "/contractes", label: "Contractes" },
+  { href: "/pressupostos", label: "Pressupostos" },
   { href: "/politics", label: "Partits" },
   { href: "/xarxa", label: "Xarxa" },
   { href: "/metodologia", label: "Metodologia" },
@@ -30,25 +31,27 @@ export function Header() {
       <header className="sticky top-0 z-50 backdrop-blur-xl bg-white/60 border-b border-white/40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14">
-            <Link href="/" className="flex items-center gap-2.5">
+            <Link href="/" className="flex items-center gap-2.5 flex-shrink-0">
               <img src="/logo-mark.svg" alt="" width={28} height={28} className="flex-shrink-0" />
-              <span className="text-primary text-xl tracking-wide font-heading font-semibold">
-                Menjòmetre
-              </span>
-              <span className="hidden sm:inline text-xs uppercase tracking-[0.2em] text-foreground-subtle border-l border-border-subtle pl-3">
-                El cercador de menjadores
-              </span>
+              <div className="flex flex-col">
+                <span className="text-primary text-xl tracking-wide font-heading font-semibold leading-tight">
+                  Menjòmetre
+                </span>
+                <span className="hidden sm:block text-[9px] uppercase tracking-[0.15em] text-foreground-subtle leading-tight">
+                  El cercador de menjadores
+                </span>
+              </div>
             </Link>
 
             {/* Desktop: Search + Nav */}
-            <div className="hidden md:flex items-center gap-4">
+            <div className="hidden md:flex items-center gap-3 flex-1 justify-end">
               <SearchAutocomplete variant="header" />
-              <nav className="flex items-center gap-1">
+              <nav className="flex items-center gap-0.5">
                 {NAV_LINKS.map((link) => (
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`px-3 py-1.5 text-xs uppercase tracking-[0.12em] rounded-full transition-colors ${
+                    className={`px-2 py-1.5 text-[10px] uppercase tracking-[0.08em] rounded-full transition-colors whitespace-nowrap ${
                       isActive(link.href)
                         ? "bg-primary/10 text-primary font-medium"
                         : "text-foreground-muted hover:text-primary hover:bg-white/50"

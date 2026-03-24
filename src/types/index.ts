@@ -184,6 +184,8 @@ export interface Entity {
   total_credit_amount: number;
   total_convenis: number;
   total_conveni_amount: number;
+  total_budget_transfers: number;
+  is_public_entity: boolean;
   total_public_funds: number;
   sole_source_count: number;
   sole_source_amount: number;
@@ -294,6 +296,20 @@ export interface Conveni {
   document_url: string | null;
   source_dataset: string;
   created_at: string;
+}
+
+export interface BudgetTransfer {
+  id: string;
+  entity_id: string | null;
+  entity_slug: string | null;
+  budget_name_raw: string;
+  fiscal_year: number;
+  budget_chapter: string;
+  department: string;
+  budget_line: string;
+  initial_budget: number;
+  approved_budget: number;
+  executed_amount: number;
 }
 
 export interface Contract {
