@@ -12,6 +12,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
+import { normalizeName } from "./lib/normalize";
 
 config({ path: ".env.local" });
 
@@ -41,20 +42,6 @@ const INSTITUTIONAL_PATTERNS = [
 
 function isInstitutionalName(name: string): boolean {
   return INSTITUTIONAL_PATTERNS.some((p) => p.test(name.trim()));
-}
-
-/**
- * Normalize a name to uppercase, no diacritics, letters+spaces only.
- * This is the canonical match key for persons.
- */
-function normalizeName(name: string): string {
-  return name
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^A-Z ]/g, "")
-    .trim()
-    .replace(/\s+/g, " ");
 }
 
 /**
