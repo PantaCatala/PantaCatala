@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { formatEuros, formatEurosChart, niceYTicks } from "@/lib/utils";
+import { formatEuros } from "@/lib/utils";
 
 const DONUT_COLORS = [
   "#E8342E", "#2563EB", "#059669", "#D97706", "#7C3AED",
@@ -31,8 +31,16 @@ interface Props {
 
 type View = "evolucio" | "receptors";
 
+function fmtBillions(n: number): string {
+  const m = n / 1e6;
+  if (m >= 1000) return `${Math.round(m / 1000).toLocaleString("ca-ES")}K M`;
+  if (m >= 1) return `${Math.round(m).toLocaleString("ca-ES")} M`;
+  return `${m.toFixed(1).replace(".", ",")} M`;
+}
+
 export function BudgetCharts({ years, topList, selectedYear, baseParams }: Props) {
   const [view, setView] = useState<View>("receptors");
+  const [hoveredSegment, setHoveredSegment] = useState<number | null>(null);
 
   // Donut: top 10 + "Altres"
   const DONUT_SHOW = 10;
@@ -45,12 +53,12 @@ export function BudgetCharts({ years, topList, selectedYear, baseParams }: Props
   ];
   const donutTotal = donutSegments.reduce((s, seg) => s + seg.value, 0);
 
-  // --- Bar chart SVG (same pattern as AggregateYearlyChart) ---
+  // --- Bar chart ---
   const svgWidth = 700;
-  const svgHeight = 300;
-  const paddingLeft = 60;
+  const svgHeight = 320;
+  const paddingLeft = 55;
   const paddingRight = 15;
-  const paddingTop = 15;
+  const paddingTop = 25;
   const paddingBottom = 35;
   const chartWidth = svgWidth - paddingLeft - paddingRight;
   const chartHeight = svgHeight - paddingTop - paddingBottom;
@@ -58,14 +66,15 @@ export function BudgetCharts({ years, topList, selectedYear, baseParams }: Props
   const barValues = years.map(y => Number(y.total_executed));
   const maxVal = Math.max(...barValues, 1);
   const barCount = years.length;
-  const barGap = Math.max(4, chartWidth / barCount * 0.2);
+  const barGap = Math.max(6, chartWidth / barCount * 0.2);
   const barWidth = (chartWidth - barGap * (barCount + 1)) / barCount;
 
-  const { ticks: yTicks, niceMax } = niceYTicks(maxVal);
-  const yGridLines = yTicks.map((val) => ({
-    val,
-    y: paddingTop + chartHeight - (niceMax > 0 ? (val / niceMax) * chartHeight : 0),
-  }));
+  // Y axis: nice ticks in M EUR
+  const maxM = maxVal / 1e6;
+  const step = maxM > 15000 ? 5000 : maxM > 5000 ? 2000 : maxM > 2000 ? 1000 : 500;
+  const niceMax = Math.ceil(maxM / step) * step;
+  const yTicksM: number[] = [];
+  for (let t = 0; t <= niceMax; t += step) yTicksM.push(t);
 
   return (
     <div className="glass p-5 sm:p-6">
@@ -99,25 +108,28 @@ export function BudgetCharts({ years, topList, selectedYear, baseParams }: Props
       </div>
 
       {view === "evolucio" ? (
-        /* SVG Bar chart — same pattern as AggregateYearlyChart */
+        /* SVG Bar chart */
         <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} className="w-full h-auto" role="img" aria-label="Evolució anual de pressupostos">
-          {/* Y axis grid lines + labels */}
-          {yGridLines.map(({ val, y }) => (
-            <g key={val}>
-              <line x1={paddingLeft} y1={y} x2={svgWidth - paddingRight} y2={y} stroke="rgba(0,0,0,0.06)" strokeWidth={1} />
-              <text x={paddingLeft - 6} y={y + 4} textAnchor="end" className="fill-foreground-subtle" style={{ fontSize: "10px", fontFamily: "var(--font-mono, monospace)" }}>
-                {formatEurosChart(val)}
-              </text>
-            </g>
-          ))}
+          {/* Y axis grid + labels */}
+          {yTicksM.map((mVal) => {
+            const y = paddingTop + chartHeight - (niceMax > 0 ? (mVal / niceMax) * chartHeight : 0);
+            return (
+              <g key={mVal}>
+                <line x1={paddingLeft} y1={y} x2={svgWidth - paddingRight} y2={y} stroke="rgba(0,0,0,0.06)" strokeWidth={1} />
+                <text x={paddingLeft - 6} y={y + 4} textAnchor="end" className="fill-foreground-subtle" style={{ fontSize: "9px", fontFamily: "var(--font-mono, monospace)" }}>
+                  {mVal >= 1000 ? `${(mVal / 1000).toFixed(0)}K M €` : `${mVal} M €`}
+                </text>
+              </g>
+            );
+          })}
 
-          {/* Baseline */}
           <line x1={paddingLeft} y1={paddingTop + chartHeight} x2={svgWidth - paddingRight} y2={paddingTop + chartHeight} stroke="rgba(0,0,0,0.1)" strokeWidth={1} />
 
           {/* Bars */}
           {years.map((d, i) => {
             const val = Number(d.total_executed);
-            const barHeight = niceMax > 0 ? (val / niceMax) * chartHeight : 0;
+            const valM = val / 1e6;
+            const barHeight = niceMax > 0 ? (valM / niceMax) * chartHeight : 0;
             const x = paddingLeft + barGap + i * (barWidth + barGap);
             const yBase = paddingTop + chartHeight;
             const isSelected = d.fiscal_year === selectedYear;
@@ -127,26 +139,13 @@ export function BudgetCharts({ years, topList, selectedYear, baseParams }: Props
                 <g className="group">
                   <rect
                     x={x} y={yBase - barHeight} width={barWidth} height={Math.max(barHeight, 2)}
-                    fill={isSelected ? "#E8342E" : "#E8342E"}
-                    opacity={isSelected ? 0.85 : 0.3}
-                    rx={2}
+                    fill="#E8342E" opacity={isSelected ? 0.85 : 0.3} rx={2}
                     className="group-hover:opacity-60 transition-opacity"
                   />
-                  {/* Value above bar */}
-                  <text
-                    x={x + barWidth / 2} y={yBase - barHeight - 5}
-                    textAnchor="middle" className="fill-foreground-muted"
-                    style={{ fontSize: "9px", fontFamily: "var(--font-mono, monospace)" }}
-                  >
-                    {formatEurosChart(val)}
+                  <text x={x + barWidth / 2} y={yBase - barHeight - 5} textAnchor="middle" className="fill-foreground-muted" style={{ fontSize: "9px", fontFamily: "var(--font-mono, monospace)" }}>
+                    {fmtBillions(val)} €
                   </text>
-                  {/* Year label */}
-                  <text
-                    x={x + barWidth / 2} y={paddingTop + chartHeight + 16}
-                    textAnchor="middle"
-                    className={isSelected ? "fill-primary" : "fill-foreground-subtle"}
-                    style={{ fontSize: "10px", fontWeight: isSelected ? 700 : 400 }}
-                  >
+                  <text x={x + barWidth / 2} y={paddingTop + chartHeight + 18} textAnchor="middle" className={isSelected ? "fill-primary" : "fill-foreground-subtle"} style={{ fontSize: "10px", fontWeight: isSelected ? 700 : 400 }}>
                     {d.fiscal_year}
                   </text>
                 </g>
@@ -155,10 +154,10 @@ export function BudgetCharts({ years, topList, selectedYear, baseParams }: Props
           })}
         </svg>
       ) : (
-        /* Donut + Legend */
-        <div className="flex flex-col sm:flex-row items-start gap-6 min-h-[280px]">
-          <div className="flex-shrink-0 self-center">
-            <svg viewBox="0 0 200 200" className="w-56 h-56">
+        /* Donut: BIG centered, legend below, data on hover */
+        <div className="flex flex-col items-center">
+          <div className="relative">
+            <svg viewBox="0 0 300 300" className="w-80 h-80 sm:w-96 sm:h-96">
               {(() => {
                 let cumAngle = 0;
                 return donutSegments.map((seg, i) => {
@@ -168,38 +167,84 @@ export function BudgetCharts({ years, topList, selectedYear, baseParams }: Props
                   cumAngle += angle;
                   const startRad = (startAngle - 90) * (Math.PI / 180);
                   const endRad = (startAngle + angle - 90) * (Math.PI / 180);
-                  const r = 88, ir = 58;
-                  const x1 = 100 + r * Math.cos(startRad), y1 = 100 + r * Math.sin(startRad);
-                  const x2 = 100 + r * Math.cos(endRad), y2 = 100 + r * Math.sin(endRad);
-                  const ix1 = 100 + ir * Math.cos(endRad), iy1 = 100 + ir * Math.sin(endRad);
-                  const ix2 = 100 + ir * Math.cos(startRad), iy2 = 100 + ir * Math.sin(startRad);
+                  const r = 130, ir = 82;
+                  const isHovered = hoveredSegment === i;
+                  const eR = isHovered ? r + 5 : r;
+                  const cx = 150, cy = 150;
+                  const x1 = cx + eR * Math.cos(startRad), y1 = cy + eR * Math.sin(startRad);
+                  const x2 = cx + eR * Math.cos(endRad), y2 = cy + eR * Math.sin(endRad);
+                  const ix1 = cx + ir * Math.cos(endRad), iy1 = cy + ir * Math.sin(endRad);
+                  const ix2 = cx + ir * Math.cos(startRad), iy2 = cy + ir * Math.sin(startRad);
                   const largeArc = angle > 180 ? 1 : 0;
-                  const d = `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} L ${ix1} ${iy1} A ${ir} ${ir} 0 ${largeArc} 0 ${ix2} ${iy2} Z`;
+                  const d = `M ${x1} ${y1} A ${eR} ${eR} 0 ${largeArc} 1 ${x2} ${y2} L ${ix1} ${iy1} A ${ir} ${ir} 0 ${largeArc} 0 ${ix2} ${iy2} Z`;
                   return (
-                    <path key={i} d={d} fill={seg.color} opacity={0.85} className="hover:opacity-100 transition-opacity cursor-pointer">
-                      <title>{seg.label}: {formatEuros(seg.value)} ({(pct * 100).toFixed(1)}%)</title>
-                    </path>
+                    <path
+                      key={i} d={d} fill={seg.color}
+                      opacity={hoveredSegment !== null && hoveredSegment !== i ? 0.25 : 0.85}
+                      className="transition-all duration-150 cursor-pointer"
+                      onMouseEnter={() => setHoveredSegment(i)}
+                      onMouseLeave={() => setHoveredSegment(null)}
+                      onClick={() => setHoveredSegment(hoveredSegment === i ? null : i)}
+                    />
                   );
                 });
               })()}
             </svg>
+            {/* Center: hovered data or total */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              {hoveredSegment !== null ? (
+                <>
+                  <span className="text-xl font-heading tabular-nums font-semibold text-foreground">
+                    {formatEuros(donutSegments[hoveredSegment].value)}
+                  </span>
+                  <span className="text-sm text-foreground-muted tabular-nums">
+                    {(donutSegments[hoveredSegment].value / donutTotal * 100).toFixed(1)}%
+                  </span>
+                  <span className="text-[10px] text-foreground-subtle mt-1 max-w-[140px] text-center leading-tight">
+                    {donutSegments[hoveredSegment].label}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="text-xl font-heading tabular-nums font-semibold text-foreground">
+                    {formatEuros(donutTotal)}
+                  </span>
+                  <span className="text-[10px] text-foreground-subtle">
+                    Total {selectedYear}
+                  </span>
+                </>
+              )}
+            </div>
           </div>
-          <div className="flex-1 space-y-1.5 min-w-0 self-center">
-            {donutSegments.map((seg) => (
+
+          {/* Legend: below, compact, only color + name */}
+          <div className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 mt-5 max-w-2xl">
+            {donutSegments.map((seg, i) => (
               seg.slug ? (
-                <Link key={seg.slug} href={`/entitat/${seg.slug}`} className="flex items-center gap-2 text-xs hover:text-primary transition-colors">
+                <Link
+                  key={seg.slug}
+                  href={`/entitat/${seg.slug}`}
+                  className={`flex items-center gap-1.5 text-[11px] transition-colors ${
+                    hoveredSegment === i ? "text-foreground font-medium" : "text-foreground-muted hover:text-foreground"
+                  }`}
+                  onMouseEnter={() => setHoveredSegment(i)}
+                  onMouseLeave={() => setHoveredSegment(null)}
+                >
                   <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: seg.color }} />
-                  <span className="text-foreground-muted leading-tight min-w-0 truncate max-w-[260px]">{seg.label}</span>
-                  <span className="tabular-nums text-foreground whitespace-nowrap font-medium ml-auto">{formatEuros(seg.value)}</span>
-                  <span className="tabular-nums text-foreground-subtle whitespace-nowrap text-[10px] w-10 text-right">{(seg.value / donutTotal * 100).toFixed(1)}%</span>
+                  <span>{seg.label}</span>
                 </Link>
               ) : (
-                <div key="altres" className="flex items-center gap-2 text-xs">
+                <span
+                  key="altres"
+                  className={`flex items-center gap-1.5 text-[11px] ${
+                    hoveredSegment === i ? "text-foreground font-medium" : "text-foreground-subtle"
+                  }`}
+                  onMouseEnter={() => setHoveredSegment(i)}
+                  onMouseLeave={() => setHoveredSegment(null)}
+                >
                   <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: seg.color }} />
-                  <span className="text-foreground-subtle leading-tight">{seg.label}</span>
-                  <span className="tabular-nums text-foreground-subtle whitespace-nowrap ml-auto">{formatEuros(seg.value)}</span>
-                  <span className="tabular-nums text-foreground-subtle whitespace-nowrap text-[10px] w-10 text-right">{(seg.value / donutTotal * 100).toFixed(1)}%</span>
-                </div>
+                  <span>{seg.label}</span>
+                </span>
               )
             ))}
           </div>
