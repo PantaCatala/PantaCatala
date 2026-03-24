@@ -4,11 +4,12 @@ import { formatEuros, formatNumber } from "@/lib/utils";
 
 interface MenjometriquesProps {
   totalAmount: number;
+  annualAmount: number;
   entityName: string;
 }
 
-export function Menjometriques({ totalAmount, entityName }: MenjometriquesProps) {
-  const equivalences = getRotatingEquivalences(totalAmount, 3);
+export function Menjometriques({ totalAmount, annualAmount, entityName }: MenjometriquesProps) {
+  const equivalences = getRotatingEquivalences(annualAmount, 3);
 
   if (equivalences.length === 0) return null;
 
@@ -34,7 +35,7 @@ export function Menjometriques({ totalAmount, entityName }: MenjometriquesProps)
         ))}
       </div>
       <p className="text-xs text-foreground-subtle mt-3">
-        Equivalències orientatives basades en costos mitjans estimats.{" "}
+        Equivalencies orientatives basades en costos mitjans estimats.{" "}
         <Link href="/metodologia#equivalencies" className="underline hover:text-primary transition-colors">
           Veure metodologia
         </Link>

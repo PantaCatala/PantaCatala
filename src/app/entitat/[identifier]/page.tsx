@@ -556,11 +556,18 @@ export default async function EntityPage({ params, searchParams }: Props) {
   }
 
   const hasContracts = entity.total_contracts > 0;
-  const totalFunds = hasContracts ? (entity.total_public_funds || entity.total_amount) : entity.total_amount;
+  const hasBudgetTransfers = (entity.total_budget_transfers || 0) > 0;
+  const isBudgetDominated = hasBudgetTransfers && (entity.total_budget_transfers || 0) > 10 * ((entity.total_amount || 0) + (entity.total_contract_amount || 0));
+  // totalFunds includes ALL public money: grants + contracts + budget transfers
+  const totalFunds = (entity.total_amount || 0) + (entity.total_contract_amount || 0) + (entity.total_budget_transfers || 0);
   const periodStart = Math.max(entity.first_grant_year ?? 2016, (entity.last_grant_year ?? 2026) - 4);
   const periodEnd = entity.last_grant_year ?? 2026;
+  const numYears = Math.max(1, periodEnd - periodStart + 1);
+  const annualAmount = Math.round(totalFunds / numYears);
   const periodLabel = `${periodStart}–${periodEnd}`;
-  const breakdownParts = [`${formatEuros(entity.total_amount)} subvencions`];
+  const breakdownParts: string[] = [];
+  if (hasBudgetTransfers) breakdownParts.push(`${formatEuros(entity.total_budget_transfers)} pressupostos`);
+  if (entity.total_amount > 0) breakdownParts.push(`${formatEuros(entity.total_amount)} subvencions`);
   if (hasContracts) breakdownParts.push(`${formatEuros(entity.total_contract_amount)} contractes`);
   const shareText = `${entity.name} ha rebut ${formatEuros(totalFunds)} en fons públics (${periodLabel}).\n${breakdownParts.join(" + ")}.\n\nOn van els teus impostos?\n#Menjòmetre #TransparenciaCat`;
   const shareUrl = `https://menjometre.cat/entitat/${entityIdentifier.toLowerCase()}`;
@@ -611,13 +618,14 @@ export default async function EntityPage({ params, searchParams }: Props) {
         <EntityHeader entity={entity} />
 
         {/* 2. HighlightStrip — sole-source alert (hide for budget-dominated entities) */}
-        {!((entity.total_budget_transfers || 0) > 10 * ((entity.total_amount || 0) + (entity.total_contract_amount || 0))) && (
+        {!isBudgetDominated && (
           <HighlightStrip entity={entity} />
         )}
 
         {/* 3. Menjometriques (equivalencies) */}
         <Menjometriques
           totalAmount={totalFunds}
+          annualAmount={annualAmount}
           entityName={entity.name}
         />
 
@@ -628,7 +636,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
         </div>
 
         {/* 5. ContractHighlights — stat callouts (hide for budget-dominated entities) */}
-        {!((entity.total_budget_transfers || 0) > 10 * ((entity.total_amount || 0) + (entity.total_contract_amount || 0))) && (
+        {!isBudgetDominated && (
           <ContractHighlights entity={entity} topOrgan={topOrgan} />
         )}
 

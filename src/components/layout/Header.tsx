@@ -46,12 +46,12 @@ export function Header() {
             {/* Desktop: Search + Nav */}
             <div className="hidden md:flex items-center gap-3 flex-1 justify-end">
               <SearchAutocomplete variant="header" />
-              <nav className="flex items-center gap-0.5">
+              <nav className="flex items-center gap-1">
                 {NAV_LINKS.map((link) => (
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`px-2 py-1.5 text-[10px] uppercase tracking-[0.08em] rounded-full transition-colors whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 text-xs uppercase tracking-[0.08em] rounded-full transition-colors whitespace-nowrap ${
                       isActive(link.href)
                         ? "bg-primary/10 text-primary font-medium"
                         : "text-foreground-muted hover:text-primary hover:bg-white/50"
