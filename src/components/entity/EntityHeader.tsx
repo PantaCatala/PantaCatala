@@ -20,6 +20,10 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
   const strokeColor = SCORE_STROKE_COLORS[category.key] || SCORE_STROKE_COLORS.baix;
   const scoreClasses = `${category.color} ${category.color.replace("text-", "border-")}`;
 
+  // Budget-dominated entity: budget transfers > 10x grants+contracts
+  const isBudgetDominated = (entity.total_budget_transfers || 0) > 10 * ((entity.total_amount || 0) + (entity.total_contract_amount || 0));
+  const IRPF_DECLARANTS = 4_050_000;
+
   // SVG donut gauge
   const radius = 44;
   const circumference = 2 * Math.PI * radius;
@@ -28,8 +32,19 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
   return (
     <div className="glass p-4 sm:p-6 md:p-8 glass-in overflow-hidden max-w-full">
       <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-stretch md:items-start w-full">
-        {/* Score gauge */}
-        {score > 0 && (
+        {/* Score gauge OR budget-dominated badge */}
+        {isBudgetDominated ? (
+          <div className="flex-shrink-0 self-center md:self-start">
+            <div className="relative w-28 h-28 flex flex-col items-center justify-center rounded-full border-4 border-blue-400/40 bg-blue-50/30">
+              <span className="text-2xl font-heading text-blue-700 leading-tight">
+                {((entity.total_budget_transfers || 0) / IRPF_DECLARANTS).toLocaleString("ca-ES", { maximumFractionDigits: 0 })} €
+              </span>
+              <span className="text-[9px] uppercase tracking-[0.1em] text-blue-500 text-center leading-tight mt-0.5">
+                per contribuent
+              </span>
+            </div>
+          </div>
+        ) : score > 0 ? (
           <div className="flex-shrink-0 self-center md:self-start">
             <div className="relative w-28 h-28">
               <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
@@ -61,7 +76,7 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
               </div>
             </div>
           </div>
-        )}
+        ) : null}
 
         {/* Entity info */}
         <div className="flex-1 min-w-0">
@@ -98,8 +113,8 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
           </p>
         </div>
 
-        {/* Score breakdown — right column on desktop */}
-        {score > 0 && (
+        {/* Score breakdown — right column on desktop (hidden for budget-dominated entities) */}
+        {score > 0 && !isBudgetDominated && (
           <div className="w-full md:w-64 lg:w-72 border-t md:border-t-0 md:border-l border-white/30 pt-4 md:pt-0 md:pl-6 mt-2 md:mt-0 overflow-hidden">
             <ScoreBreakdown entity={entity} />
           </div>
@@ -107,28 +122,34 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
       </div>
 
       {/* Stats row */}
-      <div className={`grid grid-cols-2 ${entity.total_contracts > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
-        {[
+      <div className={`grid grid-cols-2 ${isBudgetDominated ? "sm:grid-cols-5" : entity.total_contracts > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
+        {(isBudgetDominated ? [
+          { value: formatEuros(entity.total_budget_transfers || 0), label: "Pressupostos rebuts", source: "Transferències directes de la Generalitat" },
+          { value: `${((entity.total_budget_transfers || 0) / IRPF_DECLARANTS).toLocaleString("ca-ES", { maximumFractionDigits: 2 })} €`, label: "Per contribuent IRPF", source: "4,05M declarants (AEAT 2024)" },
+          ...(entity.total_amount > 0 ? [{ value: formatEuros(entity.total_amount), label: "Subvencions", source: null as string | null }] : []),
+          ...(entity.total_contract_amount > 0 ? [{ value: formatEuros(entity.total_contract_amount), label: "Contractes", source: null as string | null }] : []),
+          { value: "2014–2025", label: "Període", source: null as string | null },
+        ] : [
           ...(entity.total_contracts > 0
-            ? [{ value: formatEuros(entity.total_public_funds || entity.total_amount), label: "Fons públics totals", source: null }]
+            ? [{ value: formatEuros(entity.total_public_funds || entity.total_amount), label: "Fons públics totals", source: null as string | null }]
             : []),
-          { value: formatEuros(entity.total_amount), label: entity.total_contracts > 0 ? "Subvencions" : "Total rebut", source: null },
+          { value: formatEuros(entity.total_amount), label: entity.total_contracts > 0 ? "Subvencions" : "Total rebut", source: null as string | null },
           ...(entity.total_contracts > 0
-            ? [{ value: formatEuros(entity.total_contract_amount), label: "Contractes", source: null }]
+            ? [{ value: formatEuros(entity.total_contract_amount), label: "Contractes", source: null as string | null }]
             : []),
           { value: entity.total_grants > 0 && entity.total_contracts > 0
             ? `${formatNumber(entity.total_grants)} + ${formatNumber(entity.total_contracts)}`
             : entity.total_contracts > 0
             ? formatNumber(entity.total_contracts)
             : formatNumber(entity.total_grants),
-            label: entity.total_grants > 0 && entity.total_contracts > 0 ? "Subv. + Contr." : entity.total_contracts > 0 ? "Contractes" : "Subvencions", source: null },
+            label: entity.total_grants > 0 && entity.total_contracts > 0 ? "Subv. + Contr." : entity.total_contracts > 0 ? "Contractes" : "Subvencions", source: null as string | null },
           (() => {
             const years = [entity.first_grant_year, entity.last_grant_year, entity.first_contract_year, entity.last_contract_year].filter((y): y is number => y != null);
             const first = years.length > 0 ? Math.min(...years) : null;
             const last = years.length > 0 ? Math.max(...years) : null;
-            return { value: `${first ?? "-"}–${last ?? "-"}`, label: "Període", source: null };
+            return { value: `${first ?? "-"}–${last ?? "-"}`, label: "Període", source: null as string | null };
           })(),
-        ].map((stat) => (
+        ]).map((stat) => (
           <div key={stat.label} className="glass-subtle p-2 sm:p-3 text-center overflow-hidden">
             <p className="text-base sm:text-lg tabular-nums font-heading truncate">
               {stat.value}
