@@ -43,9 +43,11 @@ export function Header() {
             </Link>
 
             {/* Desktop: Search + Nav */}
-            <div className="hidden md:flex items-center gap-3 flex-1 justify-end">
-              <SearchAutocomplete variant="header" />
-              <nav className="flex items-center gap-1">
+            <div className="hidden md:flex items-center gap-4 flex-1 justify-end">
+              <div className="flex-1 max-w-xs">
+                <SearchAutocomplete variant="header" />
+              </div>
+              <nav className="flex items-center gap-1 shrink-0">
                 {NAV_LINKS.map((link) => (
                   <Link
                     key={link.href}
