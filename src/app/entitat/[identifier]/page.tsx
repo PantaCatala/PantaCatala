@@ -488,14 +488,16 @@ export default async function EntityPage({ params, searchParams }: Props) {
   const totalFunds = hasContracts ? (entity.total_public_funds || entity.total_amount) : entity.total_amount;
   const periodStart = Math.max(entity.first_grant_year ?? 2016, (entity.last_grant_year ?? 2026) - 4);
   const periodEnd = entity.last_grant_year ?? 2026;
+  const numYears = Math.max(1, (entity.last_grant_year ?? periodEnd) - (entity.first_grant_year ?? periodStart) + 1);
+  const annualAmount = Math.round(totalFunds / numYears);
   const periodLabel = `${periodStart}–${periodEnd}`;
   const breakdownParts = [`${formatEuros(entity.total_amount)} subvencions`];
   if (hasContracts) breakdownParts.push(`${formatEuros(entity.total_contract_amount)} contractes`);
   const shareText = `${entity.name} ha rebut ${formatEuros(totalFunds)} en fons públics (${periodLabel}).\n${breakdownParts.join(" + ")}.\n\nOn van els teus impostos?\n#Menjòmetre #TransparenciaCat`;
   const shareUrl = `https://menjometre.cat/entitat/${entityIdentifier.toLowerCase()}`;
 
-  // Get top equivalence for share card (deterministic)
-  const best = getBestEquivalence(totalFunds);
+  // Get top equivalence for share card (deterministic, annual basis)
+  const best = getBestEquivalence(annualAmount);
   const topEquivalence = best
     ? { count: best.count, label: best.equivalence.label }
     : undefined;
@@ -545,6 +547,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
         {/* 3. Menjometriques (equivalencies) */}
         <Menjometriques
           totalAmount={totalFunds}
+          annualAmount={annualAmount}
           entityName={entity.name}
         />
 
