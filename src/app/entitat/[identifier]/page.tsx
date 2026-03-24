@@ -200,6 +200,7 @@ async function getEntityData(
     { data: budgetTransferRows },
     { data: rawPoliticalConnections },
     { data: directiusData },
+    { data: budgetYearTotal },
   ] = await Promise.all([
     // Grant count: use exact count only when filters are active; otherwise use precomputed
     hasGrantFilters
@@ -334,6 +335,8 @@ async function getEntityData(
     })(),
     // Directius públics (from politician_positions, source='directius_publics')
     supabase.rpc("get_entity_directius", { p_entity_name: entity.name }),
+    // Budget year total (for % share calculation)
+    supabase.rpc("get_budget_year_total", { p_year: entity.last_grant_year ?? 2025 }),
   ]);
 
   // Resolve related entity names for connections
@@ -443,6 +446,7 @@ async function getEntityData(
     budgetTransferRows: (budgetTransferRows ?? []) as BudgetTransfer[],
     politicalConnections,
     directius: (directiusData ?? []) as { person_name: string; pos: string; salary_eur: number | null; dept: string }[],
+    budgetYearTotal: budgetYearTotal ? Number(budgetYearTotal) : null,
   };
 }
 
@@ -545,7 +549,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
     notFound();
   }
 
-  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank, creditGrants, conveniRows, budgetTransferRows, politicalConnections, directius } = data;
+  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank, creditGrants, conveniRows, budgetTransferRows, politicalConnections, directius, budgetYearTotal } = data;
   const totalGrantPages = Math.ceil(grantCount / GRANTS_PER_PAGE);
   const totalContractPages = Math.ceil(contractCount / CONTRACTS_PER_PAGE);
 
@@ -629,7 +633,6 @@ export default async function EntityPage({ params, searchParams }: Props) {
         {/* 1. Entity Header */}
         <EntityHeader
           entity={entity}
-          execSalaryMass={execSalaryMass > 0 ? execSalaryMass : undefined}
           latestBudgetYear={(() => {
             if (!budgetTransferRows?.length) return undefined;
             const byYear = new Map<number, { amount: number; departments: Set<string> }>();
@@ -643,14 +646,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
             const entry = byYear.get(latest)!;
             return { year: latest, amount: entry.amount, department: [...entry.departments][0] };
           })()}
-          budgetTotalYear={(() => {
-            if (!budgetTransferRows?.length) return undefined;
-            // Sum all transfers for the latest year (from yearly totals if available)
-            const latest = Math.max(...budgetTransferRows.map(bt => bt.fiscal_year));
-            // We need the total for ALL entities this year — approximate from entity's share
-            // Better: pass it from the page data fetch
-            return undefined; // TODO: needs RPC
-          })()}
+          budgetTotalYear={budgetYearTotal || undefined}
         />
 
         {/* 2. HighlightStrip — sole-source alert (hide for budget-dominated entities) */}

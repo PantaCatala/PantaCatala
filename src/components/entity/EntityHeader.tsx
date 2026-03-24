@@ -7,8 +7,8 @@ import type { Entity } from "@/types";
 
 interface EntityHeaderProps {
   entity: Entity;
-  execSalaryMass?: number;
-  latestBudgetYear?: { year: number; amount: number };
+  latestBudgetYear?: { year: number; amount: number; department?: string };
+  budgetTotalYear?: number;
 }
 
 const SCORE_STROKE_COLORS: Record<string, string> = {
@@ -18,7 +18,7 @@ const SCORE_STROKE_COLORS: Record<string, string> = {
   baix: "#2D9B52",
 };
 
-export function EntityHeader({ entity, execSalaryMass, latestBudgetYear }: EntityHeaderProps) {
+export function EntityHeader({ entity, latestBudgetYear, budgetTotalYear }: EntityHeaderProps) {
   const score = entity.menjometre_score ?? 0;
   const category = getScoreCategory(score);
   const strokeColor = SCORE_STROKE_COLORS[category.key] || SCORE_STROKE_COLORS.baix;
@@ -152,19 +152,15 @@ export function EntityHeader({ entity, execSalaryMass, latestBudgetYear }: Entit
       </div>
 
       {/* Stats row */}
-      <div className={`grid grid-cols-2 ${budgetDominated ? "sm:grid-cols-5" : entity.total_contracts > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
+      <div className={`grid grid-cols-2 ${budgetDominated ? "sm:grid-cols-3" : entity.total_contracts > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
         {(budgetDominated ? [
-          { value: formatEuros(latestBudgetYear?.amount || entity.total_budget_transfers || 0), label: latestBudgetYear ? `Pressupost ${latestBudgetYear.year}` : "Pressupostos", source: "Transferències directes de la Generalitat" },
+          { value: formatEuros(latestBudgetYear?.amount || entity.total_budget_transfers || 0), label: latestBudgetYear ? `Pressupost ${latestBudgetYear.year}` : "Pressupostos", source: latestBudgetYear?.department ? `Dept. ${latestBudgetYear.department}` : "Transferències directes de la Generalitat" },
           { value: `${Math.round(budgetPerCapita).toLocaleString("ca-ES")} \u20AC/any`, label: "Per contribuent", source: `${annualBudgetPerCapita ? formatDeclarants(annualBudgetPerCapita.avgDeclarants) : "4,05M"} declarants IRPF (mitjana 2023\u20132025)` },
-          ...(execSalaryMass && execSalaryMass > 0 ? [{ value: formatEuros(execSalaryMass), label: "Massa salarial", source: "Alts càrrecs directius (brut/any)" }] : []),
-          ...(entity.total_amount > 0 ? [{ value: formatEuros(entity.total_amount), label: "Subvencions", source: null as string | null }] : []),
-          ...(entity.total_contract_amount > 0 ? [{ value: formatEuros(entity.total_contract_amount), label: "Contractes", source: null as string | null }] : []),
-          (() => {
-            const years = [entity.first_grant_year, entity.last_grant_year, entity.first_contract_year, entity.last_contract_year].filter((y): y is number => y != null);
-            const first = years.length > 0 ? Math.min(...years) : 2014;
-            const last = years.length > 0 ? Math.max(...years) : 2025;
-            return { value: `${first}\u2013${last}`, label: "Període", source: null as string | null };
-          })(),
+          ...(budgetTotalYear && latestBudgetYear ? [{
+            value: `${((latestBudgetYear.amount / budgetTotalYear) * 100).toFixed(1)}%`,
+            label: "Pressupost Generalitat",
+            source: `${formatEuros(latestBudgetYear.amount)} de ${formatEuros(budgetTotalYear)} (${latestBudgetYear.year})`,
+          }] : []),
         ] : [
           ...(entity.total_contracts > 0
             ? [{ value: formatEuros(entity.total_public_funds || entity.total_amount), label: "Fons públics totals", source: null as string | null }]
