@@ -14,6 +14,14 @@ const SCORE_STROKE_COLORS: Record<string, string> = {
   baix: "#2D9B52",
 };
 
+const IRPF_DECLARANTS = 4_050_000;
+
+function fmtPerContribuent(amount: number): string {
+  const perCapita = amount / IRPF_DECLARANTS;
+  if (perCapita >= 1000) return `${(perCapita / 1000).toLocaleString("ca-ES", { maximumFractionDigits: 1 })}K`;
+  return perCapita.toLocaleString("ca-ES", { maximumFractionDigits: 0 });
+}
+
 export function EntityHeader({ entity }: EntityHeaderProps) {
   const score = entity.menjometre_score ?? 0;
   const category = getScoreCategory(score);
@@ -22,26 +30,49 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
 
   // Budget-dominated entity: budget transfers > 10x grants+contracts
   const isBudgetDominated = (entity.total_budget_transfers || 0) > 10 * ((entity.total_amount || 0) + (entity.total_contract_amount || 0));
-  const IRPF_DECLARANTS = 4_050_000;
 
   // SVG donut gauge
   const radius = 44;
   const circumference = 2 * Math.PI * radius;
   const progress = (Math.min(score, 100) / 100) * circumference;
 
+  // For budget-dominated: use a full red circle with cost per contribuent
+  const budgetPerCapita = (entity.total_budget_transfers || 0) / IRPF_DECLARANTS;
+
   return (
     <div className="glass p-4 sm:p-6 md:p-8 glass-in overflow-hidden max-w-full">
       <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-stretch md:items-start w-full">
-        {/* Score gauge OR budget-dominated badge */}
+        {/* Score gauge OR budget hero metric */}
         {isBudgetDominated ? (
           <div className="flex-shrink-0 self-center md:self-start">
-            <div className="relative w-28 h-28 flex flex-col items-center justify-center rounded-full border-4 border-blue-400/40 bg-blue-50/30">
-              <span className="text-2xl font-heading text-blue-700 leading-tight">
-                {((entity.total_budget_transfers || 0) / IRPF_DECLARANTS).toLocaleString("ca-ES", { maximumFractionDigits: 0 })} €
-              </span>
-              <span className="text-[9px] uppercase tracking-[0.1em] text-blue-500 text-center leading-tight mt-0.5">
-                per contribuent
-              </span>
+            <div className="relative w-28 h-28">
+              <svg viewBox="0 0 100 100" className="w-full h-full">
+                <circle
+                  cx="50" cy="50" r={radius}
+                  fill="none"
+                  stroke="rgba(0,0,0,0.05)"
+                  strokeWidth="6"
+                />
+                <circle
+                  cx="50" cy="50" r={radius}
+                  fill="none"
+                  stroke="#E8342E"
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={0}
+                  className="transition-all duration-1000 ease-out"
+                  style={{ filter: "drop-shadow(0 0 4px #E8342E40)" }}
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-xl font-heading tabular-nums font-semibold text-primary leading-tight">
+                  {fmtPerContribuent(entity.total_budget_transfers || 0)} €
+                </span>
+                <span className="text-[9px] uppercase tracking-[0.1em] text-primary text-center leading-tight mt-0.5">
+                  per contribuent
+                </span>
+              </div>
             </div>
           </div>
         ) : score > 0 ? (
@@ -81,7 +112,7 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
         {/* Entity info */}
         <div className="flex-1 min-w-0">
           <p className="text-xs uppercase tracking-[0.2em] text-foreground-subtle mb-2">
-            Fitxa pública
+            {isBudgetDominated ? "Ens públic" : "Fitxa pública"}
           </p>
           <h1 className="text-2xl sm:text-4xl lg:text-5xl font-heading leading-tight break-words">
             {entity.name}
@@ -94,10 +125,10 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
           <p className="text-foreground-muted text-xs mt-2">
             {entity.cif && <span className="tabular-nums">CIF: {entity.cif}</span>}
             {entity.registry_tipus_entitat && (
-              <span> · {entity.registry_tipus_entitat}</span>
+              <span> &middot; {entity.registry_tipus_entitat}</span>
             )}
             {!entity.registry_tipus_entitat && entity.beneficiary_type && (
-              <span> · {({
+              <span> &middot; {({
                 FSA: "Persona física",
                 JSA: "Entitat sense activitat econòmica",
                 PFA: "PIME / Autònom",
@@ -105,10 +136,10 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
               } as Record<string, string>)[entity.beneficiary_type] || entity.beneficiary_type}</span>
             )}
             {entity.classification_general && (
-              <span> · {entity.classification_general}</span>
+              <span> &middot; {entity.classification_general}</span>
             )}
             {entity.is_public_admin && (
-              <span> · Administració pública</span>
+              <span> &middot; Administració pública</span>
             )}
           </p>
         </div>
@@ -125,10 +156,10 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
       <div className={`grid grid-cols-2 ${isBudgetDominated ? "sm:grid-cols-5" : entity.total_contracts > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
         {(isBudgetDominated ? [
           { value: formatEuros(entity.total_budget_transfers || 0), label: "Pressupostos rebuts", source: "Transferències directes de la Generalitat" },
-          { value: `${((entity.total_budget_transfers || 0) / IRPF_DECLARANTS).toLocaleString("ca-ES", { maximumFractionDigits: 2 })} €`, label: "Per contribuent IRPF", source: "4,05M declarants (AEAT 2024)" },
+          { value: `${budgetPerCapita.toLocaleString("ca-ES", { maximumFractionDigits: 2 })} \u20AC`, label: "Per contribuent IRPF", source: "4,05M declarants (AEAT 2024)" },
           ...(entity.total_amount > 0 ? [{ value: formatEuros(entity.total_amount), label: "Subvencions", source: null as string | null }] : []),
           ...(entity.total_contract_amount > 0 ? [{ value: formatEuros(entity.total_contract_amount), label: "Contractes", source: null as string | null }] : []),
-          { value: "2014–2025", label: "Període", source: null as string | null },
+          { value: "2014\u20132025", label: "Període", source: null as string | null },
         ] : [
           ...(entity.total_contracts > 0
             ? [{ value: formatEuros(entity.total_public_funds || entity.total_amount), label: "Fons públics totals", source: null as string | null }]
@@ -147,7 +178,7 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
             const years = [entity.first_grant_year, entity.last_grant_year, entity.first_contract_year, entity.last_contract_year].filter((y): y is number => y != null);
             const first = years.length > 0 ? Math.min(...years) : null;
             const last = years.length > 0 ? Math.max(...years) : null;
-            return { value: `${first ?? "-"}–${last ?? "-"}`, label: "Període", source: null as string | null };
+            return { value: `${first ?? "-"}\u2013${last ?? "-"}`, label: "Període", source: null as string | null };
           })(),
         ]).map((stat) => (
           <div key={stat.label} className="glass-subtle p-2 sm:p-3 text-center overflow-hidden">

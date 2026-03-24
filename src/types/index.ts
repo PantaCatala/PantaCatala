@@ -312,6 +312,22 @@ export interface BudgetTransfer {
   executed_amount: number;
 }
 
+export interface BudgetYearlyTotal {
+  fiscal_year: number;
+  total_executed: number;
+  total_approved: number;
+  entity_count: number;
+}
+
+export interface BudgetTopEntity {
+  entity_slug: string;
+  entity_name: string;
+  entity_cif: string | null;
+  total_executed: number;
+  total_approved: number;
+  department: string;
+}
+
 export interface Contract {
   id: string;
   entity_id: string;
