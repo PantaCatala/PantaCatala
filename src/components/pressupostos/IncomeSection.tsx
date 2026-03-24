@@ -348,6 +348,7 @@ export function IncomeSection({ allData, selectedYear, transferTotal }: Props) {
 
           <p className="text-[9px] text-foreground-subtle mt-4">
             Font: Departament d&apos;Economia i Finances, Generalitat de Catalunya. Metodologia: flux monetari.
+            Comparació il·lustrativa — el dèficit fiscal i les transferències pressupostàries són conceptes diferents amb fonts independents.
             Anys sense dades publicades (2015-2018) no s&apos;inclouen al càlcul.
             Per càpita calculat amb la població de cada any (<a href="https://www.idescat.cat/indicadors/?id=anuals&n=10327" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">Idescat</a>).
           </p>
