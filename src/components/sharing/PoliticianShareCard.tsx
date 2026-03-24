@@ -153,7 +153,7 @@ export function PoliticianShareCard({
                 className="text-base uppercase tracking-[0.06em] mt-2 font-medium"
                 style={{ color: "#A0A0AA" }}
               >
-                Retribució total anual
+                Cost total anual
               </p>
               <p className="text-sm mt-0.5" style={{ color: "#6B6B73" }}>
                 {formatK(salaryEur!)} brut + Seguretat Social

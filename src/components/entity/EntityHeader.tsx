@@ -68,8 +68,8 @@ export function EntityHeader({ entity, execSalaryMass, latestBudgetYear }: Entit
                 <span className="text-xl font-heading tabular-nums font-semibold text-primary leading-tight">
                   {Math.round(budgetPerCapita).toLocaleString("ca-ES")} €
                 </span>
-                <span className="text-[10px] uppercase tracking-[0.1em] text-primary text-center leading-tight mt-0.5">
-                  / contribuent
+                <span className="text-[9px] uppercase tracking-[0.1em] text-primary text-center leading-tight mt-0.5">
+                  / contribuent / any
                 </span>
               </div>
             </div>

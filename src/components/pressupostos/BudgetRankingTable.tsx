@@ -65,12 +65,6 @@ export function BudgetRankingTable({ entities, selectedYear, prevYear }: Props) 
                 </div>
               </th>
               <th className="pb-3 pr-3 text-right">
-                <div className="font-semibold text-foreground">Execució</div>
-                <div className="text-[9px] normal-case tracking-normal text-foreground-muted/80 mt-0.5 font-normal">
-                  % executat vs aprovat
-                </div>
-              </th>
-              <th className="pb-3 pr-3 text-right">
                 <div className="font-semibold text-foreground">&euro;/Contribuent</div>
                 <div className="text-[9px] normal-case tracking-normal text-foreground-muted/80 mt-0.5 font-normal">
                   Per declarant IRPF
@@ -121,15 +115,6 @@ export function BudgetRankingTable({ entities, selectedYear, prevYear }: Props) 
                   </td>
                   <td className="py-3.5 pr-3 text-foreground-muted text-xs">{entity.department}</td>
                   <td className="py-3.5 pr-3 text-right tabular-nums font-semibold">{formatEuros(executed)}</td>
-                  <td className="py-3.5 pr-3 text-right tabular-nums">
-                    {execPct !== null ? (
-                      <span className={execPct > 105 ? "text-primary font-medium" : "text-foreground-muted"}>
-                        {execPct}%
-                      </span>
-                    ) : (
-                      <span className="text-foreground-subtle">—</span>
-                    )}
-                  </td>
                   <td className="py-3.5 pr-3 text-right tabular-nums text-foreground-muted">{fmtPerCapita(perCapita)}</td>
                   <td className="py-3.5 pr-3 text-right tabular-nums text-xs">
                     {isNew ? (
@@ -143,13 +128,11 @@ export function BudgetRankingTable({ entities, selectedYear, prevYear }: Props) 
                     )}
                   </td>
                   <td className="py-3.5 text-right tabular-nums text-xs" title={entity.firstDataYear ? `Des de ${entity.firstDataYear}` : undefined}>
-                    {entity.decadePct !== null && Math.abs(entity.decadePct) < 1000 ? (
+                    {entity.decadePct !== null ? (
                       <span className={entity.decadePct > 20 ? "text-emerald-600 font-medium" : entity.decadePct < -20 ? "text-primary font-medium" : "text-foreground-muted"}>
                         {entity.decadePct > 0 ? "+" : ""}{entity.decadePct.toFixed(0)}%
                         {entity.firstDataYear && <span className="text-foreground-subtle/60 ml-0.5 text-[9px]">({entity.firstDataYear})</span>}
                       </span>
-                    ) : entity.decadePct !== null ? (
-                      <span className="text-[9px] text-foreground-subtle">Nou model</span>
                     ) : (
                       <span className="text-foreground-subtle">—</span>
                     )}

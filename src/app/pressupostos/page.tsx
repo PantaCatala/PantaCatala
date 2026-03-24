@@ -2,6 +2,7 @@ import { createServerClient } from "@/lib/supabase/server";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { BudgetRankingTable } from "@/components/pressupostos/BudgetRankingTable";
+import { BudgetCharts } from "@/components/pressupostos/BudgetCharts";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import type { Metadata } from "next";
@@ -86,6 +87,9 @@ export default async function PressupostosPage({ searchParams }: Props) {
   const topCutSlug = withYoY.filter(e => e.yoyAbs !== null && e.yoyAbs < 0).sort((a, b) => (a.yoyAbs ?? 0) - (b.yoyAbs ?? 0))[0]?.entity_slug;
   const prevYear = selectedYear - 1;
 
+  // Unique departments for chart filter
+  const departments = [...new Set(ranking.map(e => e.department))].filter(Boolean);
+
   // Build filter params for links
   const baseParams = query ? `q=${encodeURIComponent(query)}` : "";
 
@@ -152,8 +156,19 @@ export default async function PressupostosPage({ searchParams }: Props) {
               </div>
             </div>
 
-            {/* Charts row: Donut (wide) + Evolution (narrow) */}
-            {topList.length > 0 && (() => {
+            {/* Charts: toggle Evolució / Receptors */}
+            {topList.length > 0 && (
+              <BudgetCharts
+                years={years.map(y => ({ fiscal_year: y.fiscal_year, total_executed: y.total_executed }))}
+                topList={topList.map(e => ({ entity_slug: e.entity_slug, entity_name: e.entity_name, total_executed: e.total_executed }))}
+                selectedYear={selectedYear}
+                departments={departments}
+                baseParams={baseParams}
+              />
+            )}
+
+            {false && (() => {
+              // OLD INLINE CHARTS — replaced by BudgetCharts component
               // Prepare donut data: top 5 individually + "Altres"
               const DONUT_SHOW = 5;
               const donutMain = topList.slice(0, DONUT_SHOW);
@@ -360,6 +375,7 @@ export default async function PressupostosPage({ searchParams }: Props) {
             </p>
             <p>Transferències corrents i de capital. Tancament desembre de cada exercici.</p>
             <p>Cost per contribuent: 4,05M declarants IRPF (AEAT 2024). Variació interanual: any seleccionat vs any anterior.</p>
+            <p>Variació acumulada: compara amb el primer any amb import comparable (&gt;10% del valor actual). Quan un ens canvia de model de finançament, la comparació es fa des del primer any amb dades equivalents.</p>
             <p>Les transferències pressupostàries no s&apos;inclouen al scoring Menjòmetre.</p>
           </div>
         </section>

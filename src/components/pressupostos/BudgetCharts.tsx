@@ -34,19 +34,13 @@ function fmtM(n: number): string {
   return Math.round(n / 1e6).toLocaleString("ca-ES");
 }
 
-export function BudgetCharts({ years, topList, selectedYear, departments, baseParams }: Props) {
+export function BudgetCharts({ years, topList, selectedYear, baseParams }: Props) {
   const [view, setView] = useState<View>("receptors");
-  const [deptFilter, setDeptFilter] = useState<string>("");
-
-  // Filter top list by department if selected
-  const filteredTop = deptFilter
-    ? topList.filter(() => true) // TODO: needs department per entity in topList
-    : topList;
 
   // Donut: top 5 + "Altres"
   const DONUT_SHOW = 5;
-  const donutMain = filteredTop.slice(0, DONUT_SHOW);
-  const donutOthers = filteredTop.slice(DONUT_SHOW);
+  const donutMain = topList.slice(0, DONUT_SHOW);
+  const donutOthers = topList.slice(DONUT_SHOW);
   const othersTotal = donutOthers.reduce((s, e) => s + Number(e.total_executed), 0);
   const donutSegments = [
     ...donutMain.map((e, i) => ({ label: e.entity_name, value: Number(e.total_executed), color: DONUT_COLORS[i], slug: e.entity_slug })),
@@ -70,7 +64,7 @@ export function BudgetCharts({ years, topList, selectedYear, departments, basePa
           <p className="text-xs text-foreground-muted mt-0.5">
             {view === "evolucio"
               ? "Import executat per exercici (M EUR)"
-              : `${formatEuros(donutTotal)} entre els ${filteredTop.length} principals ens`}
+              : `${formatEuros(donutTotal)} entre els ${topList.length} principals ens`}
           </p>
         </div>
         <div className="flex gap-1">
@@ -97,46 +91,21 @@ export function BudgetCharts({ years, topList, selectedYear, departments, basePa
         </div>
       </div>
 
-      {/* Department filter (only for receptors view) */}
-      {view === "receptors" && departments.length > 1 && (
-        <div className="flex flex-wrap gap-1 mb-4">
-          <button
-            onClick={() => setDeptFilter("")}
-            className={`px-2 py-0.5 text-[10px] rounded transition-colors ${
-              !deptFilter ? "bg-primary/10 text-primary font-medium" : "text-foreground-muted hover:bg-foreground/5"
-            }`}
-          >
-            Tots
-          </button>
-          {departments.slice(0, 8).map((dept) => (
-            <button
-              key={dept}
-              onClick={() => setDeptFilter(deptFilter === dept ? "" : dept)}
-              className={`px-2 py-0.5 text-[10px] rounded transition-colors ${
-                deptFilter === dept ? "bg-primary/10 text-primary font-medium" : "text-foreground-muted hover:bg-foreground/5"
-              }`}
-            >
-              {dept.length > 25 ? dept.slice(0, 25) + "…" : dept}
-            </button>
-          ))}
-        </div>
-      )}
-
       {view === "evolucio" ? (
-        /* Bar chart */
+        /* Bar chart — taller */
         <div className="flex">
           {/* Y axis */}
-          <div className="flex flex-col justify-between text-[9px] tabular-nums text-foreground-subtle pr-2" style={{ height: "180px" }}>
+          <div className="flex flex-col justify-between text-[9px] tabular-nums text-foreground-subtle pr-2" style={{ height: "260px" }}>
             {[...yTicks].reverse().map((t) => (
               <span key={t}>{t > 0 ? `${fmtM(t * 1e6)} M` : "0"}</span>
             ))}
           </div>
           {/* Bars */}
-          <div className="flex items-end gap-1 flex-1" style={{ height: "180px" }}>
+          <div className="flex items-end gap-1 flex-1" style={{ height: "260px" }}>
             {years.map((d) => {
               const val = Number(d.total_executed);
               const pct = (val / maxYearly) * 100;
-              const barH = Math.max(Math.round(pct * 1.7), 3);
+              const barH = Math.max(Math.round(pct * 2.4), 3);
               const isSelected = d.fiscal_year === selectedYear;
               return (
                 <Link
@@ -149,7 +118,7 @@ export function BudgetCharts({ years, topList, selectedYear, departments, basePa
                     {fmtM(val)} M
                   </span>
                   <div
-                    className={`w-full max-w-[32px] rounded-t transition-colors ${
+                    className={`w-full max-w-[36px] rounded-t transition-colors ${
                       isSelected ? "bg-primary" : "bg-primary/30 group-hover:bg-primary/60"
                     }`}
                     style={{ height: `${barH}px` }}
@@ -163,8 +132,8 @@ export function BudgetCharts({ years, topList, selectedYear, departments, basePa
           </div>
         </div>
       ) : (
-        /* Donut + Legend */
-        <div className="flex flex-col sm:flex-row items-center gap-6">
+        /* Donut + Legend — compact, no filters */
+        <div className="flex flex-col sm:flex-row items-start gap-5">
           <div className="flex-shrink-0">
             <svg viewBox="0 0 200 200" className="w-52 h-52">
               {(() => {
@@ -203,25 +172,25 @@ export function BudgetCharts({ years, topList, selectedYear, departments, basePa
               })()}
             </svg>
           </div>
-          <div className="flex-1 space-y-2 min-w-0">
-            {donutSegments.map((seg, i) => (
+          <div className="space-y-1.5 min-w-0">
+            {donutSegments.map((seg) => (
               seg.slug ? (
                 <Link
                   key={seg.slug}
                   href={`/entitat/${seg.slug}`}
-                  className="flex items-start gap-2 text-xs hover:text-primary transition-colors"
+                  className="flex items-center gap-2 text-xs hover:text-primary transition-colors"
                 >
-                  <span className="w-2.5 h-2.5 rounded-full flex-shrink-0 mt-0.5" style={{ backgroundColor: seg.color }} />
-                  <span className="flex-1 text-foreground-muted leading-tight">{seg.label}</span>
-                  <span className="tabular-nums text-foreground whitespace-nowrap font-medium">{formatEuros(seg.value)}</span>
-                  <span className="tabular-nums text-foreground-subtle whitespace-nowrap text-[10px]">{(seg.value / donutTotal * 100).toFixed(1)}%</span>
+                  <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: seg.color }} />
+                  <span className="text-foreground-muted leading-tight min-w-0">{seg.label}</span>
+                  <span className="tabular-nums text-foreground whitespace-nowrap font-medium ml-auto">{formatEuros(seg.value)}</span>
+                  <span className="tabular-nums text-foreground-subtle whitespace-nowrap text-[10px] w-10 text-right">{(seg.value / donutTotal * 100).toFixed(1)}%</span>
                 </Link>
               ) : (
-                <div key="altres" className="flex items-start gap-2 text-xs">
-                  <span className="w-2.5 h-2.5 rounded-full flex-shrink-0 mt-0.5" style={{ backgroundColor: seg.color }} />
-                  <span className="flex-1 text-foreground-subtle leading-tight">{seg.label}</span>
-                  <span className="tabular-nums text-foreground-subtle whitespace-nowrap">{formatEuros(seg.value)}</span>
-                  <span className="tabular-nums text-foreground-subtle whitespace-nowrap text-[10px]">{(seg.value / donutTotal * 100).toFixed(1)}%</span>
+                <div key="altres" className="flex items-center gap-2 text-xs">
+                  <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: seg.color }} />
+                  <span className="text-foreground-subtle leading-tight">{seg.label}</span>
+                  <span className="tabular-nums text-foreground-subtle whitespace-nowrap ml-auto">{formatEuros(seg.value)}</span>
+                  <span className="tabular-nums text-foreground-subtle whitespace-nowrap text-[10px] w-10 text-right">{(seg.value / donutTotal * 100).toFixed(1)}%</span>
                 </div>
               )
             ))}
