@@ -128,8 +128,19 @@ export default async function PressupostosPage({ searchParams }: Props) {
               </div>
             </div>
 
-            {/* Stats for selected year */}
-            <div className="flex flex-wrap gap-8 sm:gap-12 mb-10">
+            {/* Charts: toggle Evolució / Receptors */}
+            {topList.length > 0 && (
+              <BudgetCharts
+                years={years.map(y => ({ fiscal_year: y.fiscal_year, total_executed: y.total_executed }))}
+                topList={topList.map(e => ({ entity_slug: e.entity_slug, entity_name: e.entity_name, total_executed: e.total_executed }))}
+                selectedYear={selectedYear}
+                departments={departments}
+                baseParams={baseParams}
+              />
+            )}
+
+            {/* Stats — AFTER charts (same pattern as /subvencions) */}
+            <div className="flex flex-wrap gap-8 sm:gap-12 mt-6 mb-6">
               <div>
                 <div className="text-3xl sm:text-4xl font-heading text-primary tabular-nums">
                   {formatEuros(yearExecuted)}
@@ -155,17 +166,6 @@ export default async function PressupostosPage({ searchParams }: Props) {
                 </div>
               </div>
             </div>
-
-            {/* Charts: toggle Evolució / Receptors */}
-            {topList.length > 0 && (
-              <BudgetCharts
-                years={years.map(y => ({ fiscal_year: y.fiscal_year, total_executed: y.total_executed }))}
-                topList={topList.map(e => ({ entity_slug: e.entity_slug, entity_name: e.entity_name, total_executed: e.total_executed }))}
-                selectedYear={selectedYear}
-                departments={departments}
-                baseParams={baseParams}
-              />
-            )}
 
             {false && (() => {
               // OLD INLINE CHARTS — replaced by BudgetCharts component
