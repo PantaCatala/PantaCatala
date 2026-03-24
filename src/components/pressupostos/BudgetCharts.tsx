@@ -27,6 +27,8 @@ interface Props {
   selectedYear: number;
   departments: string[];
   baseParams: string;
+  yearTotal?: number;
+  entityCount?: number;
 }
 
 type View = "evolucio" | "receptors";
@@ -38,18 +40,17 @@ function fmtBillions(n: number): string {
   return `${m.toFixed(1).replace(".", ",")} M`;
 }
 
-export function BudgetCharts({ years, topList, selectedYear, baseParams }: Props) {
+export function BudgetCharts({ years, topList, selectedYear, baseParams, yearTotal, entityCount }: Props) {
   const [view, setView] = useState<View>("receptors");
   const [hoveredSegment, setHoveredSegment] = useState<number | null>(null);
 
-  // Donut: top 10 + "Altres"
-  const DONUT_SHOW = 10;
-  const donutMain = topList.slice(0, DONUT_SHOW);
-  const donutOthers = topList.slice(DONUT_SHOW);
-  const othersTotal = donutOthers.reduce((s, e) => s + Number(e.total_executed), 0);
+  // Donut: top 10 + "Altres" (calculated from year total)
+  const topSum = topList.reduce((s, e) => s + Number(e.total_executed), 0);
+  const othersTotal = yearTotal ? yearTotal - topSum : 0;
+  const othersCount = entityCount ? entityCount - topList.length : 0;
   const donutSegments = [
-    ...donutMain.map((e, i) => ({ label: e.entity_name, value: Number(e.total_executed), color: DONUT_COLORS[i], slug: e.entity_slug })),
-    ...(othersTotal > 0 ? [{ label: `Altres (${donutOthers.length})`, value: othersTotal, color: DONUT_COLORS[10], slug: "" }] : []),
+    ...topList.map((e, i) => ({ label: e.entity_name, value: Number(e.total_executed), color: DONUT_COLORS[i], slug: e.entity_slug })),
+    ...(othersTotal > 0 ? [{ label: `Altres (${othersCount})`, value: othersTotal, color: DONUT_COLORS[10], slug: "" }] : []),
   ];
   const donutTotal = donutSegments.reduce((s, seg) => s + seg.value, 0);
 

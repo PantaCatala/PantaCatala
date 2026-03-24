@@ -105,7 +105,7 @@ export default async function PressupostosPage({ searchParams }: Props) {
               Pressupostos de la Generalitat
             </h1>
             <p className="text-foreground-muted text-sm max-w-2xl mb-8">
-              Transferències pressupostàries directes a ens públics. Dades de l&apos;execució pressupostària oficial.
+              Transferències pressupostàries directes a ens públics. Dades de l&apos;<a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Execuci-mensual-del-pressupost-de-la-Generalitat-d/ajns-4mi7" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">execució pressupostària oficial</a> (Portal de dades obertes de Catalunya).
             </p>
 
             {/* Year selector */}
@@ -136,11 +136,13 @@ export default async function PressupostosPage({ searchParams }: Props) {
                 selectedYear={selectedYear}
                 departments={departments}
                 baseParams={baseParams}
+                yearTotal={yearExecuted}
+                entityCount={yearEntityCount}
               />
             )}
 
             {/* Stats — AFTER charts */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6 mb-6 max-w-2xl">
               <div className="glass-subtle p-4 rounded-lg">
                 <div className="text-2xl sm:text-3xl font-heading text-primary tabular-nums">
                   {formatEuros(yearExecuted)}
@@ -150,17 +152,6 @@ export default async function PressupostosPage({ searchParams }: Props) {
                 </div>
                 <p className="text-[10px] text-foreground-subtle/70 mt-2 leading-relaxed">
                   Import total de les obligacions reconegudes en transferències corrents i de capital de la Generalitat a ens públics.
-                </p>
-              </div>
-              <div className="glass-subtle p-4 rounded-lg">
-                <div className="text-2xl sm:text-3xl font-heading text-primary tabular-nums">
-                  {fmtPerCapita(yearExecuted / IRPF_DECLARANTS)}
-                </div>
-                <div className="text-xs text-foreground-subtle uppercase tracking-[0.12em] mt-1">
-                  Per contribuent IRPF
-                </div>
-                <p className="text-[10px] text-foreground-subtle/70 mt-2 leading-relaxed">
-                  Import mitjà que cada declarant d&apos;IRPF a Catalunya destina a transferències pressupostàries. Base: 4,05M declarants (AEAT 2024).
                 </p>
               </div>
               <div className="glass-subtle p-4 rounded-lg">
