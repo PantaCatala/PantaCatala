@@ -63,6 +63,11 @@ test.describe("Contracts integration", () => {
     await expect(page.locator("h1")).toContainText("Contractes", { timeout: 10_000 });
   });
 
+  test("carrecs page shows public officials ranking", async ({ page }) => {
+    await page.goto("/carrecs");
+    await expect(page.locator("h1")).toContainText("Càrrecs", { timeout: 10_000 });
+  });
+
   test("old /ranking URL redirects to /subvencions", async ({ page }) => {
     await page.goto("/ranking");
     await page.waitForURL("**/subvencions**", { timeout: 10_000 });

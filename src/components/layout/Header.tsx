@@ -9,6 +9,7 @@ const NAV_LINKS = [
   { href: "/subvencions", label: "Subvencions" },
   { href: "/contractes", label: "Contractes" },
   { href: "/pressupostos", label: "Pressupostos" },
+  { href: "/carrecs", label: "Càrrecs" },
   { href: "/politics", label: "Partits" },
   { href: "/xarxa", label: "Xarxa" },
   { href: "/metodologia", label: "Metodologia" },

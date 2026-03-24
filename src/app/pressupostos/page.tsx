@@ -1,6 +1,7 @@
 import { createServerClient } from "@/lib/supabase/server";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import { BudgetRankingTable } from "@/components/pressupostos/BudgetRankingTable";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import type { Metadata } from "next";
@@ -10,7 +11,7 @@ import type { BudgetYearlyTotal, BudgetTopEntity } from "@/types";
 
 export const revalidate = 300;
 
-const PAGE_SIZE = 50;
+const INITIAL_LOAD = 200;
 
 export const metadata: Metadata = {
   title: "Pressupostos — Transferències de la Generalitat",
@@ -37,7 +38,6 @@ const DONUT_COLORS = [
 
 export default async function PressupostosPage({ searchParams }: Props) {
   const params = await searchParams;
-  const page = Math.max(1, parseInt(params.page ?? "1", 10) || 1);
   const query = params.q ?? "";
 
   const supabase = createServerClient();
@@ -53,15 +53,15 @@ export default async function PressupostosPage({ searchParams }: Props) {
 
   const { data: rankingData, error: rkError } = await supabase.rpc("get_budget_top_entities", {
     p_year: selectedYear,
-    p_limit: PAGE_SIZE,
-    p_offset: (page - 1) * PAGE_SIZE,
+    p_limit: INITIAL_LOAD,
+    p_offset: 0,
     ...(query ? { p_search: query } : {}),
   });
   if (rkError) console.error("Budget top entities error:", rkError.message);
   const ranking = (rankingData ?? []) as BudgetTopEntity[];
 
-  // Donut uses top 10 from ranking (only meaningful on page 1 without search)
-  const topList = (!query && page === 1) ? ranking.slice(0, 10) : [];
+  // Donut uses top 10 from ranking (only meaningful without search)
+  const topList = !query ? ranking.slice(0, 10) : [];
   const topTotal = topList.reduce((s, e) => s + Number(e.total_executed), 0);
 
   // Year stats
@@ -71,6 +71,20 @@ export default async function PressupostosPage({ searchParams }: Props) {
 
   // Chart data
   const maxYearly = Math.max(...years.map(y => Number(y.total_executed)), 1);
+
+  // YoY analysis: find top growth / top cut for badge assignment
+  const withYoY = ranking.map((e) => {
+    const exec = Number(e.total_executed);
+    const prev = e.prev_year_executed != null ? Number(e.prev_year_executed) : null;
+    const decade = e.decade_ago_executed != null ? Number(e.decade_ago_executed) : null;
+    const yoyPct = prev && prev > 0 ? ((exec - prev) / prev) * 100 : null;
+    const yoyAbs = prev != null ? exec - prev : null;
+    const decadePct = decade && decade > 0 ? ((exec - decade) / decade) * 100 : null;
+    return { ...e, yoyPct, yoyAbs, decadePct, isNew: prev === null || prev === 0 };
+  });
+  const topGrowthSlug = withYoY.filter(e => e.yoyAbs !== null && e.yoyAbs > 0).sort((a, b) => (b.yoyAbs ?? 0) - (a.yoyAbs ?? 0))[0]?.entity_slug;
+  const topCutSlug = withYoY.filter(e => e.yoyAbs !== null && e.yoyAbs < 0).sort((a, b) => (a.yoyAbs ?? 0) - (b.yoyAbs ?? 0))[0]?.entity_slug;
+  const prevYear = selectedYear - 1;
 
   // Build filter params for links
   const baseParams = query ? `q=${encodeURIComponent(query)}` : "";
@@ -145,25 +159,27 @@ export default async function PressupostosPage({ searchParams }: Props) {
                 <div className="lg:col-span-2 glass p-6">
                   <h2 className="text-base font-heading mb-1">Evolució anual</h2>
                   <p className="text-xs text-foreground-muted mb-4">Import total executat per exercici (M EUR)</p>
-                  <div className="flex items-end gap-2 h-48">
+                  <div className="flex items-end gap-2" style={{ height: "192px" }}>
                     {years.map((d) => {
                       const val = Number(d.total_executed);
                       const pct = (val / maxYearly) * 100;
+                      const barH = Math.max(Math.round(pct * 1.6), 4);
                       const isSelected = d.fiscal_year === selectedYear;
                       return (
                         <Link
                           key={d.fiscal_year}
                           href={`/pressupostos?year=${d.fiscal_year}${baseParams ? `&${baseParams}` : ""}`}
-                          className="flex-1 flex flex-col items-center gap-1 group"
+                          className="flex-1 flex flex-col items-center justify-end gap-1 group"
+                          style={{ height: "100%" }}
                         >
                           <span className="text-[10px] tabular-nums text-foreground-muted opacity-0 group-hover:opacity-100 transition-opacity">
                             {Math.round(val / 1e6).toLocaleString("ca-ES")} M
                           </span>
                           <div
-                            className={`w-full rounded-t transition-colors min-h-[4px] ${
+                            className={`w-full rounded-t transition-colors ${
                               isSelected ? "bg-primary" : "bg-primary/30 group-hover:bg-primary/60"
                             }`}
-                            style={{ height: `${Math.max(pct, 2)}%` }}
+                            style={{ height: `${barH}px` }}
                           />
                           <span className={`text-xs tabular-nums ${isSelected ? "text-primary font-semibold" : "text-foreground-muted"}`}>
                             {String(d.fiscal_year).slice(-2)}
@@ -286,141 +302,30 @@ export default async function PressupostosPage({ searchParams }: Props) {
               )}
             </div>
           ) : (
-            <>
-              <div className="hidden sm:block overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-foreground-muted uppercase tracking-[0.1em] text-xs border-b border-black/10">
-                      <th className="pb-3 pr-3 w-8">#</th>
-                      <th className="pb-3 pr-3">
-                        <div className="font-semibold text-foreground">Entitat</div>
-                        <div className="text-[9px] normal-case tracking-normal text-foreground-muted/80 mt-0.5 font-normal">
-                          Organisme receptor
-                        </div>
-                      </th>
-                      <th className="pb-3 pr-3">
-                        <div className="font-semibold text-foreground">Departament</div>
-                        <div className="text-[9px] normal-case tracking-normal text-foreground-muted/80 mt-0.5 font-normal">
-                          Organ que transfereix
-                        </div>
-                      </th>
-                      <th className="pb-3 pr-3 text-right">
-                        <div className="font-semibold text-foreground">Executat {selectedYear}</div>
-                        <div className="text-[9px] normal-case tracking-normal text-foreground-muted/80 mt-0.5 font-normal">
-                          Import obligacions reconegudes
-                        </div>
-                      </th>
-                      <th className="pb-3 pr-3 text-right">
-                        <div className="font-semibold text-foreground">Execució</div>
-                        <div className="text-[9px] normal-case tracking-normal text-foreground-muted/80 mt-0.5 font-normal">
-                          % executat vs aprovat
-                        </div>
-                      </th>
-                      <th className="pb-3 text-right">
-                        <div className="font-semibold text-foreground">&euro;/Contribuent</div>
-                        <div className="text-[9px] normal-case tracking-normal text-foreground-muted/80 mt-0.5 font-normal">
-                          Per declarant IRPF
-                        </div>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ranking.map((entity, i) => {
-                      const executed = Number(entity.total_executed);
-                      const approved = Number(entity.total_approved);
-                      const execPct = approved > 0 ? Math.round((executed / approved) * 100) : null;
-                      const perCapita = executed / IRPF_DECLARANTS;
-                      return (
-                        <tr key={entity.entity_slug} className="border-b border-black/5 hover:bg-black/[0.02] transition-colors">
-                          <td className="py-3.5 pr-3 text-foreground-muted tabular-nums text-xs">{(page - 1) * PAGE_SIZE + i + 1}</td>
-                          <td className="py-3.5 pr-3">
-                            <Link href={`/entitat/${entity.entity_slug}`} className="text-foreground hover:text-primary transition-colors font-medium">
-                              {entity.entity_name}
-                            </Link>
-                            {entity.entity_cif && (
-                              <span className="ml-2 text-[10px] text-foreground-subtle tabular-nums">{entity.entity_cif}</span>
-                            )}
-                          </td>
-                          <td className="py-3.5 pr-3 text-foreground-muted text-xs">
-                            {entity.department}
-                          </td>
-                          <td className="py-3.5 pr-3 text-right tabular-nums font-semibold">{formatEuros(executed)}</td>
-                          <td className="py-3.5 pr-3 text-right tabular-nums">
-                            {execPct !== null ? (
-                              <span className={execPct > 105 ? "text-primary font-medium" : "text-foreground-muted"}>
-                                {execPct}%
-                              </span>
-                            ) : (
-                              <span className="text-foreground-subtle">—</span>
-                            )}
-                          </td>
-                          <td className="py-3.5 text-right tabular-nums text-foreground-muted">{fmtPerCapita(perCapita)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Mobile cards */}
-              <div className="sm:hidden space-y-2">
-                {ranking.map((entity, i) => {
-                  const executed = Number(entity.total_executed);
-                  const approved = Number(entity.total_approved);
-                  const execPct = approved > 0 ? Math.round((executed / approved) * 100) : null;
-                  return (
-                    <Link key={entity.entity_slug} href={`/entitat/${entity.entity_slug}`} className="block glass p-4 hover:bg-white/5 transition-colors">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-xs text-foreground-muted tabular-nums">{(page - 1) * PAGE_SIZE + i + 1}</span>
-                        <span className="text-sm font-medium flex-1 truncate">{entity.entity_name}</span>
-                        <span className="text-sm font-heading text-primary tabular-nums whitespace-nowrap">{formatEuros(executed)}</span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs text-foreground-muted mt-1">
-                        <span className="truncate">{entity.department}</span>
-                        <span className="tabular-nums whitespace-nowrap ml-2">
-                          {fmtPerCapita(executed / IRPF_DECLARANTS)}/contribuent
-                          {execPct !== null && <span className="ml-2">{execPct}% exec.</span>}
-                        </span>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-
-              {/* Pagination */}
-              {(ranking.length === PAGE_SIZE || page > 1) && (
-                <div className="flex justify-center gap-4 mt-6">
-                  {page > 1 && (
-                    <Link
-                      href={`/pressupostos?year=${selectedYear}&page=${page - 1}${query ? `&q=${encodeURIComponent(query)}` : ""}`}
-                      className="glass-pill px-4 py-2 text-sm text-foreground-muted hover:text-primary transition-colors"
-                    >
-                      &larr; Anterior
-                    </Link>
-                  )}
-                  <span className="px-4 py-2 text-sm text-foreground-subtle">Pàgina {page}</span>
-                  {ranking.length === PAGE_SIZE && (
-                    <Link
-                      href={`/pressupostos?year=${selectedYear}&page=${page + 1}${query ? `&q=${encodeURIComponent(query)}` : ""}`}
-                      className="glass-pill px-4 py-2 text-sm text-foreground-muted hover:text-primary transition-colors"
-                    >
-                      Següent &rarr;
-                    </Link>
-                  )}
-                </div>
-              )}
-            </>
+            <BudgetRankingTable
+              entities={withYoY.map(e => ({
+                ...e,
+                isTopGrowth: e.entity_slug === topGrowthSlug,
+                isTopCut: e.entity_slug === topCutSlug,
+              }))}
+              selectedYear={selectedYear}
+              prevYear={prevYear}
+              decadeYear={selectedYear - 10}
+            />
           )}
 
           {/* Source box */}
-          <div className="mt-8 p-4 glass-subtle text-xs text-foreground-muted max-w-3xl">
-            <strong className="text-foreground">Font:</strong>{" "}
-            <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Execuci-mensual-del-pressupost-de-la-Generalitat-d/ajns-4mi7" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">
-              Execució mensual del pressupost de la Generalitat de Catalunya
-            </a>{" "}
-            (Portal de dades obertes). Transferències corrents i de capital. Tancament desembre de cada exercici.
-            Cost per contribuent: 4,05M declarants IRPF (AEAT 2024).
-            Les transferències pressupostàries no s&apos;inclouen al scoring Menjòmetre.
+          <div className="mt-8 p-4 glass-subtle text-xs text-foreground-muted max-w-4xl space-y-1">
+            <p>
+              <strong className="text-foreground">Font:</strong>{" "}
+              <a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Execuci-mensual-del-pressupost-de-la-Generalitat-d/ajns-4mi7" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">
+                Execució mensual del pressupost de la Generalitat de Catalunya
+              </a>{" "}
+              (Portal de dades obertes)
+            </p>
+            <p>Transferències corrents i de capital. Tancament desembre de cada exercici.</p>
+            <p>Cost per contribuent: 4,05M declarants IRPF (AEAT 2024). Variació interanual: any seleccionat vs any anterior.</p>
+            <p>Les transferències pressupostàries no s&apos;inclouen al scoring Menjòmetre.</p>
           </div>
         </section>
       </main>
