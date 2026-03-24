@@ -13,8 +13,6 @@ import { DecisionMakers } from "@/components/entity/DecisionMakers";
 import BormeGovernance from "@/components/entity/BormeGovernance";
 import { NetworkConnections } from "@/components/entity/NetworkConnections";
 import type { NetworkConnection } from "@/components/entity/NetworkConnections";
-import { PoliticalConnections } from "@/components/entity/PoliticalConnections";
-import type { PoliticalConnection } from "@/components/entity/PoliticalConnections";
 import { YearlyChart } from "@/components/entity/YearlyChart";
 import { ShareButtons } from "@/components/sharing/ShareButtons";
 import { ShareCard } from "@/components/sharing/ShareCard";
@@ -23,12 +21,9 @@ import { GrantsSection } from "@/components/entity/GrantsSection";
 import { ContractsSection } from "@/components/entity/ContractsSection";
 import { CreditsSection } from "@/components/entity/CreditsSection";
 import { ConvenisSection } from "@/components/entity/ConvenisSection";
-import { BudgetTransfersSection } from "@/components/entity/BudgetTransfersSection";
-import { DirectiusPublics } from "@/components/entity/DirectiusPublics";
 import { formatEuros, formatEurosExact } from "@/lib/utils";
 import { getBestEquivalence } from "@/lib/equivalences";
-import { isBudgetDominated as checkBudgetDominated } from "@/lib/constants";
-import type { Entity, Grant, Contract, Conveni, BudgetTransfer, EntityYearlyStats, EntityFinancialYearly, ExecutiveCompensation, BormeAdminSpan, ContractOrganBreakdown as ContractOrganBreakdownType, EntityRank } from "@/types";
+import type { Entity, Grant, Contract, Conveni, EntityYearlyStats, EntityFinancialYearly, ExecutiveCompensation, BormeAdminSpan, ContractOrganBreakdown as ContractOrganBreakdownType, EntityRank } from "@/types";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -197,10 +192,6 @@ async function getEntityData(
     { data: contractStatsData },
     { data: creditGrants },
     { data: conveniRows },
-    { data: budgetTransferRows },
-    { data: rawPoliticalConnections },
-    { data: directiusData },
-    { data: budgetYearTotal },
   ] = await Promise.all([
     // Grant count: use exact count only when filters are active; otherwise use precomputed
     hasGrantFilters
@@ -288,55 +279,6 @@ async function getEntityData(
       .eq("entity_id", entity.id)
       .order("amount_total", { ascending: false, nullsFirst: false })
       .limit(50),
-    // Budget transfers
-    supabase
-      .from("budget_transfers")
-      .select("id, fiscal_year, budget_chapter, department, budget_line, initial_budget, approved_budget, executed_amount")
-      .eq("entity_id", entity.id)
-      .order("fiscal_year", { ascending: false })
-      .order("executed_amount", { ascending: false })
-      .limit(100),
-    // Political connections: politicians with BORME ties to this entity
-    (() => {
-      if (entity.cif) {
-        return supabase
-          .from("political_conflicts")
-          .select(`
-            id,
-            politician_id,
-            borme_role,
-            borme_role_type,
-            is_institutional,
-            total_public_funds,
-            date_start,
-            date_end,
-            politicians!inner(id, name, party, position, score_total, is_highlighted)
-          `)
-          .or(`entity_id.eq.${entity.id},company_nif.eq.${entity.cif}`)
-          .order("total_public_funds", { ascending: false })
-          .limit(50);
-      }
-      return supabase
-        .from("political_conflicts")
-        .select(`
-          id,
-          politician_id,
-          borme_role,
-          borme_role_type,
-          is_institutional,
-          total_public_funds,
-          date_start,
-          date_end,
-          politicians!inner(id, name, party, position, score_total, is_highlighted)
-        `)
-        .eq("entity_id", entity.id)
-        .order("total_public_funds", { ascending: false })
-        .limit(50);
-    })(),
-    // Directius públics (from politician_positions, source='directius_publics')
-    supabase.rpc("get_entity_directius", { p_entity_name: entity.name }),
-    // Budget year total (for % share calculation)
-    supabase.rpc("get_budget_year_total", { p_year: entity.last_grant_year ?? 2025 }),
   ]);
 
   // Resolve related entity names for connections
@@ -400,28 +342,6 @@ async function getEntityData(
   const finalGrantCount = hasGrantFilters ? (grantCountRaw ?? 0) : entity.total_grants;
   const finalContractCount = hasContractFilters ? (contractCountRaw ?? 0) : entity.total_contracts;
 
-  // Transform raw political connections into PoliticalConnection[]
-  const politicalConnections: PoliticalConnection[] = (rawPoliticalConnections ?? []).map(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (row: any) => {
-      const pol = row.politicians;
-      return {
-        politician_id: pol.id,
-        politician_name: pol.name,
-        party: pol.party,
-        position: pol.position,
-        score_total: pol.score_total ? Number(pol.score_total) : null,
-        is_highlighted: pol.is_highlighted ?? false,
-        borme_role: row.borme_role,
-        borme_role_type: row.borme_role_type,
-        is_institutional: row.is_institutional ?? false,
-        total_public_funds: Number(row.total_public_funds ?? 0),
-        date_start: row.date_start,
-        date_end: row.date_end,
-      };
-    }
-  );
-
   return {
     entity: entity as Entity,
     entityIdentifier,
@@ -443,10 +363,6 @@ async function getEntityData(
     entityRank,
     creditGrants: (creditGrants ?? []) as Grant[],
     conveniRows: (conveniRows ?? []) as Conveni[],
-    budgetTransferRows: (budgetTransferRows ?? []) as BudgetTransfer[],
-    politicalConnections,
-    directius: (directiusData ?? []) as { person_name: string; pos: string; salary_eur: number | null; dept: string }[],
-    budgetYearTotal: budgetYearTotal ? Number(budgetYearTotal) : null,
   };
 }
 
@@ -549,7 +465,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
     notFound();
   }
 
-  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank, creditGrants, conveniRows, budgetTransferRows, politicalConnections, directius, budgetYearTotal } = data;
+  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank, creditGrants, conveniRows } = data;
   const totalGrantPages = Math.ceil(grantCount / GRANTS_PER_PAGE);
   const totalContractPages = Math.ceil(contractCount / CONTRACTS_PER_PAGE);
 
@@ -569,27 +485,19 @@ export default async function EntityPage({ params, searchParams }: Props) {
   }
 
   const hasContracts = entity.total_contracts > 0;
-  const hasBudgetTransfers = (entity.total_budget_transfers || 0) > 0;
-  const isBudgetDominated = checkBudgetDominated(entity);
-  // Aggregate executive salary mass
-  const execSalaryMass = directius.reduce((sum, d) => sum + (d.salary_eur ? Number(d.salary_eur) : 0), 0);
-
-  // totalFunds includes ALL public money: grants + contracts + budget transfers
-  const totalFunds = (entity.total_amount || 0) + (entity.total_contract_amount || 0) + (entity.total_budget_transfers || 0);
+  const totalFunds = hasContracts ? (entity.total_public_funds || entity.total_amount) : entity.total_amount;
   const periodStart = Math.max(entity.first_grant_year ?? 2016, (entity.last_grant_year ?? 2026) - 4);
   const periodEnd = entity.last_grant_year ?? 2026;
-  const numYears = Math.max(1, periodEnd - periodStart + 1);
+  const numYears = Math.max(1, (entity.last_grant_year ?? periodEnd) - (entity.first_grant_year ?? periodStart) + 1);
   const annualAmount = Math.round(totalFunds / numYears);
   const periodLabel = `${periodStart}–${periodEnd}`;
-  const breakdownParts: string[] = [];
-  if (hasBudgetTransfers) breakdownParts.push(`${formatEuros(entity.total_budget_transfers)} pressupostos`);
-  if (entity.total_amount > 0) breakdownParts.push(`${formatEuros(entity.total_amount)} subvencions`);
+  const breakdownParts = [`${formatEuros(entity.total_amount)} subvencions`];
   if (hasContracts) breakdownParts.push(`${formatEuros(entity.total_contract_amount)} contractes`);
   const shareText = `${entity.name} ha rebut ${formatEuros(totalFunds)} en fons públics (${periodLabel}).\n${breakdownParts.join(" + ")}.\n\nOn van els teus impostos?\n#Menjòmetre #TransparenciaCat`;
   const shareUrl = `https://menjometre.cat/entitat/${entityIdentifier.toLowerCase()}`;
 
-  // Get top equivalence for share card (deterministic) — skip for budget-dominated
-  const best = isBudgetDominated ? null : getBestEquivalence(annualAmount);
+  // Get top equivalence for share card (deterministic, annual basis)
+  const best = getBestEquivalence(annualAmount);
   const topEquivalence = best
     ? { count: best.count, label: best.equivalence.label }
     : undefined;
@@ -631,37 +539,17 @@ export default async function EntityPage({ params, searchParams }: Props) {
         ]} />
 
         {/* 1. Entity Header */}
-        <EntityHeader
-          entity={entity}
-          latestBudgetYear={(() => {
-            if (!budgetTransferRows?.length) return undefined;
-            const byYear = new Map<number, { amount: number; departments: Set<string> }>();
-            for (const bt of budgetTransferRows) {
-              const entry = byYear.get(bt.fiscal_year) || { amount: 0, departments: new Set<string>() };
-              entry.amount += bt.executed_amount || 0;
-              entry.departments.add(bt.department);
-              byYear.set(bt.fiscal_year, entry);
-            }
-            const latest = Math.max(...byYear.keys());
-            const entry = byYear.get(latest)!;
-            return { year: latest, amount: entry.amount, department: [...entry.departments][0] };
-          })()}
-          budgetTotalYear={budgetYearTotal || undefined}
+        <EntityHeader entity={entity} />
+
+        {/* 2. HighlightStrip — sole-source alert */}
+        <HighlightStrip entity={entity} />
+
+        {/* 3. Menjometriques (equivalencies) */}
+        <Menjometriques
+          totalAmount={totalFunds}
+          annualAmount={annualAmount}
+          entityName={entity.name}
         />
-
-        {/* 2. HighlightStrip — sole-source alert (hide for budget-dominated entities) */}
-        {!isBudgetDominated && (
-          <HighlightStrip entity={entity} />
-        )}
-
-        {/* 3. Menjometriques (equivalencies) — skip for budget-dominated entities */}
-        {!isBudgetDominated && (
-          <Menjometriques
-            totalAmount={totalFunds}
-            annualAmount={annualAmount}
-            entityName={entity.name}
-          />
-        )}
 
         {/* 4. ShareButtons — after emotional peak */}
         <div className="flex items-center gap-3">
@@ -669,10 +557,8 @@ export default async function EntityPage({ params, searchParams }: Props) {
           <ShareButtons url={shareUrl} text={shareText} ogImageUrl={`/api/og?id=${entityIdentifier}`} />
         </div>
 
-        {/* 5. ContractHighlights — stat callouts (hide for budget-dominated entities) */}
-        {!isBudgetDominated && (
-          <ContractHighlights entity={entity} topOrgan={topOrgan} />
-        )}
+        {/* 5. ContractHighlights — stat callouts */}
+        <ContractHighlights entity={entity} topOrgan={topOrgan} />
 
         {/* 6. ContractOrganBreakdown — donut + table */}
         {organBreakdown.length > 0 && (
@@ -736,14 +622,8 @@ export default async function EntityPage({ params, searchParams }: Props) {
         {/* 10. BORME Governance */}
         <BormeGovernance admins={bormeAdmins} entityIdentifier={entityIdentifier} />
 
-        {/* 10b. Political Connections */}
-        <PoliticalConnections connections={politicalConnections} />
-
         {/* 11. Decision Makers */}
         <DecisionMakers entity={entity} compensations={compensations} connectedPersonNames={connectedPersonNames} />
-
-        {/* 11b. Directius públics */}
-        <DirectiusPublics directius={directius} />
 
         {/* 12. Network Connections */}
         <NetworkConnections
@@ -877,9 +757,6 @@ export default async function EntityPage({ params, searchParams }: Props) {
             </p>
           </div>
         )}
-
-        {/* 16c. Budget Transfers (Pressupostos) */}
-        <BudgetTransfersSection budgetTransfers={budgetTransferRows} />
 
         {/* 17. Share Card */}
         <div className="glass-subtle p-8 glass-in">

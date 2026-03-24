@@ -16,7 +16,7 @@ export function Menjometriques({ totalAmount, annualAmount, entityName }: Menjom
   return (
     <div className="glass p-5 glass-in" style={{ animationDelay: "0.1s" }}>
       <h3 className="text-xs uppercase tracking-[0.15em] text-foreground-subtle mb-3">
-        Amb els {formatEuros(totalAmount)} de {entityName}:
+        Amb els {formatEuros(annualAmount)}/any de {entityName}:
       </h3>
       <div className="flex flex-wrap gap-3">
         {equivalences.map(({ equivalence, count }) => (
