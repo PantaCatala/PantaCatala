@@ -164,17 +164,36 @@ function main() {
     FROM conv_agg ca WHERE e.id = ca.entity_id;
   `);
 
-  // Step 5: Compute total_public_funds (grants + contracts only — convenis excluded per design decision 2026-03-22)
-  console.log("\nStep 5: Computing total_public_funds (grants + contracts, NO convenis)...");
+  // Step 4c: Budget transfer aggregation
+  console.log("\nStep 4c: Aggregating budget transfers...");
+  runSQL("Backfill budget_transfers entity_id", `
+    UPDATE budget_transfers bt SET entity_id = e.id
+    FROM entities e WHERE bt.entity_slug = e.slug AND bt.entity_id IS NULL;
+  `);
+  runSQL("Budget transfer totals per entity", `
+    WITH bt_agg AS (
+      SELECT entity_id, SUM(executed_amount) as total_bt
+      FROM budget_transfers
+      WHERE entity_id IS NOT NULL
+      GROUP BY entity_id
+    )
+    UPDATE entities e SET
+      total_budget_transfers = COALESCE(bt_agg.total_bt, 0),
+      updated_at = NOW()
+    FROM bt_agg WHERE e.id = bt_agg.entity_id;
+  `);
+
+  // Step 5: Compute total_public_funds (grants + contracts + budget transfers — convenis excluded per design decision 2026-03-22)
+  console.log("\nStep 5: Computing total_public_funds (grants + contracts + budget transfers, NO convenis)...");
   runSQL("Set total_public_funds", `
     UPDATE entities SET
-      total_public_funds = COALESCE(total_amount, 0) + COALESCE(total_contract_amount, 0),
+      total_public_funds = COALESCE(total_amount, 0) + COALESCE(total_contract_amount, 0) + COALESCE(total_budget_transfers, 0),
       updated_at = NOW()
-    WHERE total_amount > 0 OR total_contract_amount > 0;
+    WHERE total_amount > 0 OR total_contract_amount > 0 OR total_budget_transfers > 0;
   `);
   runSQL("Zero total_public_funds for zero entities", `
     UPDATE entities SET total_public_funds = 0
-    WHERE total_public_funds != 0 AND total_amount = 0 AND total_contract_amount = 0;
+    WHERE total_public_funds != 0 AND total_amount = 0 AND total_contract_amount = 0 AND total_budget_transfers = 0;
   `);
 
   // Step 6: Yearly contract stats — CIF-first

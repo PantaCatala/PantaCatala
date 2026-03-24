@@ -15,6 +15,9 @@ async function main() {
   const { count: bdnsGrants } = await supabase.from("grants").select("*", { count: "exact", head: true }).eq("source_dataset", "bdns_concesiones");
   const { count: withCif } = await supabase.from("entities").select("*", { count: "exact", head: true }).not("cif", "is", null);
   const { count: yearlyStats } = await supabase.from("entity_yearly_stats").select("*", { count: "exact", head: true });
+  const { count: totalBudgetTransfers } = await supabase.from("budget_transfers").select("*", { count: "exact", head: true });
+  const { count: matchedBudgetTransfers } = await supabase.from("budget_transfers").select("*", { count: "exact", head: true }).not("entity_id", "is", null);
+  const { count: totalContracts } = await supabase.from("contracts").select("*", { count: "exact", head: true });
 
   const { data: top10 } = await supabase
     .from("entities")
@@ -30,6 +33,8 @@ async function main() {
   console.log("  BDNS grants:", bdnsGrants?.toLocaleString());
   console.log("Entities with CIF:", withCif?.toLocaleString());
   console.log("Yearly stats:", yearlyStats?.toLocaleString());
+  console.log("Contracts:", totalContracts?.toLocaleString());
+  console.log(`Budget transfers: ${totalBudgetTransfers?.toLocaleString()} total, ${matchedBudgetTransfers?.toLocaleString()} matched (${totalBudgetTransfers ? ((matchedBudgetTransfers! / totalBudgetTransfers) * 100).toFixed(1) : 0}%)`);
 
   console.log("\n=== TOP 10 BY MENJOMETRE SCORE ===");
   for (const e of top10 || []) {

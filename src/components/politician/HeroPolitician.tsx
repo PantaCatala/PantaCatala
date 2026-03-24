@@ -157,7 +157,7 @@ export default function HeroPolitician(props: Props) {
               {formatCostTotal(salaryEur)}
             </p>
             <p className="text-xs uppercase tracking-[0.15em] mt-1.5" style={{ color: "#7A7A85" }}>
-              Retribució anual
+              Cost total anual
             </p>
           </div>
         ) : null}
@@ -198,7 +198,7 @@ export default function HeroPolitician(props: Props) {
                   {(salaryEur / 1000).toFixed(0)}K €
                 </p>
                 <p className="text-[10px] uppercase tracking-[0.1em] mt-0.5" style={{ color: "#7A7A85" }}>
-                  Retribució
+                  Cost anual
                 </p>
                 {SALARY_SOURCE_LABELS[source] && (
                   <p className="text-[8px] mt-0.5" style={{ color: "#4A4A53" }}>
