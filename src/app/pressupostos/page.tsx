@@ -144,21 +144,13 @@ export default async function PressupostosPage({ searchParams }: Props) {
             )}
 
             {/* Stats — AFTER charts */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 mb-6 max-w-3xl">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6 mb-6 max-w-2xl">
               <div className="glass-subtle p-4 rounded-lg">
                 <div className="text-2xl sm:text-3xl font-heading text-primary tabular-nums">
                   {formatEuros(yearExecuted)}
                 </div>
                 <div className="text-xs text-foreground-subtle uppercase tracking-[0.12em] mt-1">
                   Transferències {selectedYear}
-                </div>
-              </div>
-              <div className="glass-subtle p-4 rounded-lg">
-                <div className="text-2xl sm:text-3xl font-heading text-primary tabular-nums">
-                  {incomeTotal > 0 ? Math.round(yearExecuted / incomeTotal * 100) : "\u2014"}%
-                </div>
-                <div className="text-xs text-foreground-subtle uppercase tracking-[0.12em] mt-1">
-                  Del pressupost
                 </div>
               </div>
               <div className="glass-subtle p-4 rounded-lg">

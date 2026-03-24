@@ -118,96 +118,88 @@ export function IncomeSection({ allData, selectedYear, transferTotal }: Props) {
         </div>
 
         {view === "ingressos" ? (
-          /* ---- DONUT CHART ---- */
-          <div className="flex flex-col sm:flex-row items-start gap-6">
-            {/* Donut */}
-            <div className="relative flex-shrink-0 self-center">
-              <svg viewBox="0 0 260 260" className="w-56 h-56 sm:w-72 sm:h-72">
-                {(() => {
-                  let cumAngle = 0;
-                  return segments.map((seg, i) => {
-                    const pct = incomeTotal > 0 ? seg.value / incomeTotal : 0;
-                    const angle = pct * 360;
-                    const startAngle = cumAngle;
-                    cumAngle += angle;
-                    if (angle < 0.3 && seg.value === 0) return null;
-                    const startRad = (startAngle - 90) * (Math.PI / 180);
-                    const endRad = (startAngle + angle - 90) * (Math.PI / 180);
-                    const isActive = activeSegment === i;
-                    const r = isActive ? 120 : 116, ir = 72;
-                    const cx = 130, cy = 130;
-                    const x1 = cx + r * Math.cos(startRad), y1 = cy + r * Math.sin(startRad);
-                    const x2 = cx + r * Math.cos(endRad), y2 = cy + r * Math.sin(endRad);
-                    const ix1 = cx + ir * Math.cos(endRad), iy1 = cy + ir * Math.sin(endRad);
-                    const ix2 = cx + ir * Math.cos(startRad), iy2 = cy + ir * Math.sin(startRad);
-                    const largeArc = angle > 180 ? 1 : 0;
-                    const d = `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} L ${ix1} ${iy1} A ${ir} ${ir} 0 ${largeArc} 0 ${ix2} ${iy2} Z`;
-                    return (
-                      <path
-                        key={seg.key} d={d} fill={seg.color}
-                        opacity={activeSegment === null ? 0.85 : isActive ? 1 : 0.35}
-                        className="transition-all duration-200 cursor-pointer"
-                        onMouseEnter={() => setActiveSegment(i)}
-                        onMouseLeave={() => setActiveSegment(null)}
-                        onClick={() => setActiveSegment(activeSegment === i ? null : i)}
-                      />
-                    );
-                  });
-                })()}
-                {/* Center: active segment info or total */}
-                {activeSegment !== null ? (() => {
-                  const seg = segments[activeSegment];
-                  const pct = incomeTotal > 0 ? (seg.value / incomeTotal * 100).toFixed(1) : "0";
+          /* ---- DONUT CHART (centered, legend below) ---- */
+          <div className="flex flex-col items-center">
+            {/* Donut — centered */}
+            <svg viewBox="0 0 260 260" className="w-64 h-64 sm:w-80 sm:h-80">
+              {(() => {
+                let cumAngle = 0;
+                return segments.map((seg, i) => {
+                  const pct = incomeTotal > 0 ? seg.value / incomeTotal : 0;
+                  const angle = pct * 360;
+                  const startAngle = cumAngle;
+                  cumAngle += angle;
+                  if (angle < 0.3 && seg.value === 0) return null;
+                  const startRad = (startAngle - 90) * (Math.PI / 180);
+                  const endRad = (startAngle + angle - 90) * (Math.PI / 180);
+                  const isActive = activeSegment === i;
+                  const r = isActive ? 120 : 116, ir = 72;
+                  const cx = 130, cy = 130;
+                  const x1 = cx + r * Math.cos(startRad), y1 = cy + r * Math.sin(startRad);
+                  const x2 = cx + r * Math.cos(endRad), y2 = cy + r * Math.sin(endRad);
+                  const ix1 = cx + ir * Math.cos(endRad), iy1 = cy + ir * Math.sin(endRad);
+                  const ix2 = cx + ir * Math.cos(startRad), iy2 = cy + ir * Math.sin(startRad);
+                  const largeArc = angle > 180 ? 1 : 0;
+                  const d = `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} L ${ix1} ${iy1} A ${ir} ${ir} 0 ${largeArc} 0 ${ix2} ${iy2} Z`;
                   return (
-                    <>
-                      <text x="130" y="122" textAnchor="middle" className="fill-foreground" style={{ fontSize: "17px", fontWeight: 700 }}>
-                        {formatEuros(seg.value)}
-                      </text>
-                      <text x="130" y="144" textAnchor="middle" className="fill-foreground-muted" style={{ fontSize: "13px" }}>
-                        {pct}%
-                      </text>
-                    </>
+                    <path
+                      key={seg.key} d={d} fill={seg.color}
+                      opacity={activeSegment === null ? 0.85 : isActive ? 1 : 0.35}
+                      className="transition-all duration-200 cursor-pointer"
+                      onMouseEnter={() => setActiveSegment(i)}
+                      onMouseLeave={() => setActiveSegment(null)}
+                      onClick={() => setActiveSegment(activeSegment === i ? null : i)}
+                    />
                   );
-                })() : (
-                  <text x="130" y="135" textAnchor="middle" className="fill-foreground-subtle" style={{ fontSize: "10px" }}>
-                    Toca per detall
-                  </text>
-                )}
-              </svg>
-            </div>
-
-            {/* Legend + ratio + deficit */}
-            <div className="flex-1 min-w-0 space-y-4 self-center">
-              {/* Legend */}
-              <div className="space-y-2">
-                {segments.map((seg, i) => (
-                  <div
-                    key={seg.key}
-                    className={`flex items-start gap-2 text-xs cursor-pointer transition-colors ${
-                      activeSegment === i ? "text-foreground" : "text-foreground-muted hover:text-foreground"
-                    }`}
-                    onMouseEnter={() => setActiveSegment(i)}
-                    onMouseLeave={() => setActiveSegment(null)}
-                  >
-                    <span className="w-2.5 h-2.5 rounded-full flex-shrink-0 mt-0.5" style={{ backgroundColor: seg.color }} />
-                    <div className="flex-1 min-w-0">
-                      <div className="font-medium">{seg.label}</div>
-                      <div className="text-[10px] text-foreground-subtle">{seg.description}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Budget ratio */}
-              {incomeTotal > 0 && (
-                <div className="glass-subtle p-3 rounded">
-                  <div className="text-sm font-heading">De cada 100 € d&apos;ingressos</div>
-                  <div className="text-xs text-foreground-muted mt-0.5">
-                    <span className="text-primary font-semibold">{transferPct.toFixed(0)} €</span> van a transferències a ens públics
-                  </div>
-                </div>
+                });
+              })()}
+              {/* Center: active segment info or prompt */}
+              {activeSegment !== null ? (() => {
+                const seg = segments[activeSegment];
+                const pct = incomeTotal > 0 ? (seg.value / incomeTotal * 100).toFixed(1) : "0";
+                return (
+                  <>
+                    <text x="130" y="122" textAnchor="middle" className="fill-foreground" style={{ fontSize: "17px", fontWeight: 700 }}>
+                      {formatEuros(seg.value)}
+                    </text>
+                    <text x="130" y="144" textAnchor="middle" className="fill-foreground-muted" style={{ fontSize: "13px" }}>
+                      {pct}%
+                    </text>
+                  </>
+                );
+              })() : (
+                <text x="130" y="135" textAnchor="middle" className="fill-foreground-subtle" style={{ fontSize: "10px" }}>
+                  Toca per detall
+                </text>
               )}
+            </svg>
+
+            {/* Legend — below donut, horizontal wrap */}
+            <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 mt-4 max-w-xl">
+              {segments.map((seg, i) => (
+                <div
+                  key={seg.key}
+                  className={`flex items-center gap-1.5 text-xs cursor-pointer transition-colors ${
+                    activeSegment === i ? "text-foreground font-medium" : "text-foreground-muted hover:text-foreground"
+                  }`}
+                  onMouseEnter={() => setActiveSegment(i)}
+                  onMouseLeave={() => setActiveSegment(null)}
+                >
+                  <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: seg.color }} />
+                  <span>{seg.label}</span>
+                </div>
+              ))}
             </div>
+
+            {/* Budget ratio — centered below legend */}
+            {incomeTotal > 0 && (
+              <div className="glass-subtle p-3 rounded mt-4 text-center">
+                <div className="text-sm font-heading">De cada 100 € d&apos;ingressos</div>
+                <div className="text-xs text-foreground-muted mt-0.5">
+                  <span className="text-primary font-semibold">{transferPct.toFixed(0)} €</span> van a transferències a ens públics
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           /* ---- STACKED BAR CHART ---- */
@@ -357,7 +349,7 @@ export function IncomeSection({ allData, selectedYear, transferTotal }: Props) {
           <p className="text-[9px] text-foreground-subtle mt-4">
             Font: Departament d&apos;Economia i Finances, Generalitat de Catalunya. Metodologia: flux monetari.
             Anys sense dades publicades (2015-2018) no s&apos;inclouen al càlcul.
-            Per càpita calculat amb la població de cada any (Idescat).
+            Per càpita calculat amb la població de cada any (<a href="https://www.idescat.cat/indicadors/?id=anuals&n=10327" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">Idescat</a>).
           </p>
         </div>
       )}

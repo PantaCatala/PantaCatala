@@ -77,9 +77,17 @@ export function BudgetRankingTable({ entities, selectedYear, prevYear }: Props) 
                 </div>
               </th>
               <th className="pb-3 text-right">
-                <div className="font-semibold text-foreground">Acumulat</div>
+                <div className="font-semibold text-foreground flex items-center justify-end gap-1">
+                  Acumulat
+                  <span className="relative group cursor-help">
+                    <svg className="w-3.5 h-3.5 text-foreground-muted/60" viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" strokeWidth="1.5"/><text x="10" y="14.5" textAnchor="middle" fontSize="11" fill="currentColor" fontWeight="600">i</text></svg>
+                    <span className="absolute right-0 top-5 z-50 hidden group-hover:block w-64 p-3 text-[10px] normal-case tracking-normal font-normal leading-relaxed text-foreground-muted bg-white border border-black/10 rounded-lg shadow-lg">
+                      Compara l&apos;import executat de l&apos;any seleccionat amb el primer any amb dades comparables (&gt;10% del valor actual). Quan un ens canvia de model de finançament, la comparació es fa des del primer any amb dades equivalents.
+                    </span>
+                  </span>
+                </div>
                 <div className="text-[9px] normal-case tracking-normal text-foreground-muted/80 mt-0.5 font-normal">
-                  Variació des del primer any
+                  Variació des del primer any amb dades
                 </div>
               </th>
             </tr>
