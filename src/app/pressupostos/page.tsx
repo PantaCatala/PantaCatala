@@ -139,31 +139,40 @@ export default async function PressupostosPage({ searchParams }: Props) {
               />
             )}
 
-            {/* Stats — AFTER charts (same pattern as /subvencions) */}
-            <div className="flex flex-wrap gap-8 sm:gap-12 mt-6 mb-6">
-              <div>
-                <div className="text-3xl sm:text-4xl font-heading text-primary tabular-nums">
+            {/* Stats — AFTER charts */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 mb-6">
+              <div className="glass-subtle p-4 rounded-lg">
+                <div className="text-2xl sm:text-3xl font-heading text-primary tabular-nums">
                   {formatEuros(yearExecuted)}
                 </div>
                 <div className="text-xs text-foreground-subtle uppercase tracking-[0.12em] mt-1">
                   Transferències {selectedYear}
                 </div>
+                <p className="text-[10px] text-foreground-subtle/70 mt-2 leading-relaxed">
+                  Import total de les obligacions reconegudes en transferències corrents i de capital de la Generalitat a ens públics.
+                </p>
               </div>
-              <div>
-                <div className="text-3xl sm:text-4xl font-heading text-primary tabular-nums">
+              <div className="glass-subtle p-4 rounded-lg">
+                <div className="text-2xl sm:text-3xl font-heading text-primary tabular-nums">
                   {fmtPerCapita(yearExecuted / IRPF_DECLARANTS)}
                 </div>
                 <div className="text-xs text-foreground-subtle uppercase tracking-[0.12em] mt-1">
                   Per contribuent IRPF
                 </div>
+                <p className="text-[10px] text-foreground-subtle/70 mt-2 leading-relaxed">
+                  Import mitjà que cada declarant d&apos;IRPF a Catalunya destina a transferències pressupostàries. Base: 4,05M declarants (AEAT 2024).
+                </p>
               </div>
-              <div>
-                <div className="text-3xl sm:text-4xl font-heading tabular-nums">
+              <div className="glass-subtle p-4 rounded-lg">
+                <div className="text-2xl sm:text-3xl font-heading tabular-nums">
                   {yearEntityCount.toLocaleString("ca-ES")}
                 </div>
                 <div className="text-xs text-foreground-subtle uppercase tracking-[0.12em] mt-1">
                   Ens receptors
                 </div>
+                <p className="text-[10px] text-foreground-subtle/70 mt-2 leading-relaxed">
+                  Organismes públics que han rebut transferències directes de la Generalitat durant l&apos;exercici {selectedYear}.
+                </p>
               </div>
             </div>
 
