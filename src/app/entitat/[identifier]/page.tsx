@@ -23,8 +23,11 @@ import { GrantsSection } from "@/components/entity/GrantsSection";
 import { ContractsSection } from "@/components/entity/ContractsSection";
 import { CreditsSection } from "@/components/entity/CreditsSection";
 import { ConvenisSection } from "@/components/entity/ConvenisSection";
+import { BudgetTransfersSection } from "@/components/entity/BudgetTransfersSection";
+import { DirectiusPublics } from "@/components/entity/DirectiusPublics";
 import { formatEuros, formatEurosExact } from "@/lib/utils";
 import { getBestEquivalence } from "@/lib/equivalences";
+import { isBudgetDominated as checkBudgetDominated } from "@/lib/constants";
 import type { Entity, Grant, Contract, Conveni, BudgetTransfer, EntityYearlyStats, EntityFinancialYearly, ExecutiveCompensation, BormeAdminSpan, ContractOrganBreakdown as ContractOrganBreakdownType, EntityRank } from "@/types";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -32,6 +35,8 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 
 const GRANTS_PER_PAGE = 50;
 const CONTRACTS_PER_PAGE = 50;
+
+export const revalidate = 60;
 
 interface Props {
   params: Promise<{ identifier: string }>;
@@ -561,7 +566,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
 
   const hasContracts = entity.total_contracts > 0;
   const hasBudgetTransfers = (entity.total_budget_transfers || 0) > 0;
-  const isBudgetDominated = hasBudgetTransfers && (entity.total_budget_transfers || 0) > 10 * ((entity.total_amount || 0) + (entity.total_contract_amount || 0));
+  const isBudgetDominated = checkBudgetDominated(entity);
   // totalFunds includes ALL public money: grants + contracts + budget transfers
   const totalFunds = (entity.total_amount || 0) + (entity.total_contract_amount || 0) + (entity.total_budget_transfers || 0);
   const periodStart = Math.max(entity.first_grant_year ?? 2016, (entity.last_grant_year ?? 2026) - 4);
@@ -712,39 +717,8 @@ export default async function EntityPage({ params, searchParams }: Props) {
         {/* 11. Decision Makers */}
         <DecisionMakers entity={entity} compensations={compensations} connectedPersonNames={connectedPersonNames} />
 
-        {/* 11b. Directius públics (for budget-dominated entities) */}
-        {directius.length > 0 && (
-          <div className="card-dossier grain p-6">
-            <h3 className="text-lg mb-1" style={{ fontFamily: "var(--font-heading)" }}>
-              Alts executius
-            </h3>
-            <p className="text-xs text-foreground-muted mb-4">
-              {directius.length} càrrecs directius · Font: Portal de dades obertes de Catalunya
-            </p>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-white/20 text-foreground-subtle uppercase tracking-[0.1em]">
-                    <th className="text-left py-2 px-2">Càrrec</th>
-                    <th className="text-left py-2 px-2">Nom</th>
-                    <th className="text-right py-2 px-2">Retribució anual</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {directius.map((d, i) => (
-                    <tr key={i} className="border-t border-white/10">
-                      <td className="py-2 px-2 text-foreground-muted">{d.pos}</td>
-                      <td className="py-2 px-2 font-medium">{d.person_name}</td>
-                      <td className="py-2 px-2 tabular-nums text-right whitespace-nowrap">
-                        {d.salary_eur ? `${Number(d.salary_eur).toLocaleString("ca-ES", { maximumFractionDigits: 0 })} €/any` : "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+        {/* 11b. Directius públics */}
+        <DirectiusPublics directius={directius} />
 
         {/* 12. Network Connections */}
         <NetworkConnections
@@ -880,106 +854,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
         )}
 
         {/* 16c. Budget Transfers (Pressupostos) */}
-        {budgetTransferRows && budgetTransferRows.length > 0 && (() => {
-          const byYear = new Map<number, { executed: number; approved: number; departments: Set<string> }>();
-          for (const bt of budgetTransferRows) {
-            const entry = byYear.get(bt.fiscal_year) || { executed: 0, approved: 0, departments: new Set<string>() };
-            entry.executed += bt.executed_amount || 0;
-            entry.approved += bt.approved_budget || 0;
-            entry.departments.add(bt.department);
-            byYear.set(bt.fiscal_year, entry);
-          }
-          const years = Array.from(byYear.entries()).sort((a, b) => b[0] - a[0]);
-          const latestYear = years[0]?.[0];
-          const latestAmount = years[0]?.[1].executed || 0;
-          const prevAmount = years[1]?.[1].executed || 0;
-          const yoyPct = prevAmount > 0 ? ((latestAmount - prevAmount) / prevAmount * 100) : 0;
-          const IRPF_DECLARANTS = 4_050_000;
-          const perContribuent = latestAmount / IRPF_DECLARANTS;
-
-          return (
-            <div className="card-dossier grain p-6" id="pressupostos">
-              <h3 className="text-lg mb-1" style={{ fontFamily: "var(--font-heading)" }}>
-                Pressupostos de la Generalitat
-              </h3>
-              <p className="text-xs text-foreground-muted mb-4">
-                Transferències pressupostàries directes rebudes. Dades de l&apos;execució pressupostària oficial.
-              </p>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-                <div className="glass-subtle p-3 text-center">
-                  <div className="text-lg font-heading text-primary tabular-nums">
-                    {latestAmount >= 1_000_000
-                      ? `${(latestAmount / 1_000_000).toFixed(1).replace(".", ",")} M €`
-                      : `${(latestAmount / 1_000).toFixed(0)} K €`}
-                  </div>
-                  <div className="text-[10px] text-foreground-subtle uppercase tracking-[0.1em] mt-0.5">
-                    Pressupost {latestYear}
-                  </div>
-                </div>
-                <div className="glass-subtle p-3 text-center">
-                  <div className="text-lg font-heading tabular-nums">
-                    {perContribuent.toLocaleString("ca-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €
-                  </div>
-                  <div className="text-[10px] text-foreground-subtle uppercase tracking-[0.1em] mt-0.5">
-                    Per contribuent IRPF
-                  </div>
-                </div>
-                <div className="glass-subtle p-3 text-center">
-                  <div className={`text-lg font-heading tabular-nums ${yoyPct > 10 ? "text-red-500" : yoyPct < -10 ? "text-green-600" : ""}`}>
-                    {yoyPct > 0 ? "+" : ""}{yoyPct.toFixed(1).replace(".", ",")}%
-                  </div>
-                  <div className="text-[10px] text-foreground-subtle uppercase tracking-[0.1em] mt-0.5">
-                    Evolució anual
-                  </div>
-                </div>
-                <div className="glass-subtle p-3 text-center">
-                  <div className="text-lg font-heading tabular-nums">{years.length}</div>
-                  <div className="text-[10px] text-foreground-subtle uppercase tracking-[0.1em] mt-0.5">
-                    Anys amb dades
-                  </div>
-                </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="border-b border-white/20 text-foreground-subtle uppercase tracking-[0.1em]">
-                      <th className="text-left py-2 px-2">Any</th>
-                      <th className="text-right py-2 px-2">Aprovat</th>
-                      <th className="text-right py-2 px-2">Executat</th>
-                      <th className="text-right py-2 px-2">Execució</th>
-                      <th className="text-left py-2 px-2">Departament(s)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {years.map(([year, data]) => {
-                      const execPct = data.approved > 0 ? (data.executed / data.approved * 100) : 0;
-                      return (
-                        <tr key={year} className="border-t border-white/10">
-                          <td className="py-2 px-2 tabular-nums font-medium">{year}</td>
-                          <td className="py-2 px-2 tabular-nums text-right text-foreground-muted">
-                            {data.approved >= 1_000_000 ? `${(data.approved / 1_000_000).toFixed(1).replace(".", ",")} M` : `${(data.approved / 1_000).toFixed(0)} K`}
-                          </td>
-                          <td className="py-2 px-2 tabular-nums text-right font-medium">
-                            {data.executed >= 1_000_000 ? `${(data.executed / 1_000_000).toFixed(1).replace(".", ",")} M` : `${(data.executed / 1_000).toFixed(0)} K`}
-                          </td>
-                          <td className={`py-2 px-2 tabular-nums text-right ${execPct > 105 ? "text-red-500" : execPct < 80 ? "text-amber-600" : "text-foreground-muted"}`}>
-                            {execPct.toFixed(0)}%
-                          </td>
-                          <td className="py-2 px-2 text-foreground-muted">{Array.from(data.departments).join(", ")}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <p className="mt-3 text-[10px] text-foreground-subtle italic">
-                Dades de l&apos;<a href="https://analisi.transparenciacatalunya.cat/resource/ajns-4mi7" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">execució pressupostària de la Generalitat</a> (dades obertes). Imports corresponents al tancament de desembre. Cost per contribuent calculat sobre 4,05M declarants IRPF a Catalunya (AEAT 2024).
-              </p>
-            </div>
-          );
-        })()}
+        <BudgetTransfersSection budgetTransfers={budgetTransferRows} />
 
         {/* 17. Share Card */}
         <div className="glass-subtle p-8 glass-in">

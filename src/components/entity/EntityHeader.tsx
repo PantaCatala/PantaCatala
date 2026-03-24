@@ -1,6 +1,7 @@
 import { SupernodeBadge } from "@/components/entity/SupernodeBadge";
 import { ScoreBreakdown } from "@/components/entity/ScoreBreakdown";
 import { formatEuros, formatNumber, getScoreCategory } from "@/lib/utils";
+import { IRPF_DECLARANTS, formatPerContribuent, budgetDominated as checkBudgetDominated } from "@/lib/constants";
 import type { Entity } from "@/types";
 
 interface EntityHeaderProps {
@@ -14,22 +15,13 @@ const SCORE_STROKE_COLORS: Record<string, string> = {
   baix: "#2D9B52",
 };
 
-const IRPF_DECLARANTS = 4_050_000;
-
-function fmtPerContribuent(amount: number): string {
-  const perCapita = amount / IRPF_DECLARANTS;
-  if (perCapita >= 1000) return `${(perCapita / 1000).toLocaleString("ca-ES", { maximumFractionDigits: 1 })}K`;
-  return perCapita.toLocaleString("ca-ES", { maximumFractionDigits: 0 });
-}
-
 export function EntityHeader({ entity }: EntityHeaderProps) {
   const score = entity.menjometre_score ?? 0;
   const category = getScoreCategory(score);
   const strokeColor = SCORE_STROKE_COLORS[category.key] || SCORE_STROKE_COLORS.baix;
   const scoreClasses = `${category.color} ${category.color.replace("text-", "border-")}`;
 
-  // Budget-dominated entity: budget transfers > 10x grants+contracts
-  const isBudgetDominated = (entity.total_budget_transfers || 0) > 10 * ((entity.total_amount || 0) + (entity.total_contract_amount || 0));
+  const budgetDominated = checkBudgetDominated(entity);
 
   // SVG donut gauge
   const radius = 44;
@@ -43,9 +35,9 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
     <div className="glass p-4 sm:p-6 md:p-8 glass-in overflow-hidden max-w-full">
       <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-stretch md:items-start w-full">
         {/* Score gauge OR budget hero metric */}
-        {isBudgetDominated ? (
+        {budgetDominated ? (
           <div className="flex-shrink-0 self-center md:self-start">
-            <div className="relative w-28 h-28">
+            <div className="relative w-32 h-32">
               <svg viewBox="0 0 100 100" className="w-full h-full">
                 <circle
                   cx="50" cy="50" r={radius}
@@ -67,9 +59,9 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-xl font-heading tabular-nums font-semibold text-primary leading-tight">
-                  {fmtPerContribuent(entity.total_budget_transfers || 0)} €
+                  {formatPerContribuent(entity.total_budget_transfers || 0)}
                 </span>
-                <span className="text-[9px] uppercase tracking-[0.1em] text-primary text-center leading-tight mt-0.5">
+                <span className="text-[9px] uppercase tracking-[0.1em] text-primary text-center leading-tight mt-0.5 px-1">
                   per contribuent
                 </span>
               </div>
@@ -112,7 +104,7 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
         {/* Entity info */}
         <div className="flex-1 min-w-0">
           <p className="text-xs uppercase tracking-[0.2em] text-foreground-subtle mb-2">
-            {isBudgetDominated ? "Ens públic" : "Fitxa pública"}
+            {budgetDominated ? "Ens públic" : "Fitxa pública"}
           </p>
           <h1 className="text-2xl sm:text-4xl lg:text-5xl font-heading leading-tight break-words">
             {entity.name}
@@ -145,7 +137,7 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
         </div>
 
         {/* Score breakdown — right column on desktop (hidden for budget-dominated entities) */}
-        {score > 0 && !isBudgetDominated && (
+        {score > 0 && !budgetDominated && (
           <div className="w-full md:w-64 lg:w-72 border-t md:border-t-0 md:border-l border-white/30 pt-4 md:pt-0 md:pl-6 mt-2 md:mt-0 overflow-hidden">
             <ScoreBreakdown entity={entity} />
           </div>
@@ -153,13 +145,18 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
       </div>
 
       {/* Stats row */}
-      <div className={`grid grid-cols-2 ${isBudgetDominated ? "sm:grid-cols-5" : entity.total_contracts > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
-        {(isBudgetDominated ? [
+      <div className={`grid grid-cols-2 ${budgetDominated ? "sm:grid-cols-5" : entity.total_contracts > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
+        {(budgetDominated ? [
           { value: formatEuros(entity.total_budget_transfers || 0), label: "Pressupostos rebuts", source: "Transferències directes de la Generalitat" },
           { value: `${budgetPerCapita.toLocaleString("ca-ES", { maximumFractionDigits: 2 })} \u20AC`, label: "Per contribuent IRPF", source: "4,05M declarants (AEAT 2024)" },
           ...(entity.total_amount > 0 ? [{ value: formatEuros(entity.total_amount), label: "Subvencions", source: null as string | null }] : []),
           ...(entity.total_contract_amount > 0 ? [{ value: formatEuros(entity.total_contract_amount), label: "Contractes", source: null as string | null }] : []),
-          { value: "2014\u20132025", label: "Període", source: null as string | null },
+          (() => {
+            const years = [entity.first_grant_year, entity.last_grant_year, entity.first_contract_year, entity.last_contract_year].filter((y): y is number => y != null);
+            const first = years.length > 0 ? Math.min(...years) : 2014;
+            const last = years.length > 0 ? Math.max(...years) : 2025;
+            return { value: `${first}\u2013${last}`, label: "Període", source: null as string | null };
+          })(),
         ] : [
           ...(entity.total_contracts > 0
             ? [{ value: formatEuros(entity.total_public_funds || entity.total_amount), label: "Fons públics totals", source: null as string | null }]

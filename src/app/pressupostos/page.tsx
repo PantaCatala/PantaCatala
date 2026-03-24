@@ -4,12 +4,13 @@ import { Footer } from "@/components/layout/Footer";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import type { Metadata } from "next";
+import { formatEuros } from "@/lib/utils";
+import { IRPF_DECLARANTS } from "@/lib/constants";
 import type { BudgetYearlyTotal, BudgetTopEntity } from "@/types";
 
 export const revalidate = 300;
 
 const PAGE_SIZE = 50;
-const IRPF_DECLARANTS = 4_050_000;
 
 export const metadata: Metadata = {
   title: "Pressupostos — Transferències de la Generalitat",
@@ -21,14 +22,7 @@ export const metadata: Metadata = {
 };
 
 interface Props {
-  searchParams: Promise<{ page?: string; sort?: string; q?: string; year?: string }>;
-}
-
-function fmtEuros(n: number): string {
-  if (n >= 1e9) return `${(n / 1e9).toFixed(2).replace(".", ",")} B \u20AC`;
-  if (n >= 1e6) return `${(n / 1e6).toFixed(1).replace(".", ",")} M \u20AC`;
-  if (n >= 1e3) return `${(n / 1e3).toFixed(0)} K \u20AC`;
-  return `${n.toFixed(0)} \u20AC`;
+  searchParams: Promise<{ page?: string; q?: string; year?: string }>;
 }
 
 function fmtPerCapita(n: number): string {
@@ -44,19 +38,19 @@ const DONUT_COLORS = [
 export default async function PressupostosPage({ searchParams }: Props) {
   const params = await searchParams;
   const page = Math.max(1, parseInt(params.page ?? "1", 10) || 1);
-  const sort = params.sort ?? "total";
   const query = params.q ?? "";
 
   const supabase = createServerClient();
 
-  // 1. Yearly totals via RPC
+  // When year is provided, parallelize both RPCs; otherwise fetch yearly totals first to determine default year
+  const selectedYearParam = params.year ? parseInt(params.year, 10) : null;
+
   const { data: yearlyTotals, error: ytError } = await supabase.rpc("get_budget_yearly_totals");
   if (ytError) console.error("Budget yearly totals error:", ytError.message);
   const years = (yearlyTotals ?? []) as BudgetYearlyTotal[];
   const availableYears = years.map(y => y.fiscal_year).reverse();
-  const selectedYear = parseInt(params.year || String(availableYears[0] || 2025), 10);
+  const selectedYear = selectedYearParam || availableYears[0] || 2025;
 
-  // 2. Single RPC call for ranking — slice top 10 for donut chart
   const { data: rankingData, error: rkError } = await supabase.rpc("get_budget_top_entities", {
     p_year: selectedYear,
     p_limit: PAGE_SIZE,
@@ -79,10 +73,7 @@ export default async function PressupostosPage({ searchParams }: Props) {
   const maxYearly = Math.max(...years.map(y => Number(y.total_executed)), 1);
 
   // Build filter params for links
-  const baseParams = [
-    query ? `q=${encodeURIComponent(query)}` : "",
-    sort !== "total" ? `sort=${sort}` : "",
-  ].filter(Boolean).join("&");
+  const baseParams = query ? `q=${encodeURIComponent(query)}` : "";
 
   return (
     <>
@@ -123,7 +114,7 @@ export default async function PressupostosPage({ searchParams }: Props) {
             <div className="flex flex-wrap gap-8 sm:gap-12 mb-10">
               <div>
                 <div className="text-3xl sm:text-4xl font-heading text-primary tabular-nums">
-                  {fmtEuros(yearExecuted)}
+                  {formatEuros(yearExecuted)}
                 </div>
                 <div className="text-xs text-foreground-subtle uppercase tracking-[0.12em] mt-1">
                   Transferències {selectedYear}
@@ -153,7 +144,7 @@ export default async function PressupostosPage({ searchParams }: Props) {
                 {/* Evolution bar chart */}
                 <div className="lg:col-span-2 glass p-6">
                   <h2 className="text-base font-heading mb-1">Evolució anual</h2>
-                  <p className="text-xs text-foreground-muted mb-4">Import total executat per exercici (B EUR)</p>
+                  <p className="text-xs text-foreground-muted mb-4">Import total executat per exercici (M EUR)</p>
                   <div className="flex items-end gap-2 h-48">
                     {years.map((d) => {
                       const val = Number(d.total_executed);
@@ -166,7 +157,7 @@ export default async function PressupostosPage({ searchParams }: Props) {
                           className="flex-1 flex flex-col items-center gap-1 group"
                         >
                           <span className="text-[10px] tabular-nums text-foreground-muted opacity-0 group-hover:opacity-100 transition-opacity">
-                            {(val / 1e9).toFixed(1)}B
+                            {Math.round(val / 1e6).toLocaleString("ca-ES")} M
                           </span>
                           <div
                             className={`w-full rounded-t transition-colors min-h-[4px] ${
@@ -186,7 +177,7 @@ export default async function PressupostosPage({ searchParams }: Props) {
                 {/* Donut chart: top 10 for selected year */}
                 <div className="glass p-6">
                   <h2 className="text-base font-heading mb-1">Top 10 receptors ({selectedYear})</h2>
-                  <p className="text-xs text-foreground-muted mb-4">{fmtEuros(topTotal)} entre els 10 principals</p>
+                  <p className="text-xs text-foreground-muted mb-4">{formatEuros(topTotal)} entre els 10 principals</p>
 
                   {/* SVG Donut */}
                   <div className="flex justify-center mb-4">
@@ -220,7 +211,7 @@ export default async function PressupostosPage({ searchParams }: Props) {
                               opacity={0.85}
                               className="hover:opacity-100 transition-opacity"
                             >
-                              <title>{entity.entity_name}: {fmtEuros(Number(entity.total_executed))}</title>
+                              <title>{entity.entity_name}: {formatEuros(Number(entity.total_executed))}</title>
                             </path>
                           );
                         });
@@ -241,7 +232,7 @@ export default async function PressupostosPage({ searchParams }: Props) {
                           style={{ backgroundColor: DONUT_COLORS[i % DONUT_COLORS.length] }}
                         />
                         <span className="truncate flex-1 text-foreground-muted">{entity.entity_name}</span>
-                        <span className="tabular-nums text-foreground whitespace-nowrap font-medium">{fmtEuros(Number(entity.total_executed))}</span>
+                        <span className="tabular-nums text-foreground whitespace-nowrap font-medium">{formatEuros(Number(entity.total_executed))}</span>
                       </Link>
                     ))}
                     {topList.length > 7 && (
@@ -353,7 +344,7 @@ export default async function PressupostosPage({ searchParams }: Props) {
                           <td className="py-3.5 pr-3 text-foreground-muted text-xs">
                             {entity.department}
                           </td>
-                          <td className="py-3.5 pr-3 text-right tabular-nums font-semibold">{fmtEuros(executed)}</td>
+                          <td className="py-3.5 pr-3 text-right tabular-nums font-semibold">{formatEuros(executed)}</td>
                           <td className="py-3.5 pr-3 text-right tabular-nums">
                             {execPct !== null ? (
                               <span className={execPct > 105 ? "text-primary font-medium" : "text-foreground-muted"}>
@@ -382,7 +373,7 @@ export default async function PressupostosPage({ searchParams }: Props) {
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="text-xs text-foreground-muted tabular-nums">{(page - 1) * PAGE_SIZE + i + 1}</span>
                         <span className="text-sm font-medium flex-1 truncate">{entity.entity_name}</span>
-                        <span className="text-sm font-heading text-primary tabular-nums whitespace-nowrap">{fmtEuros(executed)}</span>
+                        <span className="text-sm font-heading text-primary tabular-nums whitespace-nowrap">{formatEuros(executed)}</span>
                       </div>
                       <div className="flex items-center justify-between text-xs text-foreground-muted mt-1">
                         <span className="truncate">{entity.department}</span>
