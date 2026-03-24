@@ -72,26 +72,17 @@ export function BudgetTransfersSection({ budgetTransfers }: Props) {
             <tr className="border-b border-white/20 text-foreground-subtle uppercase tracking-[0.1em]">
               <th className="text-left py-2 px-2">Any</th>
               <th className="text-right py-2 px-2">Aprovat</th>
-              <th className="text-right py-2 px-2">Executat</th>
-              <th className="text-right py-2 px-2">Execució</th>
               <th className="text-left py-2 px-2">Departament(s)</th>
             </tr>
           </thead>
           <tbody>
-            {years.map(([year, data]) => {
-              const execPct = data.approved > 0 ? (data.executed / data.approved * 100) : 0;
-              return (
+            {years.map(([year, data]) => (
                 <tr key={year} className="border-t border-white/10">
                   <td className="py-2 px-2 tabular-nums font-medium">{year}</td>
-                  <td className="py-2 px-2 tabular-nums text-right text-foreground-muted">{formatEuros(data.approved)}</td>
-                  <td className="py-2 px-2 tabular-nums text-right font-medium">{formatEuros(data.executed)}</td>
-                  <td className={`py-2 px-2 tabular-nums text-right ${execPct > 105 ? "text-red-500" : execPct < 80 ? "text-amber-600" : "text-foreground-muted"}`}>
-                    {execPct.toFixed(0)}%
-                  </td>
+                  <td className="py-2 px-2 tabular-nums text-right font-medium">{formatEuros(data.approved)}</td>
                   <td className="py-2 px-2 text-foreground-muted">{Array.from(data.departments).join(", ")}</td>
                 </tr>
-              );
-            })}
+              ))}
           </tbody>
         </table>
       </div>

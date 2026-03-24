@@ -1,11 +1,14 @@
 import { SupernodeBadge } from "@/components/entity/SupernodeBadge";
 import { ScoreBreakdown } from "@/components/entity/ScoreBreakdown";
 import { formatEuros, formatNumber, getScoreCategory } from "@/lib/utils";
-import { IRPF_DECLARANTS, formatPerContribuent, budgetDominated as checkBudgetDominated } from "@/lib/constants";
+import { isBudgetDominated as checkBudgetDominated } from "@/lib/constants";
+import { calculateEurPerContribuentForPeriod, formatEurPerContribuent, formatDeclarants } from "@/lib/tax-calculations";
 import type { Entity } from "@/types";
 
 interface EntityHeaderProps {
   entity: Entity;
+  execSalaryMass?: number;
+  latestBudgetYear?: { year: number; amount: number };
 }
 
 const SCORE_STROKE_COLORS: Record<string, string> = {
@@ -15,7 +18,7 @@ const SCORE_STROKE_COLORS: Record<string, string> = {
   baix: "#2D9B52",
 };
 
-export function EntityHeader({ entity }: EntityHeaderProps) {
+export function EntityHeader({ entity, execSalaryMass, latestBudgetYear }: EntityHeaderProps) {
   const score = entity.menjometre_score ?? 0;
   const category = getScoreCategory(score);
   const strokeColor = SCORE_STROKE_COLORS[category.key] || SCORE_STROKE_COLORS.baix;
@@ -28,8 +31,12 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
   const circumference = 2 * Math.PI * radius;
   const progress = (Math.min(score, 100) / 100) * circumference;
 
-  // For budget-dominated: use a full red circle with cost per contribuent
-  const budgetPerCapita = (entity.total_budget_transfers || 0) / IRPF_DECLARANTS;
+  // For budget-dominated: per contribuent using 3-year average (consistent with TaxImpactCards)
+  const budget3y = entity.budget_transfers_3y;
+  const annualBudgetPerCapita = budget3y && budget3y > 0
+    ? calculateEurPerContribuentForPeriod(budget3y, 2023, 2025)
+    : null;
+  const budgetPerCapita = annualBudgetPerCapita?.eurPerContribuent ?? 0;
 
   return (
     <div className="glass p-4 sm:p-6 md:p-8 glass-in overflow-hidden max-w-full">
@@ -59,10 +66,10 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-xl font-heading tabular-nums font-semibold text-primary leading-tight">
-                  {formatPerContribuent(entity.total_budget_transfers || 0)}
+                  {Math.round(budgetPerCapita).toLocaleString("ca-ES")} €
                 </span>
-                <span className="text-[9px] uppercase tracking-[0.1em] text-primary text-center leading-tight mt-0.5 px-1">
-                  per contribuent
+                <span className="text-[10px] uppercase tracking-[0.1em] text-primary text-center leading-tight mt-0.5">
+                  / contribuent
                 </span>
               </div>
             </div>
@@ -147,8 +154,9 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
       {/* Stats row */}
       <div className={`grid grid-cols-2 ${budgetDominated ? "sm:grid-cols-5" : entity.total_contracts > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
         {(budgetDominated ? [
-          { value: formatEuros(entity.total_budget_transfers || 0), label: "Pressupostos rebuts", source: "Transferències directes de la Generalitat" },
-          { value: `${budgetPerCapita.toLocaleString("ca-ES", { maximumFractionDigits: 2 })} \u20AC`, label: "Per contribuent IRPF", source: "4,05M declarants (AEAT 2024)" },
+          { value: formatEuros(latestBudgetYear?.amount || entity.total_budget_transfers || 0), label: latestBudgetYear ? `Pressupost ${latestBudgetYear.year}` : "Pressupostos", source: "Transferències directes de la Generalitat" },
+          { value: `${Math.round(budgetPerCapita).toLocaleString("ca-ES")} \u20AC/any`, label: "Per contribuent", source: `${annualBudgetPerCapita ? formatDeclarants(annualBudgetPerCapita.avgDeclarants) : "4,05M"} declarants IRPF (mitjana 2023\u20132025)` },
+          ...(execSalaryMass && execSalaryMass > 0 ? [{ value: formatEuros(execSalaryMass), label: "Massa salarial", source: "Alts càrrecs directius (brut/any)" }] : []),
           ...(entity.total_amount > 0 ? [{ value: formatEuros(entity.total_amount), label: "Subvencions", source: null as string | null }] : []),
           ...(entity.total_contract_amount > 0 ? [{ value: formatEuros(entity.total_contract_amount), label: "Contractes", source: null as string | null }] : []),
           (() => {
@@ -182,7 +190,7 @@ export function EntityHeader({ entity }: EntityHeaderProps) {
             <p className="text-base sm:text-lg tabular-nums font-heading truncate">
               {stat.value}
             </p>
-            <p className="text-[10px] sm:text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 truncate">{stat.label}</p>
+            <p className="text-[10px] sm:text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 leading-tight">{stat.label}</p>
             {stat.source && (
               <p className="text-[9px] text-foreground-subtle/60 mt-0.5">{stat.source}</p>
             )}

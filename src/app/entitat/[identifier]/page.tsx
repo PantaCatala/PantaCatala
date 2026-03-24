@@ -567,6 +567,9 @@ export default async function EntityPage({ params, searchParams }: Props) {
   const hasContracts = entity.total_contracts > 0;
   const hasBudgetTransfers = (entity.total_budget_transfers || 0) > 0;
   const isBudgetDominated = checkBudgetDominated(entity);
+  // Aggregate executive salary mass
+  const execSalaryMass = directius.reduce((sum, d) => sum + (d.salary_eur ? Number(d.salary_eur) : 0), 0);
+
   // totalFunds includes ALL public money: grants + contracts + budget transfers
   const totalFunds = (entity.total_amount || 0) + (entity.total_contract_amount || 0) + (entity.total_budget_transfers || 0);
   const periodStart = Math.max(entity.first_grant_year ?? 2016, (entity.last_grant_year ?? 2026) - 4);
@@ -581,8 +584,8 @@ export default async function EntityPage({ params, searchParams }: Props) {
   const shareText = `${entity.name} ha rebut ${formatEuros(totalFunds)} en fons públics (${periodLabel}).\n${breakdownParts.join(" + ")}.\n\nOn van els teus impostos?\n#Menjòmetre #TransparenciaCat`;
   const shareUrl = `https://menjometre.cat/entitat/${entityIdentifier.toLowerCase()}`;
 
-  // Get top equivalence for share card (deterministic)
-  const best = getBestEquivalence(totalFunds);
+  // Get top equivalence for share card (deterministic) — skip for budget-dominated
+  const best = isBudgetDominated ? null : getBestEquivalence(annualAmount);
   const topEquivalence = best
     ? { count: best.count, label: best.equivalence.label }
     : undefined;
@@ -624,19 +627,33 @@ export default async function EntityPage({ params, searchParams }: Props) {
         ]} />
 
         {/* 1. Entity Header */}
-        <EntityHeader entity={entity} />
+        <EntityHeader
+          entity={entity}
+          execSalaryMass={execSalaryMass > 0 ? execSalaryMass : undefined}
+          latestBudgetYear={(() => {
+            if (!budgetTransferRows?.length) return undefined;
+            const byYear = new Map<number, number>();
+            for (const bt of budgetTransferRows) {
+              byYear.set(bt.fiscal_year, (byYear.get(bt.fiscal_year) || 0) + (bt.executed_amount || 0));
+            }
+            const latest = Math.max(...byYear.keys());
+            return { year: latest, amount: byYear.get(latest) || 0 };
+          })()}
+        />
 
         {/* 2. HighlightStrip — sole-source alert (hide for budget-dominated entities) */}
         {!isBudgetDominated && (
           <HighlightStrip entity={entity} />
         )}
 
-        {/* 3. Menjometriques (equivalencies) */}
-        <Menjometriques
-          totalAmount={totalFunds}
-          annualAmount={annualAmount}
-          entityName={entity.name}
-        />
+        {/* 3. Menjometriques (equivalencies) — skip for budget-dominated entities */}
+        {!isBudgetDominated && (
+          <Menjometriques
+            totalAmount={totalFunds}
+            annualAmount={annualAmount}
+            entityName={entity.name}
+          />
+        )}
 
         {/* 4. ShareButtons — after emotional peak */}
         <div className="flex items-center gap-3">

@@ -62,12 +62,12 @@ export function PartyChart({ parties }: Props) {
   const barCount = sorted.length;
 
   // SVG dimensions
-  const svgWidth = 600;
-  const svgHeight = 280;
+  const svgWidth = 700;
+  const svgHeight = 300;
   const paddingLeft = 10;
   const paddingRight = 10;
   const paddingTop = 30;
-  const paddingBottom = 45;
+  const paddingBottom = 55;
   const chartWidth = svgWidth - paddingLeft - paddingRight;
   const chartHeight = svgHeight - paddingTop - paddingBottom;
   const barGap = Math.max(8, chartWidth / barCount * 0.25);
@@ -154,18 +154,16 @@ export function PartyChart({ parties }: Props) {
                   fontFamily: "var(--font-mono, monospace)",
                 }}
               >
-                {metric === "massa"
-                  ? formatEurosChart(value)
-                  : formatCompact(value)}
+                {formatCompact(value)}
               </text>
               {/* Party label */}
               <text
                 x={x + barWidth / 2}
-                y={paddingTop + chartHeight + 18}
+                y={paddingTop + chartHeight + 16}
                 textAnchor="middle"
                 className="fill-foreground-subtle"
                 style={{
-                  fontSize: "12px",
+                  fontSize: barCount > 10 ? "10px" : "12px",
                   fontWeight: 600,
                 }}
               >
@@ -174,17 +172,17 @@ export function PartyChart({ parties }: Props) {
               {/* Secondary stat below */}
               <text
                 x={x + barWidth / 2}
-                y={paddingTop + chartHeight + 32}
+                y={paddingTop + chartHeight + 30}
                 textAnchor="middle"
                 className="fill-foreground-subtle"
                 style={{
-                  fontSize: "9px",
+                  fontSize: "8px",
                   fontFamily: "var(--font-mono, monospace)",
                 }}
               >
                 {metric === "massa"
                   ? `${p.active_count} càrrecs`
-                  : formatEurosChart(p.total_salary_mass)}
+                  : formatCompact(p.total_salary_mass)}
               </text>
             </g>
           );

@@ -76,11 +76,11 @@ export default async function PressupostosPage({ searchParams }: Props) {
   const withYoY = ranking.map((e) => {
     const exec = Number(e.total_executed);
     const prev = e.prev_year_executed != null ? Number(e.prev_year_executed) : null;
-    const decade = e.decade_ago_executed != null ? Number(e.decade_ago_executed) : null;
+    const firstYearVal = e.first_year_executed != null ? Number(e.first_year_executed) : null;
     const yoyPct = prev && prev > 0 ? ((exec - prev) / prev) * 100 : null;
     const yoyAbs = prev != null ? exec - prev : null;
-    const decadePct = decade && decade > 0 ? ((exec - decade) / decade) * 100 : null;
-    return { ...e, yoyPct, yoyAbs, decadePct, isNew: prev === null || prev === 0 };
+    const decadePct = firstYearVal && firstYearVal > 0 ? ((exec - firstYearVal) / firstYearVal) * 100 : null;
+    return { ...e, yoyPct, yoyAbs, decadePct, firstDataYear: e.first_year, isNew: prev === null || prev === 0 };
   });
   const topGrowthSlug = withYoY.filter(e => e.yoyAbs !== null && e.yoyAbs > 0).sort((a, b) => (b.yoyAbs ?? 0) - (a.yoyAbs ?? 0))[0]?.entity_slug;
   const topCutSlug = withYoY.filter(e => e.yoyAbs !== null && e.yoyAbs < 0).sort((a, b) => (a.yoyAbs ?? 0) - (b.yoyAbs ?? 0))[0]?.entity_slug;
@@ -152,112 +152,148 @@ export default async function PressupostosPage({ searchParams }: Props) {
               </div>
             </div>
 
-            {/* Charts row: Evolution + Donut */}
-            {topList.length > 0 && (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
-                {/* Evolution bar chart */}
-                <div className="lg:col-span-2 glass p-6">
+            {/* Charts row: Donut (wide) + Evolution (narrow) */}
+            {topList.length > 0 && (() => {
+              // Prepare donut data: top 5 individually + "Altres"
+              const DONUT_SHOW = 5;
+              const donutMain = topList.slice(0, DONUT_SHOW);
+              const donutOthers = topList.slice(DONUT_SHOW);
+              const othersTotal = donutOthers.reduce((s, e) => s + Number(e.total_executed), 0);
+              const donutSegments = [
+                ...donutMain.map((e, i) => ({ label: e.entity_name, value: Number(e.total_executed), color: DONUT_COLORS[i], slug: e.entity_slug })),
+                ...(othersTotal > 0 ? [{ label: `Altres (${donutOthers.length})`, value: othersTotal, color: "#9CA3AF", slug: "" }] : []),
+              ];
+              const donutTotal = donutSegments.reduce((s, seg) => s + seg.value, 0);
+
+              // Y-axis scale for bar chart
+              const maxM = Math.round(maxYearly / 1e6);
+              const yTicks = [0, Math.round(maxM * 0.25), Math.round(maxM * 0.5), Math.round(maxM * 0.75), maxM];
+
+              return (
+              <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-4">
+                {/* Evolution bar chart — compact */}
+                <div className="lg:col-span-2 glass p-5">
                   <h2 className="text-base font-heading mb-1">Evolució anual</h2>
-                  <p className="text-xs text-foreground-muted mb-4">Import total executat per exercici (M EUR)</p>
-                  <div className="flex items-end gap-2" style={{ height: "192px" }}>
-                    {years.map((d) => {
-                      const val = Number(d.total_executed);
-                      const pct = (val / maxYearly) * 100;
-                      const barH = Math.max(Math.round(pct * 1.6), 4);
-                      const isSelected = d.fiscal_year === selectedYear;
-                      return (
-                        <Link
-                          key={d.fiscal_year}
-                          href={`/pressupostos?year=${d.fiscal_year}${baseParams ? `&${baseParams}` : ""}`}
-                          className="flex-1 flex flex-col items-center justify-end gap-1 group"
-                          style={{ height: "100%" }}
-                        >
-                          <span className="text-[10px] tabular-nums text-foreground-muted opacity-0 group-hover:opacity-100 transition-opacity">
-                            {Math.round(val / 1e6).toLocaleString("ca-ES")} M
-                          </span>
-                          <div
-                            className={`w-full rounded-t transition-colors ${
-                              isSelected ? "bg-primary" : "bg-primary/30 group-hover:bg-primary/60"
-                            }`}
-                            style={{ height: `${barH}px` }}
-                          />
-                          <span className={`text-xs tabular-nums ${isSelected ? "text-primary font-semibold" : "text-foreground-muted"}`}>
-                            {String(d.fiscal_year).slice(-2)}
-                          </span>
-                        </Link>
-                      );
-                    })}
+                  <p className="text-xs text-foreground-muted mb-3">Import executat per exercici (M EUR)</p>
+                  <div className="flex">
+                    {/* Y axis */}
+                    <div className="flex flex-col justify-between text-[9px] tabular-nums text-foreground-subtle pr-1" style={{ height: "160px" }}>
+                      {[...yTicks].reverse().map((t) => (
+                        <span key={t}>{t > 0 ? `${(t / 1000).toFixed(0)}K` : "0"}</span>
+                      ))}
+                    </div>
+                    {/* Bars */}
+                    <div className="flex items-end gap-1 flex-1" style={{ height: "160px" }}>
+                      {years.map((d) => {
+                        const val = Number(d.total_executed);
+                        const pct = (val / maxYearly) * 100;
+                        const barH = Math.max(Math.round(pct * 1.5), 3);
+                        const isSelected = d.fiscal_year === selectedYear;
+                        return (
+                          <Link
+                            key={d.fiscal_year}
+                            href={`/pressupostos?year=${d.fiscal_year}${baseParams ? `&${baseParams}` : ""}`}
+                            className="flex-1 flex flex-col items-center justify-end group"
+                            style={{ height: "100%" }}
+                          >
+                            <span className="text-[8px] tabular-nums text-foreground-muted mb-0.5">
+                              {Math.round(val / 1e6 / 1000).toFixed(0)}K
+                            </span>
+                            <div
+                              className={`w-full max-w-[28px] rounded-t transition-colors ${
+                                isSelected ? "bg-primary" : "bg-primary/30 group-hover:bg-primary/60"
+                              }`}
+                              style={{ height: `${barH}px` }}
+                            />
+                            <span className={`text-[9px] tabular-nums mt-1 ${isSelected ? "text-primary font-semibold" : "text-foreground-muted"}`}>
+                              {d.fiscal_year}
+                            </span>
+                          </Link>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 
-                {/* Donut chart: top 10 for selected year */}
-                <div className="glass p-6">
-                  <h2 className="text-base font-heading mb-1">Top 10 receptors ({selectedYear})</h2>
-                  <p className="text-xs text-foreground-muted mb-4">{formatEuros(topTotal)} entre els 10 principals</p>
+                {/* Donut chart: top receptors — wide */}
+                <div className="lg:col-span-3 glass p-5">
+                  <h2 className="text-base font-heading mb-1">Principals receptors ({selectedYear})</h2>
+                  <p className="text-xs text-foreground-muted mb-4">{formatEuros(topTotal)} entre els {topList.length} principals ens</p>
 
-                  {/* SVG Donut */}
-                  <div className="flex justify-center mb-4">
-                    <svg viewBox="0 0 200 200" className="w-40 h-40">
-                      {(() => {
-                        let cumAngle = 0;
-                        return topList.map((entity, i) => {
-                          const pct = topTotal > 0 ? Number(entity.total_executed) / topTotal : 0;
-                          const angle = pct * 360;
-                          const startAngle = cumAngle;
-                          cumAngle += angle;
-                          const startRad = (startAngle - 90) * (Math.PI / 180);
-                          const endRad = (startAngle + angle - 90) * (Math.PI / 180);
-                          const r = 80;
-                          const ir = 50;
-                          const x1 = 100 + r * Math.cos(startRad);
-                          const y1 = 100 + r * Math.sin(startRad);
-                          const x2 = 100 + r * Math.cos(endRad);
-                          const y2 = 100 + r * Math.sin(endRad);
-                          const ix1 = 100 + ir * Math.cos(endRad);
-                          const iy1 = 100 + ir * Math.sin(endRad);
-                          const ix2 = 100 + ir * Math.cos(startRad);
-                          const iy2 = 100 + ir * Math.sin(startRad);
-                          const largeArc = angle > 180 ? 1 : 0;
-                          const d = `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} L ${ix1} ${iy1} A ${ir} ${ir} 0 ${largeArc} 0 ${ix2} ${iy2} Z`;
-                          return (
-                            <path
-                              key={entity.entity_slug}
-                              d={d}
-                              fill={DONUT_COLORS[i % DONUT_COLORS.length]}
-                              opacity={0.85}
-                              className="hover:opacity-100 transition-opacity"
-                            >
-                              <title>{entity.entity_name}: {formatEuros(Number(entity.total_executed))}</title>
-                            </path>
-                          );
-                        });
-                      })()}
-                    </svg>
-                  </div>
+                  <div className="flex flex-col sm:flex-row items-center gap-6">
+                    {/* SVG Donut — larger */}
+                    <div className="flex-shrink-0">
+                      <svg viewBox="0 0 200 200" className="w-48 h-48">
+                        {(() => {
+                          let cumAngle = 0;
+                          return donutSegments.map((seg, i) => {
+                            const pct = donutTotal > 0 ? seg.value / donutTotal : 0;
+                            const angle = pct * 360;
+                            const startAngle = cumAngle;
+                            cumAngle += angle;
+                            const startRad = (startAngle - 90) * (Math.PI / 180);
+                            const endRad = (startAngle + angle - 90) * (Math.PI / 180);
+                            const r = 85;
+                            const ir = 55;
+                            const x1 = 100 + r * Math.cos(startRad);
+                            const y1 = 100 + r * Math.sin(startRad);
+                            const x2 = 100 + r * Math.cos(endRad);
+                            const y2 = 100 + r * Math.sin(endRad);
+                            const ix1 = 100 + ir * Math.cos(endRad);
+                            const iy1 = 100 + ir * Math.sin(endRad);
+                            const ix2 = 100 + ir * Math.cos(startRad);
+                            const iy2 = 100 + ir * Math.sin(startRad);
+                            const largeArc = angle > 180 ? 1 : 0;
+                            const d = `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} L ${ix1} ${iy1} A ${ir} ${ir} 0 ${largeArc} 0 ${ix2} ${iy2} Z`;
+                            return (
+                              <path
+                                key={i}
+                                d={d}
+                                fill={seg.color}
+                                opacity={0.85}
+                                className="hover:opacity-100 transition-opacity cursor-pointer"
+                              >
+                                <title>{seg.label}: {formatEuros(seg.value)} ({(pct * 100).toFixed(1)}%)</title>
+                              </path>
+                            );
+                          });
+                        })()}
+                      </svg>
+                    </div>
 
-                  {/* Legend */}
-                  <div className="space-y-1.5">
-                    {topList.slice(0, 7).map((entity, i) => (
-                      <Link
-                        key={entity.entity_slug}
-                        href={`/entitat/${entity.entity_slug}`}
-                        className="flex items-center gap-2 text-xs hover:text-primary transition-colors"
-                      >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                          style={{ backgroundColor: DONUT_COLORS[i % DONUT_COLORS.length] }}
-                        />
-                        <span className="truncate flex-1 text-foreground-muted">{entity.entity_name}</span>
-                        <span className="tabular-nums text-foreground whitespace-nowrap font-medium">{formatEuros(Number(entity.total_executed))}</span>
-                      </Link>
-                    ))}
-                    {topList.length > 7 && (
-                      <p className="text-[10px] text-foreground-subtle pl-4">+ {topList.length - 7} més</p>
-                    )}
+                    {/* Legend — full names, no truncation */}
+                    <div className="flex-1 space-y-2 min-w-0">
+                      {donutSegments.map((seg, i) => (
+                        seg.slug ? (
+                          <Link
+                            key={seg.slug}
+                            href={`/entitat/${seg.slug}`}
+                            className="flex items-start gap-2 text-xs hover:text-primary transition-colors"
+                          >
+                            <span
+                              className="w-2.5 h-2.5 rounded-full flex-shrink-0 mt-0.5"
+                              style={{ backgroundColor: seg.color }}
+                            />
+                            <span className="flex-1 text-foreground-muted leading-tight">{seg.label}</span>
+                            <span className="tabular-nums text-foreground whitespace-nowrap font-medium">{formatEuros(seg.value)}</span>
+                          </Link>
+                        ) : (
+                          <div key="altres" className="flex items-start gap-2 text-xs">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full flex-shrink-0 mt-0.5"
+                              style={{ backgroundColor: seg.color }}
+                            />
+                            <span className="flex-1 text-foreground-subtle leading-tight">{seg.label}</span>
+                            <span className="tabular-nums text-foreground-subtle whitespace-nowrap">{formatEuros(seg.value)}</span>
+                          </div>
+                        )
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* Source */}
             <p className="text-[10px] text-foreground-muted mb-2">
@@ -310,7 +346,6 @@ export default async function PressupostosPage({ searchParams }: Props) {
               }))}
               selectedYear={selectedYear}
               prevYear={prevYear}
-              decadeYear={selectedYear - 10}
             />
           )}
 

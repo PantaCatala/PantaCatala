@@ -185,6 +185,7 @@ export interface Entity {
   total_convenis: number;
   total_conveni_amount: number;
   total_budget_transfers: number;
+  budget_transfers_3y: number;
   is_public_entity: boolean;
   total_public_funds: number;
   sole_source_count: number;
@@ -326,6 +327,9 @@ export interface BudgetTopEntity {
   total_executed: number;
   total_approved: number;
   department: string;
+  prev_year_executed: number | null;
+  first_year_executed: number | null;
+  first_year: number | null;
 }
 
 export interface Contract {
