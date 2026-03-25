@@ -14,9 +14,12 @@ export default function AvisLegalPage() {
       <Header />
 
       <main className="flex-1 max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <h1 className="font-heading text-3xl font-bold mb-8">
+        <h1 className="font-heading text-3xl font-bold mb-4">
           Avís <em className="italic">legal</em>
         </h1>
+        <p className="text-foreground-muted text-xs mb-8">
+          Darrera actualització: 25 de març de 2026
+        </p>
 
         <div className="glass p-8 space-y-8 text-foreground-muted text-sm leading-relaxed">
           {/* 1. Naturalesa del projecte */}
@@ -26,9 +29,9 @@ export default function AvisLegalPage() {
             </h2>
             <p>
               Menjòmetre és un observatori independent i no institucional que analitza
-              dades públiques de concessions de subvencions a Catalunya. No està vinculat
-              a cap administració pública, partit polític, entitat privada ni organització
-              de cap tipus.
+              dades públiques de concessions de subvencions i contractació pública a
+              Catalunya. No està vinculat a cap administració pública, partit polític,
+              entitat privada ni organització de cap tipus.
             </p>
             <p className="mt-2">
               Aquesta web ha estat creada al 100% amb IA a instrucció de{" "}
@@ -48,6 +51,12 @@ export default function AvisLegalPage() {
               L&apos;objectiu del portal és facilitar la fiscalització de la despesa pública,
               ajudant ciutadans i periodistes a detectar patrons de concentració. La majoria
               de subvencions són legítimes i necessàries.
+            </p>
+            <p className="mt-2">
+              Aquest portal <strong>no constitueix una prestació de serveis de la
+              societat de la informació</strong> amb ànim de lucre en el sentit de
+              la LSSI-CE (Llei 34/2002, Art. 10). És un projecte personal sense
+              activitat econòmica.
             </p>
             <p className="mt-3">
               <strong>Responsable:</strong> Segell Fosc
@@ -100,10 +109,10 @@ export default function AvisLegalPage() {
             </p>
           </section>
 
-          {/* 3. Processament i algorisme */}
+          {/* 3. Processament, algorisme i intel·ligència artificial */}
           <section>
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              3. Processament automatitzat i algorítme
+              3. Processament automatitzat i intel·ligència artificial
             </h2>
             <p>
               Les dades de les fonts oficials es processen automàticament mitjançant
@@ -117,7 +126,7 @@ export default function AvisLegalPage() {
               <li>Càlcul d&apos;un score algorítmic (Menjòmetre Score)</li>
               <li>
                 Enriquiment amb fonts públiques mitjançant cerca web automatitzada
-                (SerperAPI) i classificació amb intel·ligència artificial (GPT-4o)
+                i classificació amb intel·ligència artificial
               </li>
             </ul>
             <p className="mt-3">
@@ -126,6 +135,26 @@ export default function AvisLegalPage() {
               erronis, entitats mal identificades, duplicats no detectats, o
               qualsevol altra inexactitud. L&apos;autor no garanteix el correcte
               funcionament del programari en cap moment.
+            </p>
+
+            <h3 className="font-heading text-lg font-semibold text-foreground mt-5 mb-2">
+              Ús d&apos;intel·ligència artificial
+            </h3>
+            <p>
+              Menjòmetre utilitza models d&apos;intel·ligència artificial (IA){" "}
+              <strong>exclusivament per a processar dades de domini públic</strong>{" "}
+              ja publicades en registres oficials. No s&apos;utilitza IA per a
+              processar informació privada ni dades personals. Aquests models{" "}
+              <strong>poden generar resultats incorrectes, classificacions
+              errònies, o atribucions equivocades</strong> (fenomen conegut com
+              a &ldquo;al·lucinació&rdquo;).
+            </p>
+            <p className="mt-2">
+              D&apos;acord amb el Reglament europeu d&apos;Intel·ligència
+              Artificial (UE 2024/1689, Art. 14), informem que el sistema d&apos;IA
+              s&apos;utilitza exclusivament per a classificació descriptiva de
+              dades públiques ja disponibles, sense presa de decisions automatitzades
+              que afectin drets o interessos legals de cap persona o entitat.
             </p>
             <p className="mt-2">
               Tot el codi font és obert i auditable a{" "}
@@ -141,7 +170,7 @@ export default function AvisLegalPage() {
             </p>
           </section>
 
-          {/* 4. Score */}
+          {/* 4. Score i restriccions d'ús */}
           <section>
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">
               4. Interpretació del Menjòmetre Score
@@ -153,20 +182,39 @@ export default function AvisLegalPage() {
             </p>
             <p className="mt-2 font-semibold text-foreground">
               Un score alt NO implica irregularitat, frau, malversació, corrupció
-              ni cap activitat il·licita de cap tipus.
+              ni cap activitat il·lícita de cap tipus.
             </p>
             <p className="mt-2">
               La inclusió d&apos;una entitat al portal o al ranking no constitueix cap acusació
               ni implica cap irregularitat. L&apos;score no constitueix cap acusació, imputació
               ni valoració moral sobre cap entitat ni persona. És una mètrica estadística
-              descriptiva basada exclusivament en dades publiques agregades. Moltes entitats
+              descriptiva basada exclusivament en dades públiques agregades. Moltes entitats
               amb scores alts operen de forma totalment legítima i eficient. Els contribuents,
               com a stakeholders últims dels diners públics, tenen dret a accedir a aquesta informació.
             </p>
             <p className="mt-2">
               Les equivalències orientatives (salaris, serveis, equipament) són
               aproximacions d&apos;ordre de magnitud per facilitar la comprensió dels
-              imports i no representen costos exactes ni usos reals dels fons.
+              imports. <strong>Poden contenir errors significatius</strong> i no
+              representen costos exactes, usos reals dels fons, ni cap estimació
+              financera fiable. No s&apos;han d&apos;utilitzar per a la presa de decisions.
+            </p>
+
+            <h3 className="font-heading text-lg font-semibold text-foreground mt-5 mb-2">
+              Restriccions d&apos;ús de l&apos;score
+            </h3>
+            <p>
+              El Menjòmetre Score <strong>no pot ser utilitzat</strong> per a:
+            </p>
+            <ul className="list-disc list-inside space-y-1 mt-2 ml-2">
+              <li>Decisions de crèdit, finançament o solvència</li>
+              <li>Avaluació de candidats en processos de contractació pública o privada</li>
+              <li>Decisions administratives o legals vinculants de cap tipus</li>
+              <li>Elaboració de perfils de risc creditici o financer</li>
+            </ul>
+            <p className="mt-2">
+              L&apos;score està dissenyat exclusivament per a fins de transparència
+              pública, investigació periodística i anàlisi exploratòria.
             </p>
           </section>
 
@@ -182,10 +230,11 @@ export default function AvisLegalPage() {
             </p>
             <ul className="list-disc list-inside space-y-1 mt-2 ml-2">
               <li>Exactitud, completesa o actualitat de les dades</li>
-              <li>Correcte funcionament del programari i els algorismes</li>
+              <li>Correcte funcionament del programari, els algorismes o els models d&apos;IA</li>
               <li>Absència d&apos;errors, duplicats o omissions</li>
               <li>Correcta identificació o classificació d&apos;entitats</li>
               <li>Adequació per a qualsevol finalitat concreta</li>
+              <li>Disponibilitat continuada o ininterrompuda del servei</li>
             </ul>
             <p className="mt-3">
               L&apos;autor <strong>no es fa responsable</strong> de cap dany directe,
@@ -195,25 +244,79 @@ export default function AvisLegalPage() {
             </p>
             <ul className="list-disc list-inside space-y-1 mt-2 ml-2">
               <li>Decisions preses en base a la informació publicada</li>
-              <li>Perjudicis reputacionals derivats de dades incorrectes</li>
+              <li>Perjudicis reputacionals derivats de dades incorrectes o desactualitzades</li>
               <li>Pèrdues econòmiques de qualsevol tipus</li>
-              <li>Ús de la informació per part de tercers</li>
+              <li>Interrupcions del servei, errors tècnics o indisponibilitat de la web</li>
             </ul>
             <p className="mt-3">
-              L&apos;usuari utilitza aquesta web sota la seva propia responsabilitat
+              L&apos;usuari utilitza aquesta web sota la seva pròpia responsabilitat
               i reconeix que les dades poden ser inexactes o estar desactualitzades.
+              Es recomana <strong>verificar sempre la informació a les fonts originals</strong>{" "}
+              (RAISC, BDNS, BORME) abans de prendre qualsevol decisió basada en les
+              dades publicades.
             </p>
           </section>
 
-          {/* 6. Privacitat i dades publicades */}
+          {/* 6. Desvinculació de l'ús per tercers */}
           <section>
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              6. Privacitat i dades publicades
+              6. Desvinculació de l&apos;ús per tercers
+            </h2>
+            <p>
+              Menjòmetre <strong>no es fa responsable de l&apos;ús, reproducció,
+              distribució, interpretació o recontextualització</strong> que terceres
+              persones o entitats facin de les dades publicades en aquest portal,
+              ja sigui de forma total o parcial, incloses però no limitades a:
+            </p>
+            <ul className="list-disc list-inside space-y-1 mt-2 ml-2">
+              <li>
+                Publicacions a xarxes socials, blogs, mitjans de comunicació o
+                qualsevol altra plataforma que reprodueixin, citin o facin referència
+                a dades de Menjòmetre
+              </li>
+              <li>
+                Captures de pantalla, gràfics, taules o qualsevol representació
+                visual extreta del portal
+              </li>
+              <li>
+                Conclusions, interpretacions o afirmacions derivades de les dades
+                que no hagin estat publicades per Menjòmetre
+              </li>
+              <li>
+                Usos de les dades amb finalitats difamatòries, comercials,
+                polítiques o de qualsevol altra naturalesa
+              </li>
+            </ul>
+            <p className="mt-3">
+              Qualsevol persona que redistribueixi dades de Menjòmetre ho fa{" "}
+              <strong>sota la seva exclusiva responsabilitat</strong>. L&apos;autor
+              no avala, verifica ni controla l&apos;ús que tercers puguin fer de
+              la informació, i declina tota responsabilitat per danys directes o
+              indirectes que se&apos;n puguin derivar.
+            </p>
+            <p className="mt-2">
+              Si detecteu un ús incorrecte o distorsionat de les dades de Menjòmetre
+              per part de tercers, podeu informar-nos a{" "}
+              <a
+                href="mailto:segellfosc_dev@proton.me"
+                className="text-primary hover:text-primary-light"
+              >
+                segellfosc_dev@proton.me
+              </a>
+              , però <strong>Menjòmetre no té obligació ni capacitat de controlar
+              l&apos;ús que tercers facin de dades públiques</strong>.
+            </p>
+          </section>
+
+          {/* 7. Privacitat i dades publicades */}
+          <section>
+            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
+              7. Privacitat i dades publicades
             </h2>
 
-            {/* 6a. Visitants */}
+            {/* 7a. Visitants */}
             <h3 className="font-heading text-lg font-semibold text-foreground mt-4 mb-2">
-              6a. Visitants
+              7a. Visitants
             </h3>
             <p>
               Menjòmetre <strong>no recull, emmagatzema ni processa cap dada personal
@@ -250,9 +353,9 @@ export default function AvisLegalPage() {
               {" "}per a més detalls.
             </p>
 
-            {/* 6b. Dades publicades — Base legal */}
+            {/* 7b. Dades publicades — Base legal */}
             <h3 className="font-heading text-lg font-semibold text-foreground mt-6 mb-2">
-              6b. Dades publicades — Base legal
+              7b. Dades publicades — Base legal
             </h3>
             <p>
               Les dades publicades a Menjòmetre provenen exclusivament de registres
@@ -304,9 +407,9 @@ export default function AvisLegalPage() {
               fiscal de persones físiques</strong>.
             </p>
 
-            {/* 6c. Termini de conservació */}
+            {/* 7c. Termini de conservació */}
             <h3 className="font-heading text-lg font-semibold text-foreground mt-6 mb-2">
-              6c. Termini de conservació
+              7c. Termini de conservació
             </h3>
             <p>
               Les dades es conserven amb finalitats d&apos;arxiu d&apos;interès
@@ -315,10 +418,10 @@ export default function AvisLegalPage() {
             </p>
           </section>
 
-          {/* 7. Drets dels interessats */}
+          {/* 8. Drets dels interessats */}
           <section>
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              7. Drets dels interessats i sol·licituds
+              8. Drets dels interessats i sol·licituds
             </h2>
             <p>
               Si detecteu errors en les dades o voleu exercir els vostres drets, podeu
@@ -362,7 +465,7 @@ export default function AvisLegalPage() {
               <li><strong>Oposició</strong> — oposar-se al tractament per motius relacionats amb la seva situació particular</li>
             </ul>
             <p className="mt-3">
-              Les sol·licituds de supressió s&apos;avaluaran individualment. Es podrà
+              Les sol·licituds s&apos;avaluaran individualment. Es podrà
               denegar la supressió quan les dades provinguin de registres oficials
               obligatoris (Art. 17(3)(b) RGPD) o quan prevalgui l&apos;interès públic
               en la transparència de la despesa pública.
@@ -375,7 +478,8 @@ export default function AvisLegalPage() {
             </p>
             <p className="mt-2">
               El termini de resposta a qualsevol sol·licitud és de <strong>30 dies</strong> des
-              de la recepció.
+              de la recepció. Les correccions de dades verificablement errònies
+              es tramitaran amb la màxima celeritat possible.
             </p>
             <p className="mt-3">
               Si considereu que el tractament de les vostres dades no és correcte,
@@ -407,40 +511,57 @@ export default function AvisLegalPage() {
             </ul>
           </section>
 
-          {/* 8. Propietat intel·lectual */}
+          {/* 9. Propietat intel·lectual */}
           <section>
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              8. Propietat intel·lectual
+              9. Propietat intel·lectual
             </h2>
             <p>
               El codi font de Menjòmetre és programari de codi obert. Les dades
               publicades provenen de fonts oficials públiques i es reprodueixen
-              d&apos;acord amb les llicencies de dades obertes de les administracions
+              d&apos;acord amb les llicències de dades obertes de les administracions
               emissores.
             </p>
           </section>
 
-          {/* 9. Legislació */}
+          {/* 10. Disponibilitat del servei */}
           <section>
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              9. Legislació aplicable
+              10. Disponibilitat del servei
             </h2>
             <p>
-              Aquest avís legal es regeix per la legislació espanyola. Per a qualsevol
+              Menjòmetre no garanteix la disponibilitat continuada, ininterrompuda
+              ni lliure d&apos;errors del portal. El servei pot ser suspès,
+              modificat o interromput en qualsevol moment sense previ avís per
+              raons tècniques, de manteniment o de qualsevol altra naturalesa.
+            </p>
+          </section>
+
+          {/* 11. Legislació */}
+          <section>
+            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
+              11. Legislació aplicable
+            </h2>
+            <p>
+              Aquest avís legal es regeix per la legislació espanyola i europea
+              aplicable, incloent el RGPD (UE 2016/679), el Reglament
+              d&apos;Intel·ligència Artificial (UE 2024/1689) i la normativa
+              catalana de protecció de dades i transparència. Per a qualsevol
               controvèrsia derivada de l&apos;ús d&apos;aquesta web, seran competents
               els jutjats i tribunals de Barcelona.
             </p>
           </section>
 
-          {/* 10. Modificacions */}
+          {/* 12. Modificacions */}
           <section>
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">
-              10. Modificacions
+              12. Modificacions
             </h2>
             <p>
               L&apos;autor es reserva el dret de modificar aquest avís legal en
-              qualsevol moment sense previ avís. L&apos;ús continuat de la web
-              implica l&apos;acceptacio de les condicions vigents en cada moment.
+              qualsevol moment. L&apos;ús continuat de la web
+              implica l&apos;acceptació de les condicions vigents en cada moment.
+              Es recomana revisar periòdicament aquesta pàgina.
             </p>
           </section>
         </div>
