@@ -400,13 +400,15 @@ async function main() {
     const latestAccountYear = accountYears.length > 0 ? accountYears[accountYears.length - 1] : null;
 
     // Classify entity into 4 groups
+    // G-prefix = associations + fundacions (REJC scope)
+    // Obligated entities are always scored even if non-G (a few DUP/fundacions have V/R prefix)
     const isGPrefix = cif.startsWith("G");
     const isObligated = obligatedCifs.has(cif);
-    const isScored = isGPrefix && (isObligated || hasFiling);
+    const isScored = isObligated || (isGPrefix && hasFiling);
 
     let group: number;
-    if (!isGPrefix) {
-      group = 4; // F/Q/R/S — file elsewhere
+    if (!isGPrefix && !isObligated) {
+      group = 4; // F/Q/R/S without obligation — file elsewhere
     } else if (isObligated && hasFiling) {
       group = 1; // Compliant
     } else if (isObligated && !hasFiling) {
