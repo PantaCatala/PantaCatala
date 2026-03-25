@@ -1,12 +1,24 @@
 /**
- * Menjometre Accountability Enrichment Script
+ * Menjometre Accountability Enrichment Script v3
  *
- * Fetches 3 SODA datasets to calculate accountability signals:
- *   1. Comptes Anuals d'Entitats (tjhe-8syr) — annual accounts filings
- *   2. Registre d'Entitats (y6fz-g3ff) — official registry (CIF→id_entitat)
+ * Hybrid model: penalize obligated non-filers, reward voluntary filers.
+ *
+ * Fetches SODA datasets:
+ *   1. Registre d'Entitats (y6fz-g3ff) — CIF→id_entitat, DUP/fundació classification
+ *   2. Comptes Anuals (tjhe-8syr) — PGC financial data + filing existence via $group
  *   3. Compliment Ens Locals (7fnj-etev) — local gov compliance
  *
- * Then queries internal grants for regulatory_url coverage and grant type diversity.
+ * Entity groups:
+ *   Group 1 (compliant):     Obligated (DUP/fundació) + files at REJC
+ *   Group 2 (non-compliant): Obligated + does NOT file → PENALIZE
+ *   Group 3 (voluntary):     Not obligated + files anyway → REWARD
+ *   Group 4 (neutral):       No obligation, no filing → score_accountability = NULL
+ *
+ * Legal basis:
+ *   - Art. 322-15 CCCat: DUP associations must deposit at REJC
+ *   - Protectorat: Fundacions must deposit at REJC
+ *   - Llei 19/2014 Art. 3.4: >100K triggers web publication (NOT REJC deposit)
+ *   - F/Q/R/S entities file in other registries — excluded from scoring
  *
  * Usage:
  *   npx tsx scripts/enrich-accountability.ts --dry-run
@@ -48,21 +60,18 @@ const BATCH_SIZE = 50_000;
 const MAX_RETRIES = 3;
 const BASE_DELAY_MS = 2_000;
 
-// Income statement posicio codes (PGC fundacions)
-const POSICIO_REVENUE = "20500";           // 1. Ingressos per les activitats (vendes, serveis)
-const POSICIO_OTHER_REVENUE = "25200";     // 6. Altres ingressos de les activitats (arrendaments, accessoris)
-const POSICIO_GRANT_INCOME = "21700";      // Subvencions oficials a les activitats
-const POSICIO_PERSONNEL = "26200";         // 7. Despeses de personal
+// Income statement posicio codes (PGC fundacions) — used for financial data only
+const POSICIO_REVENUE = "20500";
+const POSICIO_OTHER_REVENUE = "25200";
+const POSICIO_GRANT_INCOME = "21700";
+const POSICIO_PERSONNEL = "26200";
 
-// Score weights (sum to 1.0 excluding optional local_compliance)
-// Regulatory bases signal removed — was hardcoded to 0 (not implemented),
-// capping accountability at ~80. Weight redistributed proportionally.
-const WEIGHT_FILES_ACCOUNTS = 0.333;
-const WEIGHT_RECENT_FILING = 0.111;
-const WEIGHT_REGISTRY = 0.167;
-const WEIGHT_GRANT_DEPENDENCY = 0.222;
-const WEIGHT_LOCAL_COMPLIANCE = 0.111;  // skipped when N/A
-const WEIGHT_GRANT_DIVERSITY = 0.056;
+// Transparency signal weights (sum to ~1.0 excluding optional local_compliance)
+const WEIGHT_FILES_ACCOUNTS = 0.35;
+const WEIGHT_FILING_RECENCY = 0.20;
+const WEIGHT_FILING_COVERAGE = 0.25;
+const WEIGHT_REGISTRY = 0.15;
+const WEIGHT_LOCAL_COMPLIANCE = 0.05;  // skipped when N/A, weight redistributed
 
 // ============================================================
 // SODA Fetch Helper
@@ -71,7 +80,8 @@ const WEIGHT_GRANT_DIVERSITY = 0.056;
 async function fetchSodaAll<T>(
   endpoint: string,
   where?: string,
-  select?: string
+  select?: string,
+  group?: string
 ): Promise<T[]> {
   const allRecords: T[] = [];
   let offset = 0;
@@ -84,9 +94,10 @@ async function fetchSodaAll<T>(
     const params = new URLSearchParams();
     params.set("$limit", String(BATCH_SIZE));
     params.set("$offset", String(offset));
-    params.set("$order", ":id");
+    if (!group) params.set("$order", ":id");
     if (where) params.set("$where", where);
     if (select) params.set("$select", select);
+    if (group) params.set("$group", group);
 
     const url = `${endpoint}?${params.toString()}`;
     let res: Response | null = null;
@@ -111,7 +122,11 @@ async function fetchSodaAll<T>(
       }
     }
 
-    const data = (await res!.json()) as T[];
+    if (!res || !res.ok) {
+      throw new Error(`SODA API failed after ${MAX_RETRIES} retries`);
+    }
+
+    const data = (await res.json()) as T[];
     allRecords.push(...data);
     console.log(`  Fetched ${allRecords.length.toLocaleString()} records (offset ${offset.toLocaleString()})...`);
 
@@ -145,12 +160,18 @@ interface AnnualAccountRecord {
   import?: string;
 }
 
+interface FilingExistenceRecord {
+  id_entitat?: string;
+  exercici1?: string;
+}
+
 interface RegistryRecord {
   id_entitat?: string;
   cif?: string;
   nom_entitat?: string;
   denominacio?: string;
   tipus_entitat?: string;
+  classificacio_especifica?: string;
   data_inscripcio?: string;
 }
 
@@ -165,15 +186,14 @@ interface MenjEntity {
   slug: string;
   name: string;
   cif: string | null;
+  first_grant_year: number | null;
   last_grant_year: number | null;
   score_accountability: number | null;
   in_official_registry: boolean;
 }
 
-// Per-entity aggregated account data
 interface EntityAccountData {
   years: number[];
-  // Keyed by year
   revenue: Map<number, number>;
   grantIncome: Map<number, number>;
   personnelCost: Map<number, number>;
@@ -190,66 +210,71 @@ async function main() {
   const limitArg = args.find((a) => a.startsWith("--limit="));
   const limit = limitArg ? parseInt(limitArg.split("=")[1], 10) : 0;
 
-  console.log("=== Menjometre Accountability Enrichment ===");
+  console.log("=== Menjometre Accountability Enrichment v3 (Hybrid Model) ===");
   console.log(`Mode: ${isDryRun ? "dry-run" : "live"}`);
   if (limit) console.log(`Limit: ${limit}`);
 
-  // ── Step 1: Fetch Entity Registry (CIF → id_entitat) ──
+  // ── Step 1: Fetch Entity Registry + classify obligated entities ──
   console.log("\n1. Fetching entity registry (y6fz-g3ff)...");
   const registryRecords = await fetchSodaAll<RegistryRecord>(SODA_ENTITY_REGISTRY);
   console.log(`  Total registry entries: ${registryRecords.length.toLocaleString()}`);
 
-  // Build CIF → id_entitat map and id_entitat → CIF map
+  // Build CIF → id_entitat map (exclude "No consta" CIFs)
   const cifToIdEntitat = new Map<string, string>();
-  const idEntitatToCif = new Map<string, string>();
   for (const rec of registryRecords) {
-    if (rec.id_entitat && rec.cif) {
-      const cif = rec.cif.toUpperCase().trim();
-      cifToIdEntitat.set(cif, rec.id_entitat);
-      idEntitatToCif.set(rec.id_entitat, cif);
+    if (rec.id_entitat && rec.cif && rec.cif !== "No consta") {
+      cifToIdEntitat.set(rec.cif.toUpperCase().trim(), rec.id_entitat);
     }
   }
   console.log(`  CIF→id_entitat mappings: ${cifToIdEntitat.size.toLocaleString()}`);
 
-  // Build a set of CIFs that are in the official registry
   const registeredCifs = new Set(cifToIdEntitat.keys());
 
-  // ── Step 2: Fetch Annual Accounts (tjhe-8syr) ──
-  console.log("\n2. Fetching annual accounts (tjhe-8syr)...");
+  // Build obligated CIF sets: DUP associations + fundacions
+  const dupCifs = new Set<string>();
+  const fundacioCifs = new Set<string>();
+  for (const rec of registryRecords) {
+    if (!rec.cif || rec.cif === "No consta") continue;
+    const cif = rec.cif.toUpperCase().trim();
+    if (rec.classificacio_especifica?.toUpperCase().includes("UTILITAT PÚBLICA")) {
+      dupCifs.add(cif);
+    }
+    if (rec.tipus_entitat === "Fundació") {
+      fundacioCifs.add(cif);
+    }
+  }
+  const obligatedCifs = new Set<string>();
+  dupCifs.forEach(c => obligatedCifs.add(c));
+  fundacioCifs.forEach(c => obligatedCifs.add(c));
+  console.log(`  DUP associations: ${dupCifs.size}`);
+  console.log(`  Fundacions: ${fundacioCifs.size}`);
+  console.log(`  Total obligated: ${obligatedCifs.size}`);
+
+  // ── Step 2a: Fetch Annual Accounts — PGC financial data (filtered) ──
+  console.log("\n2a. Fetching annual accounts — PGC financial data (tjhe-8syr)...");
   const accountRecords = await fetchSodaAll<AnnualAccountRecord>(
     SODA_ANNUAL_ACCOUNTS,
     `posicio in('${POSICIO_REVENUE}','${POSICIO_OTHER_REVENUE}','${POSICIO_GRANT_INCOME}','${POSICIO_PERSONNEL}')`,
     "id_entitat,exercici1,posicio,import"
   );
-  console.log(`  Annual account records (filtered): ${accountRecords.length.toLocaleString()}`);
+  console.log(`  PGC financial records: ${accountRecords.length.toLocaleString()}`);
 
-  // Group by id_entitat
+  // Group by id_entitat for financial data
   const accountsByEntity = new Map<string, EntityAccountData>();
-  // Track all id_entitats that have ANY filing
-  const entitiesWithAccounts = new Set<string>();
-
   for (const rec of accountRecords) {
     if (!rec.id_entitat || !rec.exercici1) continue;
-    entitiesWithAccounts.add(rec.id_entitat);
 
     let data = accountsByEntity.get(rec.id_entitat);
     if (!data) {
-      data = {
-        years: [],
-        revenue: new Map(),
-        grantIncome: new Map(),
-        personnelCost: new Map(),
-      };
+      data = { years: [], revenue: new Map(), grantIncome: new Map(), personnelCost: new Map() };
       accountsByEntity.set(rec.id_entitat, data);
     }
 
     const year = parseInt(rec.exercici1, 10);
     if (isNaN(year)) continue;
-
     if (!data.years.includes(year)) data.years.push(year);
 
     const amount = Math.abs(parseFloat(rec.import ?? "0") || 0);
-
     if (rec.posicio === POSICIO_REVENUE || rec.posicio === POSICIO_OTHER_REVENUE) {
       data.revenue.set(year, (data.revenue.get(year) ?? 0) + amount);
     } else if (rec.posicio === POSICIO_GRANT_INCOME) {
@@ -258,19 +283,35 @@ async function main() {
       data.personnelCost.set(year, (data.personnelCost.get(year) ?? 0) + amount);
     }
   }
+  console.log(`  Entities with PGC financial data: ${accountsByEntity.size.toLocaleString()}`);
 
-  // Also fetch all id_entitats that have any record (even non-financial posicio)
-  // by querying distinct id_entitat — but we already filtered, so let's also
-  // check if there are entities with accounts that aren't in our filtered set
-  console.log(`  Entities with account filings: ${entitiesWithAccounts.size.toLocaleString()}`);
-  console.log(`  Entities with financial data: ${accountsByEntity.size.toLocaleString()}`);
+  // ── Step 2b: Fetch filing existence — ALL schemas via $group ──
+  console.log("\n2b. Fetching filing existence (all schemas, $group dedup)...");
+  const filingRecords = await fetchSodaAll<FilingExistenceRecord>(
+    SODA_ANNUAL_ACCOUNTS,
+    undefined,
+    "id_entitat,exercici1",
+    "id_entitat,exercici1"
+  );
+  console.log(`  Unique entity-year pairs: ${filingRecords.length.toLocaleString()}`);
+
+  // Build Map<id_entitat, Set<year>>
+  const filingsByEntity = new Map<string, Set<number>>();
+  for (const rec of filingRecords) {
+    if (!rec.id_entitat || !rec.exercici1) continue;
+    const year = parseInt(rec.exercici1, 10);
+    if (isNaN(year)) continue;
+    let years = filingsByEntity.get(rec.id_entitat);
+    if (!years) { years = new Set(); filingsByEntity.set(rec.id_entitat, years); }
+    years.add(year);
+  }
+  console.log(`  Entities with ANY filing: ${filingsByEntity.size.toLocaleString()}`);
 
   // ── Step 3: Fetch Local Compliance (7fnj-etev) ──
   console.log("\n3. Fetching local compliance (7fnj-etev)...");
   const complianceRecords = await fetchSodaAll<LocalComplianceRecord>(SODA_LOCAL_COMPLIANCE);
   console.log(`  Compliance records: ${complianceRecords.length.toLocaleString()}`);
 
-  // Build slug → compliance map
   const complianceBySlug = new Map<string, boolean>();
   for (const rec of complianceRecords) {
     if (!rec.ens || !rec.compliment) continue;
@@ -279,21 +320,22 @@ async function main() {
   }
   console.log(`  Entities with compliance data: ${complianceBySlug.size.toLocaleString()}`);
 
-  // ── Step 4: Load entities from DB (direct SQL) ──
+  // ── Step 4: Load entities from DB ──
   console.log("\n4. Loading entities from DB...");
   const entities: MenjEntity[] = [];
   const entityRaw = runSQL(
-    `SELECT id, slug, name, cif, last_grant_year, score_accountability, in_official_registry FROM entities WHERE cif IS NOT NULL ORDER BY id`
+    `SELECT id, slug, name, cif, first_grant_year, last_grant_year, score_accountability, in_official_registry FROM entities WHERE cif IS NOT NULL ORDER BY id`
   );
   if (entityRaw) {
     for (const line of entityRaw.split("\n")) {
-      const [id, slug, name, cif, lastGrantYear, scoreAcc, inRegistry] = line.split("|");
+      const [id, slug, name, cif, firstGrantYear, lastGrantYear, scoreAcc, inRegistry] = line.split("|");
       if (!id) continue;
       entities.push({
         id,
         slug,
         name,
         cif: cif || null,
+        first_grant_year: firstGrantYear ? parseInt(firstGrantYear, 10) : null,
         last_grant_year: lastGrantYear ? parseInt(lastGrantYear, 10) : null,
         score_accountability: scoreAcc ? parseFloat(scoreAcc) : null,
         in_official_registry: inRegistry?.trim() === "t",
@@ -302,38 +344,14 @@ async function main() {
   }
   console.log(`  Loaded ${entities.length.toLocaleString()} entities (with CIF)`);
 
-  // Apply limit if specified
   const targetEntities = limit ? entities.slice(0, limit) : entities;
 
-  // ── Step 5: Load grant-level instrument_type for diversity signal (direct SQL) ──
-  console.log("\n5. Loading grant instrument type data...");
+  // Build ID→entity map for O(1) lookups in diagnostics
+  const entityById = new Map<string, MenjEntity>();
+  for (const e of targetEntities) entityById.set(e.id, e);
 
-  const instrumentByEntity = new Map<string, Map<string, number>>();
-
-  const instrumentRaw = runSQL(`
-    SELECT entity_id, instrument_type, COUNT(*) as cnt
-    FROM grants
-    WHERE entity_id IN (SELECT id FROM entities WHERE cif IS NOT NULL)
-      AND (superseded IS NULL OR superseded = false)
-      AND instrument_type IS NOT NULL
-    GROUP BY entity_id, instrument_type
-  `);
-  if (instrumentRaw) {
-    for (const line of instrumentRaw.split("\n")) {
-      const [entityId, instType, cntStr] = line.split("|");
-      if (!entityId || !instType) continue;
-      let inst = instrumentByEntity.get(entityId);
-      if (!inst) {
-        inst = new Map();
-        instrumentByEntity.set(entityId, inst);
-      }
-      inst.set(instType, parseInt(cntStr, 10) || 0);
-    }
-  }
-  console.log(`  Instrument type data loaded for ${instrumentByEntity.size.toLocaleString()} entities`);
-
-  // ── Step 6: Calculate accountability for each entity ──
-  console.log("\n6. Calculating accountability scores...");
+  // ── Step 5: Calculate accountability for each entity ──
+  console.log("\n5. Calculating accountability scores (hybrid model)...");
 
   interface FinancialYearlyRow {
     entity_id: string;
@@ -353,8 +371,8 @@ async function main() {
     grant_dependency_pct: number | null;
     registry_id_entitat: string | null;
     account_years: number[];
-    accountability_ratio: number;
-    score_accountability: number;
+    accountability_ratio: number | null;
+    score_accountability: number | null;
     personnel_cost_pct: number | null;
     personnel_cost_source: string | null;
     personnel_cost_year: number | null;
@@ -363,58 +381,66 @@ async function main() {
     financial_years_count: number;
     accountability_source: string;
     accountability_updated_at: string;
+    group: number; // 1-4 for diagnostics
   }
 
   const updates: EntityUpdate[] = [];
   const allFinancialRows: FinancialYearlyRow[] = [];
   const now = new Date().toISOString();
-  let matchedAccounts = 0;
-  let matchedRegistry = 0;
-  let matchedCompliance = 0;
+  const groupCounts = { g1: 0, g2: 0, g3: 0, g4: 0 };
 
   for (const entity of targetEntities) {
     const cif = entity.cif!.toUpperCase().trim();
     const idEntitat = cifToIdEntitat.get(cif);
 
-    // Signal 1: Files annual accounts (30%)
-    const hasAccounts = idEntitat ? entitiesWithAccounts.has(idEntitat) : false;
-    const signalFilesAccounts = hasAccounts ? 100 : 0;
-    if (hasAccounts) matchedAccounts++;
-
-    // Get account data
-    const accountData = idEntitat ? accountsByEntity.get(idEntitat) : undefined;
-    const accountYears = accountData ? accountData.years.sort((a, b) => a - b) : [];
+    // Determine filing status (both PGC and simplified memòria)
+    const hasFiling = idEntitat ? filingsByEntity.has(idEntitat) : false;
+    const allFilingYears = idEntitat ? filingsByEntity.get(idEntitat) : undefined;
+    const accountYears = allFilingYears ? Array.from(allFilingYears).sort((a, b) => a - b) : [];
     const latestAccountYear = accountYears.length > 0 ? accountYears[accountYears.length - 1] : null;
 
-    // Signal 2: Recent account filing (10%)
-    let signalRecentFiling = 0;
-    if (latestAccountYear && entity.last_grant_year) {
-      const gap = entity.last_grant_year - latestAccountYear;
-      if (gap <= 2) signalRecentFiling = 100;
-      else if (gap <= 3) signalRecentFiling = 50;
+    // Classify entity into 4 groups
+    const isGPrefix = cif.startsWith("G");
+    const isObligated = obligatedCifs.has(cif);
+    const isScored = isGPrefix && (isObligated || hasFiling);
+
+    let group: number;
+    if (!isGPrefix) {
+      group = 4; // F/Q/R/S — file elsewhere
+    } else if (isObligated && hasFiling) {
+      group = 1; // Compliant
+    } else if (isObligated && !hasFiling) {
+      group = 2; // Non-compliant — PENALIZE
+    } else if (!isObligated && hasFiling) {
+      group = 3; // Voluntary filer — REWARD
+    } else {
+      group = 4; // No obligation, no filing — neutral
     }
 
-    // Signal 3: In official registry (15%)
-    const inRegistry = registeredCifs.has(cif) || entity.in_official_registry === true;
-    const signalRegistry = inRegistry ? 100 : 0;
-    if (inRegistry) matchedRegistry++;
+    if (group === 1) groupCounts.g1++;
+    else if (group === 2) groupCounts.g2++;
+    else if (group === 3) groupCounts.g3++;
+    else groupCounts.g4++;
 
-    // Signal 4: Grant dependency ratio (20%) — high dependency = high risk score
-    // Compute per-year financials and averages
-    let signalGrantDependency = 0;
-    let grantDependencyPct: number | null = null; // most recent year (backward compat)
-    let personnelCostPct: number | null = null;   // most recent year (backward compat)
+    // Registry status
+    const inRegistry = registeredCifs.has(cif) || entity.in_official_registry === true;
+
+    // ── Compute financial data (PGC only — for display, not scoring) ──
+    const accountData = idEntitat ? accountsByEntity.get(idEntitat) : undefined;
+    const pgcYears = accountData ? accountData.years.sort((a, b) => a - b) : [];
+
+    let grantDependencyPct: number | null = null;
+    let personnelCostPct: number | null = null;
     let personnelCostYear: number | null = null;
     let avgGrantDependencyPct: number | null = null;
     let avgPersonnelCostPct: number | null = null;
     let financialYearsCount = 0;
 
-    if (accountData && accountYears.length > 0) {
+    if (accountData && pgcYears.length > 0) {
       const depPcts: number[] = [];
       const perPcts: number[] = [];
 
-      // Build per-year financial rows and collect ratios for averaging
-      for (const yr of accountYears) {
+      for (const yr of pgcYears) {
         const revenue = accountData.revenue.get(yr) ?? null;
         const grantIncome = accountData.grantIncome.get(yr) ?? null;
         const personnel = accountData.personnelCost.get(yr) ?? null;
@@ -424,33 +450,25 @@ async function main() {
 
         const totalIncome = (revenue ?? 0) + (grantIncome ?? 0);
         if (totalIncome > 0) {
-          if (grantIncome !== null && grantIncome !== undefined) {
+          if (grantIncome !== null) {
             yearDepPct = clampPct(Math.round((grantIncome / totalIncome) * 100 * 100) / 100);
             depPcts.push(yearDepPct!);
           }
-          // Only calculate personnel ratio when grant_income is known,
-          // otherwise the denominator is incomplete (just own revenue)
-          // and produces misleading >1000% values
-          if (personnel !== null && personnel !== undefined && grantIncome !== null) {
+          if (personnel !== null && grantIncome !== null) {
             yearPerPct = clampPct(Math.round((personnel / totalIncome) * 100 * 100) / 100);
             perPcts.push(yearPerPct!);
           }
         }
 
         allFinancialRows.push({
-          entity_id: entity.id,
-          year: yr,
-          revenue: revenue,
-          grant_income: grantIncome,
-          personnel_cost: personnel,
-          grant_dependency_pct: yearDepPct,
-          personnel_cost_pct: yearPerPct,
+          entity_id: entity.id, year: yr,
+          revenue, grant_income: grantIncome, personnel_cost: personnel,
+          grant_dependency_pct: yearDepPct, personnel_cost_pct: yearPerPct,
         });
       }
 
-      financialYearsCount = accountYears.length;
+      financialYearsCount = pgcYears.length;
 
-      // Compute averages
       if (depPcts.length > 0) {
         avgGrantDependencyPct = Math.round((depPcts.reduce((a, b) => a + b, 0) / depPcts.length) * 100) / 100;
       }
@@ -458,13 +476,12 @@ async function main() {
         avgPersonnelCostPct = Math.round((perPcts.reduce((a, b) => a + b, 0) / perPcts.length) * 100) / 100;
       }
 
-      // Most recent year values (backward compat)
-      for (let i = accountYears.length - 1; i >= 0; i--) {
-        const yr = accountYears[i];
+      // Most recent year values (for display)
+      for (let i = pgcYears.length - 1; i >= 0; i--) {
+        const yr = pgcYears[i];
         const revenue = accountData.revenue.get(yr);
         const grantIncome = accountData.grantIncome.get(yr);
         const personnel = accountData.personnelCost.get(yr);
-
         const totalInc = (revenue ?? 0) + (grantIncome ?? 0);
         if (totalInc > 0) {
           if (grantIncome !== undefined) {
@@ -477,83 +494,76 @@ async function main() {
           break;
         }
       }
+    }
 
-      // Use AVERAGE for the score signal (more robust than single year)
-      const depForSignal = avgGrantDependencyPct ?? grantDependencyPct;
-      if (depForSignal !== null) {
-        if (depForSignal >= 90) signalGrantDependency = 100;
-        else if (depForSignal >= 70) signalGrantDependency = 70;
-        else if (depForSignal >= 50) signalGrantDependency = 40;
-        else if (depForSignal >= 30) signalGrantDependency = 10;
-        else signalGrantDependency = 0;
+    // ── Compute transparency signals (Groups 1-3 only) ──
+    let accountabilityRatio: number | null = null;
+    let scoreAccountability: number | null = null;
+
+    if (isScored) {
+      // Signal 1: Files accounts (35%)
+      const signalFilesAccounts = hasFiling ? 100 : 0;
+
+      // Signal 2: Filing recency (20%)
+      let signalRecentFiling = 0;
+      if (latestAccountYear && entity.last_grant_year) {
+        const gap = entity.last_grant_year - latestAccountYear;
+        if (gap <= 2) signalRecentFiling = 100;
+        else if (gap <= 3) signalRecentFiling = 50;
       }
-    }
 
-    // Signal 5: Local compliance (10%)
-    let signalLocalCompliance: number | null = null;
-    const compliance = complianceBySlug.get(entity.slug);
-    if (compliance !== undefined) {
-      signalLocalCompliance = compliance ? 100 : 0;
-      matchedCompliance++;
-    }
-
-    // Signal 6: Grant type diversity (5.6%)
-    // Competitive grants (concurrència) score higher than direct/nominatiu
-    const instData = instrumentByEntity.get(entity.id);
-    let signalGrantDiversity = 0;
-    if (instData) {
-      let competitiveCount = 0;
-      let totalCount = 0;
-      for (const [type, count] of instData) {
-        totalCount += count;
-        const typeLower = type.toLowerCase();
-        if (typeLower.includes("concurr") || typeLower.includes("competiti")) {
-          competitiveCount += count;
+      // Signal 3: Filing coverage (25%)
+      let signalFilingCoverage = 0;
+      if (accountYears.length > 0 && entity.first_grant_year && entity.last_grant_year) {
+        const rangeStart = entity.first_grant_year;
+        const rangeEnd = entity.last_grant_year;
+        const activeYears = rangeEnd - rangeStart + 1;
+        if (activeYears > 0) {
+          const relevant = accountYears.filter(y => y >= rangeStart && y <= rangeEnd).length;
+          signalFilingCoverage = Math.min(100, Math.round((relevant / activeYears) * 100));
         }
       }
-      if (totalCount > 0) {
-        signalGrantDiversity = Math.round((competitiveCount / totalCount) * 100);
+
+      // Signal 4: Official registry (15%)
+      const signalRegistry = inRegistry ? 100 : 0;
+
+      // Signal 5: Local compliance (5%, optional)
+      let signalLocalCompliance: number | null = null;
+      const compliance = complianceBySlug.get(entity.slug);
+      if (compliance !== undefined) {
+        signalLocalCompliance = compliance ? 100 : 0;
       }
+
+      // Weighted sum
+      let weightedSum = 0;
+      let totalWeight = 0;
+
+      weightedSum += signalFilesAccounts * WEIGHT_FILES_ACCOUNTS;
+      totalWeight += WEIGHT_FILES_ACCOUNTS;
+
+      weightedSum += signalRecentFiling * WEIGHT_FILING_RECENCY;
+      totalWeight += WEIGHT_FILING_RECENCY;
+
+      weightedSum += signalFilingCoverage * WEIGHT_FILING_COVERAGE;
+      totalWeight += WEIGHT_FILING_COVERAGE;
+
+      weightedSum += signalRegistry * WEIGHT_REGISTRY;
+      totalWeight += WEIGHT_REGISTRY;
+
+      if (signalLocalCompliance !== null) {
+        weightedSum += signalLocalCompliance * WEIGHT_LOCAL_COMPLIANCE;
+        totalWeight += WEIGHT_LOCAL_COMPLIANCE;
+      }
+
+      accountabilityRatio = totalWeight > 0
+        ? Math.round((weightedSum / totalWeight) * 100) / 100
+        : 0;
+      scoreAccountability = Math.round((100 - accountabilityRatio) * 100) / 100;
     }
-
-    // Calculate weighted accountability_ratio (0-100, high = good/accountable)
-    // For signals that are "bad when high" (grant dependency), we invert them
-    let weightedSum = 0;
-    let totalWeight = 0;
-
-    weightedSum += signalFilesAccounts * WEIGHT_FILES_ACCOUNTS;
-    totalWeight += WEIGHT_FILES_ACCOUNTS;
-
-    weightedSum += signalRecentFiling * WEIGHT_RECENT_FILING;
-    totalWeight += WEIGHT_RECENT_FILING;
-
-    weightedSum += signalRegistry * WEIGHT_REGISTRY;
-    totalWeight += WEIGHT_REGISTRY;
-
-    // Grant dependency: invert — high dependency = LOW accountability
-    weightedSum += (100 - signalGrantDependency) * WEIGHT_GRANT_DEPENDENCY;
-    totalWeight += WEIGHT_GRANT_DEPENDENCY;
-
-    // Local compliance: skip if N/A
-    if (signalLocalCompliance !== null) {
-      weightedSum += signalLocalCompliance * WEIGHT_LOCAL_COMPLIANCE;
-      totalWeight += WEIGHT_LOCAL_COMPLIANCE;
-    }
-
-    weightedSum += signalGrantDiversity * WEIGHT_GRANT_DIVERSITY;
-    totalWeight += WEIGHT_GRANT_DIVERSITY;
-
-    // Normalize if some weights were skipped
-    const accountabilityRatio = totalWeight > 0
-      ? Math.round((weightedSum / totalWeight) * 100) / 100
-      : 0;
-
-    // score_accountability = 100 - accountability_ratio (high = bad = red flag)
-    const scoreAccountability = Math.round((100 - accountabilityRatio) * 100) / 100;
 
     updates.push({
       id: entity.id,
-      files_accounts: hasAccounts,
+      files_accounts: hasFiling,
       latest_account_year: latestAccountYear,
       in_official_registry: inRegistry,
       grant_dependency_pct: grantDependencyPct,
@@ -569,41 +579,88 @@ async function main() {
       financial_years_count: financialYearsCount,
       accountability_source: "soda_enrichment",
       accountability_updated_at: now,
+      group,
     });
   }
 
-  console.log(`\n  Matched accounts: ${matchedAccounts.toLocaleString()}`);
-  console.log(`  Matched registry: ${matchedRegistry.toLocaleString()}`);
-  console.log(`  Matched compliance: ${matchedCompliance.toLocaleString()}`);
+  console.log(`\n  Group 1 (compliant — obligated + files):     ${groupCounts.g1.toLocaleString()}`);
+  console.log(`  Group 2 (non-compliant — obligated, no file): ${groupCounts.g2.toLocaleString()}`);
+  console.log(`  Group 3 (voluntary — not obligated, files):   ${groupCounts.g3.toLocaleString()}`);
+  console.log(`  Group 4 (neutral — no score):                 ${groupCounts.g4.toLocaleString()}`);
   console.log(`  Total updates: ${updates.length.toLocaleString()}`);
 
-  // ── Step 7: Write to DB ──
+  // ── Step 6: Dry-run diagnostics ──
   if (isDryRun) {
-    console.log("\nDRY RUN — showing first 10 updates:");
-    for (const u of updates.slice(0, 10)) {
-      const entity = targetEntities.find((e) => e.id === u.id);
-      console.log(`  ${entity?.name ?? u.id}`);
-      console.log(`    files_accounts=${u.files_accounts} | registry=${u.in_official_registry} | dep=${u.grant_dependency_pct}%`);
-      console.log(`    accountability_ratio=${u.accountability_ratio} | score=${u.score_accountability}`);
-      console.log(`    account_years=[${u.account_years.join(",")}] | personnel_cost=${u.personnel_cost_pct}%`);
+    console.log("\n=== DRY RUN DIAGNOSTICS ===");
+
+    // Files accounts flips
+    const flippedTrue = updates.filter(u => {
+      const old = entityById.get(u.id);
+      return old && !old.in_official_registry && u.files_accounts; // rough proxy
+    });
+    const scored = updates.filter(u => u.score_accountability !== null);
+    const nulled = updates.filter(u => u.score_accountability === null);
+    const hadScoreBefore = updates.filter(u => {
+      const old = entityById.get(u.id);
+      return old?.score_accountability !== null;
+    });
+
+    console.log(`\n  Scored (Groups 1-3): ${scored.length}`);
+    console.log(`  Nulled (Group 4):    ${nulled.length}`);
+    console.log(`  Had score before:    ${hadScoreBefore.length}`);
+    console.log(`  Lost score (→NULL):  ${hadScoreBefore.filter(u => u.score_accountability === null).length}`);
+
+    // Score distribution for scored entities
+    if (scored.length > 0) {
+      const buckets = { "0-20": 0, "20-40": 0, "40-60": 0, "60-80": 0, "80-100": 0 };
+      for (const u of scored) {
+        const s = u.score_accountability!;
+        if (s < 20) buckets["0-20"]++;
+        else if (s < 40) buckets["20-40"]++;
+        else if (s < 60) buckets["40-60"]++;
+        else if (s < 80) buckets["60-80"]++;
+        else buckets["80-100"]++;
+      }
+      console.log(`\n  score_accountability distribution (Groups 1-3):`);
+      for (const [k, v] of Object.entries(buckets)) {
+        console.log(`    ${k}: ${v}`);
+      }
     }
 
-    // Show score distribution
-    const scored = updates.filter((u) => u.score_accountability > 0);
-    const avg = scored.length > 0
-      ? scored.reduce((s, u) => s + u.score_accountability, 0) / scored.length
-      : 0;
-    console.log(`\n  Score distribution:`);
-    console.log(`    Scored entities: ${scored.length}`);
-    console.log(`    Average score_accountability: ${avg.toFixed(1)}`);
-    console.log(`    With accounts: ${updates.filter((u) => u.files_accounts).length}`);
-    console.log(`    In registry: ${updates.filter((u) => u.in_official_registry).length}`);
-    console.log(`    With grant_dependency: ${updates.filter((u) => u.grant_dependency_pct != null).length}`);
-    console.log(`    With personnel_cost: ${updates.filter((u) => u.personnel_cost_pct != null).length}`);
+    // Top 10 non-compliant (Group 2)
+    const nonCompliant = updates.filter(u => u.group === 2);
+    if (nonCompliant.length > 0) {
+      console.log(`\n  Top non-compliant entities (Group 2, score ~84):`);
+      // Get names from targetEntities
+      const ncWithNames = nonCompliant.map(u => {
+        const e = entityById.get(u.id);
+        return { ...u, name: e?.name ?? u.id, cif: e?.cif ?? "" };
+      }).sort((a, b) => (b.score_accountability ?? 0) - (a.score_accountability ?? 0));
+      for (const u of ncWithNames.slice(0, 10)) {
+        console.log(`    ${u.cif} ${u.name.substring(0, 45)} score=${u.score_accountability}`);
+      }
+    }
+
+    // CCAR named assertion
+    const ccar = updates.find(u => {
+      const e = entityById.get(u.id);
+      return e?.cif === "G63721963";
+    });
+    if (ccar) {
+      const ccarEntity = entityById.get(ccar.id);
+      console.log(`\n  CCAR (G63721963) assertion:`);
+      console.log(`    Group: ${ccar.group}`);
+      console.log(`    files_accounts: ${ccar.files_accounts}`);
+      console.log(`    account_years: [${ccar.account_years.join(",")}]`);
+      console.log(`    score_accountability: ${ccarEntity?.score_accountability} → ${ccar.score_accountability}`);
+    }
+
+    console.log("\nDry run complete — no DB changes made.");
     return;
   }
 
-  console.log("\n7. Writing entity updates to DB (direct SQL)...");
+  // ── Step 7: Write to DB ──
+  console.log("\n6. Writing entity updates to DB (direct SQL)...");
   let written = 0;
   const UPDATE_BATCH = 500;
 
@@ -611,7 +668,7 @@ async function main() {
     const batch = updates.slice(i, i + UPDATE_BATCH);
     const values = batch.map((u) => {
       const accountYearsArr = `'{${u.account_years.join(",")}}'::int[]`;
-      return `(${escSql(u.id)}::uuid, ${u.files_accounts}::bool, ${u.latest_account_year ?? "NULL"}::int, ${u.in_official_registry}::bool, ${clampPct(u.grant_dependency_pct) ?? "NULL"}::numeric, ${escSql(u.registry_id_entitat)}::text, ${accountYearsArr}, ${u.accountability_ratio}::numeric, ${u.score_accountability}::numeric, ${clampPct(u.personnel_cost_pct) ?? "NULL"}::numeric, ${escSql(u.personnel_cost_source)}::text, ${u.personnel_cost_year ?? "NULL"}::int, ${clampPct(u.avg_grant_dependency_pct) ?? "NULL"}::numeric, ${clampPct(u.avg_personnel_cost_pct) ?? "NULL"}::numeric, ${u.financial_years_count}::int, ${escSql(u.accountability_source)}::text, ${escSql(u.accountability_updated_at)}::timestamptz)`;
+      return `(${escSql(u.id)}::uuid, ${u.files_accounts}::bool, ${u.latest_account_year ?? "NULL"}::int, ${u.in_official_registry}::bool, ${clampPct(u.grant_dependency_pct) ?? "NULL"}::numeric, ${escSql(u.registry_id_entitat)}::text, ${accountYearsArr}, ${u.accountability_ratio ?? "NULL"}::numeric, ${u.score_accountability ?? "NULL"}::numeric, ${clampPct(u.personnel_cost_pct) ?? "NULL"}::numeric, ${escSql(u.personnel_cost_source)}::text, ${u.personnel_cost_year ?? "NULL"}::int, ${clampPct(u.avg_grant_dependency_pct) ?? "NULL"}::numeric, ${clampPct(u.avg_personnel_cost_pct) ?? "NULL"}::numeric, ${u.financial_years_count}::int, ${escSql(u.accountability_source)}::text, ${escSql(u.accountability_updated_at)}::timestamptz)`;
     }).join(",\n");
 
     runSQL(`
@@ -649,9 +706,9 @@ async function main() {
     }
   }
 
-  // ── Step 8: Upsert entity_financials_yearly rows (direct SQL) ──
+  // ── Step 8: Upsert entity_financials_yearly rows (PGC data only) ──
   if (allFinancialRows.length > 0) {
-    console.log(`\n8. Upserting ${allFinancialRows.length.toLocaleString()} financial yearly rows...`);
+    console.log(`\n7. Upserting ${allFinancialRows.length.toLocaleString()} financial yearly rows...`);
     let finWritten = 0;
     const FIN_BATCH = 500;
 
@@ -681,11 +738,13 @@ async function main() {
   }
 
   // ── Step 9: ANALYZE tables ──
-  console.log("\n9. Running ANALYZE...");
+  console.log("\n8. Running ANALYZE...");
   runSQL("ANALYZE entity_financials_yearly; ANALYZE entities;");
 
   console.log(`\n=== Accountability Enrichment Complete ===`);
   console.log(`Written: ${written.toLocaleString()}`);
+  console.log(`  Scored (Groups 1-3): ${updates.filter(u => u.score_accountability !== null).length}`);
+  console.log(`  Nulled (Group 4):    ${updates.filter(u => u.score_accountability === null).length}`);
 }
 
 main().catch((err) => {

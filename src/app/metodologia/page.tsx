@@ -349,20 +349,45 @@ export default function MethodologyPage() {
 
           <section>
             <h3 className="font-heading text-lg font-bold text-foreground mb-2">
-              4. Comptes anuals (10%, opcional)
+              4. Transparència comptable (10%, opcional)
             </h3>
             <p className="text-foreground-muted leading-relaxed">
-              <strong className="text-foreground">Què mesura:</strong> el grau de compliment
-              d&apos;una obligació legal objectiva — el dipòsit de comptes anuals al Registre
-              d&apos;Entitats Jurídiques de Catalunya, segons l&apos;Art. 322-15 del Codi
-              Civil de Catalunya (Llei 4/2008).
+              <strong className="text-foreground">Què mesura:</strong> el dipòsit de comptes
+              anuals al Registre d&apos;Entitats Jurídiques de Catalunya (REJC). Es valora
+              si l&apos;entitat diposita comptes, amb quina regularitat i si els dipòsits
+              estan actualitzats.
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
-              <strong className="text-foreground">Per què no aplica a totes les entitats:</strong>{" "}
-              les empreses, universitats i ens públics dipositen comptes a altres registres
-              que el nostre dataset no captura. Puntuar-les sobre dades incompletes les
-              penalitzaria injustament. Per això queden excloses i el seu <em>score</em> es
-              calcula amb els tres components restants.
+              <strong className="text-foreground">Base legal:</strong> l&apos;Art. 322-15 del
+              Codi Civil de Catalunya (Llei 4/2008) obliga les associacions declarades
+              d&apos;utilitat pública a dipositar comptes al REJC. Les fundacions tenen
+              obligació equivalent via el Protectorat. La Llei 19/2014 de transparència
+              (Art. 3.4) exigeix obligacions de publicació web per a entitats que rebin
+              &gt;100.000 EUR/any en subvencions, però aquesta és una obligació diferent
+              del dipòsit al REJC.
+            </p>
+            <p className="text-foreground-muted leading-relaxed mt-2">
+              <strong className="text-foreground">Model híbrid:</strong> es penalitza les entitats
+              legalment obligades que no dipositen comptes (associacions d&apos;utilitat pública
+              i fundacions), i es recompensa les que ho fan voluntàriament. Les entitats sense
+              obligació de dipòsit al REJC (cooperatives, consorcis, entitats religioses, empreses)
+              no reben puntuació de transparència — el seu <em>score</em> es calcula amb els
+              tres components restants.
+            </p>
+            <p className="text-foreground-muted leading-relaxed mt-2">
+              <strong className="text-foreground">5 senyals de transparència:</strong>
+            </p>
+            <ul className="text-foreground-muted text-sm space-y-1 mt-1 ml-4 list-disc">
+              <li><strong>Dipòsit de comptes</strong> (35%): l&apos;entitat té algun dipòsit al REJC</li>
+              <li><strong>Actualitat</strong> (20%): el darrer dipòsit és recent (≤2 anys de l&apos;última subvenció)</li>
+              <li><strong>Cobertura temporal</strong> (25%): proporció d&apos;anys d&apos;activitat amb comptes dipositats</li>
+              <li><strong>Registre oficial</strong> (15%): l&apos;entitat consta al REJC</li>
+              <li><strong>Compliment ens locals</strong> (5%, opcional): per a ens locals, compliment d&apos;obligacions de tramesa d&apos;informació economicofinancera</li>
+            </ul>
+            <p className="text-foreground-muted leading-relaxed mt-2 text-xs">
+              Font de dades: dataset <em>Comptes de les entitats jurídiques del Registre
+              d&apos;entitats de Catalunya</em> (tjhe-8syr) del Portal de Transparència
+              de Catalunya.
             </p>
           </section>
 

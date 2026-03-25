@@ -39,32 +39,26 @@ function getWarning(key: string, value: number, entity: Entity): string | undefi
     case "dominance":
       return value > 80 ? `Dominant dins la seva finalitat (percentil ${value.toFixed(0)})` : undefined;
     case "accountability":
-      return value >= 100 ? "No presenta comptes anuals al Registre d'Entitats (Art. 322-15 CCCat)" :
-        value > 0 ? `Comptes parcials: ${(100 - value).toFixed(0)}% dels exercicis obligats coberts` : undefined;
+      return value >= 80 ? "No presenta comptes anuals al REJC malgrat l'obligació legal" :
+        value > 50 ? `Cobertura comptable baixa (${(100 - value).toFixed(0)}% cobert)` :
+        value <= 10 ? "Dipòsit voluntari de comptes — transparència exemplar" : undefined;
     default:
       return undefined;
   }
 }
 
-/** Check if entity type is subject to Art. 322-15 CCCat accountability.
- *  Only applies to associations/foundations (CIF prefix G, F, R, Q, S),
- *  NOT private companies (A=SA, B=SL, etc.) */
-function isAccountabilityApplicable(entity: Entity): boolean {
-  if (entity.score_accountability == null) return false;
-  if (!entity.cif) return false;
-  const prefix = entity.cif.charAt(0);
-  return ['G', 'F', 'R', 'Q', 'S'].includes(prefix);
-}
-
 export function ScoreBreakdown({ entity }: { entity: Entity }) {
   const metrics = [...SCORE_METRICS];
-  const hasAccountability = isAccountabilityApplicable(entity);
+
+  // Accountability bar shown only when score_accountability is set (Groups 1-3)
+  // The enrichment script sets NULL for entities not subject to REJC deposit
+  const hasAccountability = entity.score_accountability != null;
 
   if (hasAccountability) {
     metrics.push({
       key: "accountability",
       label: "Transparència",
-      description: "Cobertura de comptes anuals al Registre d'Entitats per als exercicis on l'entitat ha rebut >100K EUR en subvencions (Art. 322-15 CCCat)",
+      description: "Dipòsit de comptes anuals al Registre d'Entitats Jurídiques de Catalunya: cobertura temporal, actualitat i registre oficial",
       field: "score_accountability" as keyof Entity,
     });
   }
@@ -95,9 +89,10 @@ export function ScoreBreakdown({ entity }: { entity: Entity }) {
 
       {!hasAccountability && entity.menjometre_score > 0 && (
         <p className="text-[10px] text-foreground-subtle mt-1 leading-relaxed">
-          La transparència no s&apos;avalua per a aquesta entitat. Aquesta mètrica s&apos;aplica
-          a associacions i fundacions catalanes obligades a presentar comptes al Registre
-          d&apos;Entitats (Art. 322-15 CCCat) i que reben &gt;100.000 EUR/any en subvencions.
+          La transparència comptable no s&apos;avalua per a aquesta entitat.
+          Aquesta mètrica s&apos;aplica a associacions declarades d&apos;utilitat
+          pública i fundacions obligades a dipositar comptes al REJC
+          (Art. 322-15 CCCat), i a entitats que els dipositen voluntàriament.
         </p>
       )}
 
