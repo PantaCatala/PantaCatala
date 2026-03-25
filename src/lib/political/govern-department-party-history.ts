@@ -33,7 +33,7 @@ export interface GovernDeptMapping {
  */
 const ILLA: GovernDeptMapping = {
   govern: 'Illa (PSC-Comuns)',
-  startDate: '2024-08-12',
+  startDate: '2024-08-10', // Illa sworn in 10 Aug, government formally constituted 12 Aug
   endDate: null,
   rules: [
     { keywords: ['DRETS SOCIALS', 'INCLUSIO'], party: 'Comuns' },
@@ -52,7 +52,7 @@ const ILLA: GovernDeptMapping = {
 const ARAGONES_SOLO: GovernDeptMapping = {
   govern: 'Aragonès (ERC-Junts)',
   startDate: '2022-10-07',
-  endDate: '2024-08-11',
+  endDate: '2024-08-09', // Day before Illa's inauguration
   rules: [],
   defaultParty: 'ERC',
 };

@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 // Politician with high score + years >= 8 (Polític de carrera)
 const CAREER_POLITICIAN_ID = "75de2f0d-cb1e-4a38-9b6f-9cb80c531139"; // Albert Batet, 10.36 yrs
 // Politician with years < 5 (no Polític de carrera tag)
-const SHORT_CAREER_POLITICIAN_ID = "cffa8890-6447-4159-8f74-84311c8435d1"; // Abel Garcia Marin, 1.56 yrs
+const SHORT_CAREER_POLITICIAN_ID = "e02fac91-7e79-45e5-bb55-bc363eaf3d19"; // Mireia Borrell Porta, 1.67 yrs
 // Politician with high opacity score
 const HIGH_OPACITY_POLITICIAN_ID = "55e87e48-40b1-49dd-8ff7-27be599ce6d3"; // Ana Balsera, opacity 100
 
