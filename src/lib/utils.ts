@@ -81,14 +81,15 @@ export function formatEurosExact(amount: number): string {
 export function formatEurosChart(amount: number): string {
   if (amount >= 1_000_000) {
     const m = amount / 1_000_000;
-    const formatted = m >= 1_000
-      ? Math.round(m).toLocaleString("ca-ES")
-      : m.toFixed(2).replace(".", ",");
+    const formatted = new Intl.NumberFormat("ca-ES", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: m >= 100 ? 0 : 2,
+    }).format(Math.round(m));
     return `${formatted}\u00A0M\u00A0\u20AC`;
   }
   if (amount >= 1_000) {
     const k = amount / 1_000;
-    return `${k.toFixed(1).replace(".", ",")}K\u00A0\u20AC`;
+    return `${new Intl.NumberFormat("ca-ES", { maximumFractionDigits: 1 }).format(k)}K\u00A0\u20AC`;
   }
   if (amount === 0) return "0 \u20AC";
   return `${Math.round(amount)}\u00A0\u20AC`;

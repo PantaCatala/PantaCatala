@@ -48,10 +48,11 @@ const BATCH_SIZE = 50_000;
 const MAX_RETRIES = 3;
 const BASE_DELAY_MS = 2_000;
 
-// Income statement posicio codes
-const POSICIO_REVENUE = "20500";       // Ingressos per les activitats
-const POSICIO_GRANT_INCOME = "21700";  // Subvencions oficials a les activitats
-const POSICIO_PERSONNEL = "26200";     // Despeses de personal
+// Income statement posicio codes (PGC fundacions)
+const POSICIO_REVENUE = "20500";           // 1. Ingressos per les activitats (vendes, serveis)
+const POSICIO_OTHER_REVENUE = "25200";     // 6. Altres ingressos de les activitats (arrendaments, accessoris)
+const POSICIO_GRANT_INCOME = "21700";      // Subvencions oficials a les activitats
+const POSICIO_PERSONNEL = "26200";         // 7. Despeses de personal
 
 // Score weights (sum to 1.0 excluding optional local_compliance)
 // Regulatory bases signal removed — was hardcoded to 0 (not implemented),
@@ -217,7 +218,7 @@ async function main() {
   console.log("\n2. Fetching annual accounts (tjhe-8syr)...");
   const accountRecords = await fetchSodaAll<AnnualAccountRecord>(
     SODA_ANNUAL_ACCOUNTS,
-    `posicio in('${POSICIO_REVENUE}','${POSICIO_GRANT_INCOME}','${POSICIO_PERSONNEL}')`,
+    `posicio in('${POSICIO_REVENUE}','${POSICIO_OTHER_REVENUE}','${POSICIO_GRANT_INCOME}','${POSICIO_PERSONNEL}')`,
     "id_entitat,exercici1,posicio,import"
   );
   console.log(`  Annual account records (filtered): ${accountRecords.length.toLocaleString()}`);
@@ -249,7 +250,7 @@ async function main() {
 
     const amount = Math.abs(parseFloat(rec.import ?? "0") || 0);
 
-    if (rec.posicio === POSICIO_REVENUE) {
+    if (rec.posicio === POSICIO_REVENUE || rec.posicio === POSICIO_OTHER_REVENUE) {
       data.revenue.set(year, (data.revenue.get(year) ?? 0) + amount);
     } else if (rec.posicio === POSICIO_GRANT_INCOME) {
       data.grantIncome.set(year, (data.grantIncome.get(year) ?? 0) + amount);

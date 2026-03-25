@@ -11,8 +11,9 @@
   --color-accent: #E8342E;
   --color-accent-light: #F04842;
 
-  /* Score category colors */
+  /* Score category colors (5 tiers — political scoring) */
   --color-score-baix: #2D9B52;
+  --color-score-mig-baix: #6B8E5A;
   --color-score-moderat: #D9A825;
   --color-score-alt: #E05A00;
   --color-score-molt-alt: #E8342E;
