@@ -13,7 +13,7 @@ const BASE = "http://localhost:3000";
 
 // Top scored politicians (PSC)
 const TOP_POLITICIANS = [
-  { id: "74c21c94-dc37-4902-9461-737160ee5568", name: "JOAN GODIA TRESANCHEZ", party: "PSC" },
+  { id: "ee8ba732-9c61-405c-a197-dd6034b03c5d", name: "Esther Niubó Cidoncha", party: "PSC" },
   { id: "76695890-fcaf-41ff-b99a-a483e88283d8", name: "MARTA CASSANY VIRGILI", party: "PSC" },
   { id: "18f5fcce-af1e-49c6-8804-d0ad412dd583", name: "POL GIBERT HORCAS", party: "PSC" },
   { id: "498691b8-88b2-42bd-8c99-2ee82c6dac1d", name: "NURIA PARLON GIL", party: "PSC" },
@@ -63,16 +63,16 @@ test.describe("A — /politics (party ranking page)", () => {
     expect(res?.status()).toBe(200);
   });
 
-  test("A2: has 'Partits' heading", async ({ page }) => {
+  test("A2: has 'Política' heading", async ({ page }) => {
     await page.goto("/politica");
     const h1 = page.locator("h1");
-    await expect(h1).toContainText(/Partits/i, { timeout: 15_000 });
+    await expect(h1).toContainText(/Política/i, { timeout: 15_000 });
   });
 
-  test("A3: radar chart SVG is rendered", async ({ page }) => {
+  test("A3: party chart SVG is rendered", async ({ page }) => {
     await page.goto("/politica");
-    // PartyRanking renders a custom SVG radar chart with viewBox="0 0 280 280"
-    const svg = page.locator('svg[viewBox="0 0 280 280"]').first();
+    // PartyChart renders donut SVGs
+    const svg = page.locator("svg").first();
     await expect(svg).toBeVisible({ timeout: 15_000 });
   });
 

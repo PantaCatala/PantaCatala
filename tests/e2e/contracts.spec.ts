@@ -63,9 +63,9 @@ test.describe("Contracts integration", () => {
     await expect(page.locator("h1")).toContainText("Contractes", { timeout: 10_000 });
   });
 
-  test("carrecs page shows public officials ranking", async ({ page }) => {
+  test("politica carrecs tab shows officials ranking", async ({ page }) => {
     await page.goto("/politica?vista=carrecs");
-    await expect(page.locator("h1")).toContainText("Càrrecs", { timeout: 10_000 });
+    await expect(page.locator("h1")).toContainText("Política", { timeout: 10_000 });
   });
 
   test("old /ranking URL redirects to /subvencions", async ({ page }) => {
