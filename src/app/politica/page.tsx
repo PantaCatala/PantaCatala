@@ -123,7 +123,7 @@ export default async function PoliticaPage({
                 {stats.nomina_total_m} M €
               </span>
               <span className="block text-xs uppercase tracking-[0.12em] text-foreground-subtle mt-0.5">
-                Nòmina
+                Nòmina agregada
               </span>
             </div>
             <div>
@@ -131,7 +131,7 @@ export default async function PoliticaPage({
                 {stats.anys_mitja}
               </span>
               <span className="block text-xs uppercase tracking-[0.12em] text-foreground-subtle mt-0.5">
-                Anys mitjana
+                Anys-càrrec (mitjana)
               </span>
             </div>
           </div>

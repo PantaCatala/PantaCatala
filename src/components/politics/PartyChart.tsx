@@ -109,7 +109,7 @@ function DonutChart({ title, data, formatValue, total, totalLabel }: DonutProps)
       <div className="flex flex-col items-center">
         <svg
           viewBox={`0 0 ${size} ${size}`}
-          className="w-full max-w-[220px] h-auto"
+          className="w-full max-w-[300px] h-auto"
           role="img"
           aria-label={title}
         >
@@ -213,18 +213,18 @@ export function PartyChart({ parties }: Props) {
     <div>
       <div className="flex flex-col sm:flex-row gap-6 sm:gap-10">
         <DonutChart
-          title="Massa salarial"
+          title="Nòmina per partit"
           data={bySalary.map((p) => ({ party: p.party, value: p.total_salary_mass }))}
           formatValue={formatCompact}
           total={formatCompact(totalSalary)}
           totalLabel="total documentat"
         />
         <DonutChart
-          title="Càrrecs actius"
+          title="Càrrecs retribuïts per partit"
           data={byCount.map((p) => ({ party: p.party, value: p.active_count }))}
           formatValue={(n) => `${n}`}
           total={String(totalCarrecs)}
-          totalLabel="càrrecs actius"
+          totalLabel="càrrecs retribuïts"
         />
       </div>
 
@@ -232,19 +232,19 @@ export function PartyChart({ parties }: Props) {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
         <div className="bg-foreground/[0.03] rounded-lg p-3 text-center">
           <p className="text-lg font-heading font-bold tabular-nums">{formatCompact(totalSalary)}</p>
-          <p className="text-[10px] uppercase tracking-[0.06em] text-foreground-muted mt-0.5">Massa salarial total</p>
+          <p className="text-[10px] uppercase tracking-[0.06em] text-foreground-muted mt-0.5">Nòmina pública agregada</p>
         </div>
         <div className="bg-foreground/[0.03] rounded-lg p-3 text-center">
           <p className="text-lg font-heading font-bold tabular-nums">{totalCarrecs}</p>
-          <p className="text-[10px] uppercase tracking-[0.06em] text-foreground-muted mt-0.5">Càrrecs actius</p>
+          <p className="text-[10px] uppercase tracking-[0.06em] text-foreground-muted mt-0.5">Càrrecs amb retribució documentada</p>
         </div>
         <div className="bg-foreground/[0.03] rounded-lg p-3 text-center">
           <p className="text-lg font-heading font-bold tabular-nums">{overallMedian > 0 ? formatCompact(overallMedian) : "—"}</p>
-          <p className="text-[10px] uppercase tracking-[0.06em] text-foreground-muted mt-0.5">Sou mitjà</p>
+          <p className="text-[10px] uppercase tracking-[0.06em] text-foreground-muted mt-0.5">Promig retribució anual</p>
         </div>
         <div className="bg-foreground/[0.03] rounded-lg p-3 text-center">
           <p className="text-lg font-heading font-bold tabular-nums">{active.length}</p>
-          <p className="text-[10px] uppercase tracking-[0.06em] text-foreground-muted mt-0.5">Partits amb càrrecs</p>
+          <p className="text-[10px] uppercase tracking-[0.06em] text-foreground-muted mt-0.5">Partits al Parlament</p>
         </div>
       </div>
 
