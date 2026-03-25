@@ -44,7 +44,6 @@ interface DeptNode {
   total: number;
   y: number;
   h: number;
-  isPassThrough: boolean;
 }
 
 interface Flow {
@@ -157,8 +156,7 @@ export function BudgetSankey({ flows, selectedYear }: Props) {
   cumY = 0;
   const deptNodes: DeptNode[] = topDepts.map(([name, total]) => {
     const h = Math.max((total / grandTotal) * usableH, 3);
-    const isPassThrough = name.includes("Ens Locals");
-    const node: DeptNode = { name, total, y: cumY, h, isPassThrough };
+    const node: DeptNode = { name, total, y: cumY, h };
     cumY += h + gap;
     return node;
   });

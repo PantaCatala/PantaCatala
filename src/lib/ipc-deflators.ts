@@ -35,10 +35,3 @@ export function deflate(nominal: number, year: number): number {
   const deflator = IPC_DEFLATORS[year] ?? IPC_DEFLATORS[2025];
   return nominal / deflator;
 }
-
-/** Get the cumulative inflation from base year to target year */
-export function cumulativeInflation(fromYear: number, toYear: number): number {
-  const from = IPC_DEFLATORS[fromYear] ?? 1;
-  const to = IPC_DEFLATORS[toYear] ?? 1;
-  return (to / from) - 1;
-}
