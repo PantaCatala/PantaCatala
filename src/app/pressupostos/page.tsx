@@ -8,6 +8,8 @@ import { HorizontalBars } from "@/components/pressupostos/HorizontalBars";
 import { IncomeSection } from "@/components/pressupostos/IncomeSection";
 import { INCOME_DATA } from "@/lib/budget-income-data";
 import { SANKEY_FLOWS, INTEREST_DATA, DEBT_DATA, INCOME_GROUPS } from "@/lib/budget-sankey-data";
+import { EfficiencyScores } from "@/components/pressupostos/EfficiencyScores";
+import { DEPT_SCORES } from "@/lib/efficiency-scores";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import type { Metadata } from "next";
@@ -234,6 +236,13 @@ export default async function PressupostosPage({ searchParams }: Props) {
                   )}
                 </div>
               </>
+            )}
+
+            {/* Efficiency scores */}
+            {DEPT_SCORES.length > 0 && (
+              <div className="mt-8">
+                <EfficiencyScores scores={DEPT_SCORES} />
+              </div>
             )}
 
             {/* Transfer charts */}
