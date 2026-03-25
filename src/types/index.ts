@@ -391,6 +391,7 @@ export interface NetworkConnection {
   connection_type: string;
   detail: string;
   strength: number;
+  is_institutional: boolean;
   related_entity: {
     slug: string;
     name: string;

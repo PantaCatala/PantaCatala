@@ -97,12 +97,17 @@ function ConnectionGroup({ type, conns }: { type: string; conns: NetworkConnecti
               </Link>
               <p className="text-foreground-subtle mt-0.5">
                 {conn.connection_type === "shared_person" ? (
-                  <Link
-                    href={`/xarxa/persona/${encodeURIComponent(conn.detail)}`}
-                    className="text-primary/70 hover:text-primary underline underline-offset-2 transition-colors"
-                  >
-                    {conn.detail}
-                  </Link>
+                  <>
+                    <Link
+                      href={`/xarxa/persona/${encodeURIComponent(conn.detail)}`}
+                      className="text-primary/70 hover:text-primary underline underline-offset-2 transition-colors"
+                    >
+                      {conn.detail}
+                    </Link>
+                    {conn.is_institutional && (
+                      <span className="text-[10px] text-foreground-subtle/60 ml-1.5">(càrrec públic)</span>
+                    )}
+                  </>
                 ) : (
                   conn.detail
                 )}

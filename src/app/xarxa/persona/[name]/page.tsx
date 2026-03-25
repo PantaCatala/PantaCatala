@@ -89,10 +89,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PersonProfilePage({ params }: Props) {
   const { name } = await params;
   const personName = decodeURIComponent(name);
-  const [entities, bormeRoles] = await Promise.all([
+  const supabase = createServerClient();
+  const [entities, bormeRoles, politicianResult] = await Promise.all([
     getPersonProfile(personName),
     getBormeRoles(personName),
+    supabase.from("politicians").select("id, party, name").ilike("name_normalized", `%${personName.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9]/g, "%")}%`).limit(1).maybeSingle(),
   ]);
+  const politician = politicianResult.data;
 
   if (entities.length === 0 && bormeRoles.length === 0) {
     notFound();
@@ -132,6 +135,11 @@ export default async function PersonProfilePage({ params }: Props) {
             <p className="text-foreground-muted text-sm max-w-xl leading-relaxed fade-up fade-up-delay-2">
               Persona vinculada a {entities.length} entitat{entities.length > 1 ? "s" : ""} receptor{entities.length > 1 ? "es" : "a"} de subvencions i contractes públics.
             </p>
+            {politician && (
+              <p className="text-sm text-foreground-subtle mt-2 fade-up fade-up-delay-2">
+                Càrrec electe ({politician.party})
+              </p>
+            )}
 
             {/* Summary stats */}
             <div className={`grid ${hasContracts ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"} gap-4 mt-8 fade-up fade-up-delay-3`}>
