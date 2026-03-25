@@ -21,6 +21,7 @@ interface PersonEntity {
   sole_source_pct: number;
   total_public_funds: number;
   roles: string | null;
+  role_source: string | null;
   person_display_name: string | null;
   yearly_grants: Array<{ year: number; amount: number; grants: number }>;
   yearly_financials: Array<{ year: number; revenue: number | null; personnel_cost: number | null; personnel_cost_pct: number | null }>;
@@ -136,8 +137,10 @@ export default async function PersonProfilePage({ params }: Props) {
               Persona vinculada a {entities.length} entitat{entities.length > 1 ? "s" : ""} receptor{entities.length > 1 ? "es" : "a"} de subvencions i contractes públics.
             </p>
             {politician && (
-              <p className="text-sm text-foreground-subtle mt-2 fade-up fade-up-delay-2">
-                Càrrec electe ({politician.party})
+              <p className="text-xs uppercase tracking-[0.15em] mt-3 fade-up fade-up-delay-2">
+                <span className="inline-flex items-center gap-1.5 border border-foreground-subtle/30 text-foreground-muted px-2.5 py-1 rounded-sm">
+                  Càrrec electe · {politician.party}
+                </span>
               </p>
             )}
 
@@ -219,6 +222,13 @@ export default async function PersonProfilePage({ params }: Props) {
                         </td>
                         <td className="px-4 py-3 hidden sm:table-cell text-foreground-muted">
                           {entity.personRole ?? "—"}
+                          {entity.role_source && (
+                            <span className="text-[9px] text-foreground-subtle/50 ml-1.5">
+                              {entity.role_source === "electes_locals" ? (
+                                <a href="https://analisi.transparenciacatalunya.cat/d/nm3n-3vbj" target="_blank" rel="noopener" className="hover:text-primary/60">Electes ↗</a>
+                              ) : entity.role_source === "borme" ? "BORME" : entity.role_source === "decision_makers" ? "RAISC" : entity.role_source === "executive_compensations" ? "Transp." : ""}
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums text-foreground-muted">
                           {formatEurosChart(entity.total_amount)}

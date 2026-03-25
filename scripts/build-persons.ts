@@ -11,10 +11,16 @@
  */
 
 import { createClient } from "@supabase/supabase-js";
+import { execSync } from "child_process";
 import { config } from "dotenv";
 import { normalizeName } from "./lib/normalize";
 
 config({ path: ".env.local" });
+
+/** Sort tokens alphabetically for order-independent matching */
+function sortedTokens(nameNorm: string): string {
+  return nameNorm.split(" ").filter(Boolean).sort().join(" ");
+}
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -84,17 +90,23 @@ interface PersonAccum {
   roles: Map<string, { entityId: string; role: string; source: string; sourceId?: string; isActive: boolean; firstSeen?: string; lastSeen?: string }>;
 }
 
+// Key = sorted tokens (order-independent dedup: "ALOY GUARDIA MARC" = "MARC ALOY GUARDIA")
 const personsMap = new Map<string, PersonAccum>();
 
 function getOrCreatePerson(nameNormalized: string, nameDisplay: string): PersonAccum {
-  let person = personsMap.get(nameNormalized);
+  const tokens = sortedTokens(nameNormalized);
+  let person = personsMap.get(tokens);
   if (!person) {
     person = { nameNormalized, nameDisplay, roles: new Map() };
-    personsMap.set(nameNormalized, person);
+    personsMap.set(tokens, person);
   }
   // Prefer display names with proper casing (not all-uppercase)
   if (person.nameDisplay === person.nameDisplay.toUpperCase() && nameDisplay !== nameDisplay.toUpperCase()) {
     person.nameDisplay = nameDisplay;
+  }
+  // Prefer natural-order name (not BORME surname-first)
+  if (person.nameNormalized !== nameNormalized && nameNormalized === normalizeName(nameDisplay)) {
+    person.nameNormalized = nameNormalized;
   }
   return person;
 }
@@ -238,6 +250,34 @@ async function pass3Borme() {
   console.log(`  Processed ${spanCount} BORME spans, ${linkedCount} linked to entities`);
 }
 
+async function pass4ElectesLocals() {
+  console.log("\n--- Pass 4: elected officials (politician_positions) ---");
+  const PSQL = "docker exec supabase_db_Menjometre psql -U postgres -t -A -F '|'";
+  let electeCount = 0;
+
+  try {
+    const raw = execSync(
+      `${PSQL} -c "SELECT pp.position, pp.department, pp.entity_id, p.name, p.name_normalized FROM politician_positions pp JOIN politicians p ON pp.politician_id = p.id WHERE pp.source = 'electes_locals' AND pp.entity_id IS NOT NULL"`,
+      { encoding: "utf-8", timeout: 60000, maxBuffer: 50 * 1024 * 1024 }
+    ).trim();
+
+    if (raw) {
+      for (const line of raw.split("\n").filter(Boolean)) {
+        const [position, department, entityId, name, nameNorm] = line.split("|");
+        if (!entityId || !nameNorm) continue;
+
+        const person = getOrCreatePerson(nameNorm, name || nameNorm);
+        addRole(person, entityId, position || "", "electes_locals");
+        electeCount++;
+      }
+    }
+  } catch (e: any) {
+    console.error(`  Pass 4 error: ${e.message}`);
+  }
+
+  console.log(`  Processed ${electeCount} elected official positions`);
+}
+
 async function writeToDatabase(isDryRun: boolean) {
   const persons = Array.from(personsMap.values());
   console.log(`\n--- Writing ${persons.length} persons to database ---`);
@@ -364,6 +404,7 @@ async function main() {
   await pass1DecisionMakers();
   await pass2Compensations();
   await pass3Borme();
+  await pass4ElectesLocals();
 
   // Summary
   const uniquePersons = personsMap.size;
@@ -391,6 +432,22 @@ async function main() {
   console.log(`  Multi-source persons: ${multiSource}`);
 
   await writeToDatabase(isDryRun);
+
+  if (!isDryRun) {
+    // Update name_tokens_sorted for dedup index
+    console.log("\n--- Updating sorted tokens + linking politicians ---");
+    const PSQL = "docker exec supabase_db_Menjometre psql -U postgres -t";
+    try {
+      execSync(`${PSQL} -c "UPDATE persons SET name_tokens_sorted = (SELECT string_agg(token, ' ' ORDER BY token) FROM unnest(string_to_array(name_normalized, ' ')) AS token) WHERE name_tokens_sorted IS NULL"`, { encoding: "utf-8", timeout: 60000 });
+      console.log("  Updated name_tokens_sorted");
+
+      // Link politicians → persons by sorted token match
+      const linked = execSync(`${PSQL} -c "UPDATE politicians pol SET person_id = p.id FROM persons p WHERE (SELECT string_agg(token, ' ' ORDER BY token) FROM unnest(string_to_array(pol.name_normalized, ' ')) AS token) = p.name_tokens_sorted AND pol.person_id IS NULL"`, { encoding: "utf-8", timeout: 60000 }).trim();
+      console.log(`  Linked politicians: ${linked}`);
+    } catch (e: any) {
+      console.error("  Linkage error:", e.message);
+    }
+  }
 
   console.log("\nDone.");
 }
