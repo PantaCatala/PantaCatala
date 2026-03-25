@@ -3,8 +3,11 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { BudgetRankingTable } from "@/components/pressupostos/BudgetRankingTable";
 import { BudgetCharts } from "@/components/pressupostos/BudgetCharts";
+import { BudgetSankey } from "@/components/pressupostos/BudgetSankey";
+import { HorizontalBars } from "@/components/pressupostos/HorizontalBars";
 import { IncomeSection } from "@/components/pressupostos/IncomeSection";
-import { INCOME_DATA } from "@/lib/budget-income-data";
+import { INCOME_DATA, SANKEY_FLOWS, INTEREST_DATA, DEBT_DATA, INCOME_GROUPS, DEPT_SCORES } from "@/lib/pressupostos-data";
+import { EfficiencyScores } from "@/components/pressupostos/EfficiencyScores";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import type { Metadata } from "next";
@@ -75,6 +78,40 @@ export default async function PressupostosPage({ searchParams }: Props) {
   const incomeForYear = INCOME_DATA.filter(r => r.fiscal_year === selectedYear);
   const incomeTotal = incomeForYear.reduce((s, r) => s + r.total_collected, 0);
 
+  // Full budget data (static import)
+  const sankeyFlows = SANKEY_FLOWS.filter(r => r.year === selectedYear);
+  const interestBars = INTEREST_DATA.filter(r => r.year === selectedYear).map(r => ({ label: r.label, value: r.total }));
+  const debtBars = DEBT_DATA.filter(r => r.year === selectedYear).map(r => ({ label: r.label, value: r.total }));
+  const interestTotal = interestBars.reduce((s, b) => s + b.value, 0);
+  const debtTotal = debtBars.reduce((s, b) => s + b.value, 0);
+  const budgetGrandTotal = sankeyFlows.reduce((s, f) => s + f.total, 0);
+
+  // Income groups for metrics (Generalitat-only from budget-sankey-data)
+  const incomeGroupsYear = INCOME_GROUPS.filter(r => r.year === selectedYear);
+  const incomeGenTotal = incomeGroupsYear.reduce((s, r) => s + r.total, 0);
+
+  // "De cada 100€" breakdown
+  const deptAgg = new Map<string, number>();
+  for (const f of sankeyFlows) {
+    const dept = f.department
+      .replace("Educació i Formació Professional", "Educació")
+      .replace("Particip. Ens Locals de Cat. Ing.Estat", "Ens Locals")
+      .replace("Territori, Habitatge i Transició Ecol.", "Territori")
+      .replace("Interior i Seguretat Pública", "Interior")
+      .replace("Drets Socials i Inclusió", "Drets Socials")
+      .replace("Recerca i Universitats", "Recerca")
+      .replace("Ensenyament", "Educació")
+      .replace("Benestar Social i Família", "Drets Socials");
+    deptAgg.set(dept, (deptAgg.get(dept) ?? 0) + f.total);
+  }
+  const per100 = budgetGrandTotal > 0
+    ? [...deptAgg.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([name, total]) => `${Math.round(total / budgetGrandTotal * 100)}€ ${name}`)
+        .join(" · ")
+    : "";
+
   // YoY analysis: find top growth / top cut for badge assignment
   const withYoY = ranking.map((e) => {
     const exec = Number(e.total_executed);
@@ -130,38 +167,102 @@ export default async function PressupostosPage({ searchParams }: Props) {
               </div>
             </div>
 
-            {/* Charts: toggle Evolució / Receptors */}
-            {topList.length > 0 && (
-              <BudgetCharts
-                years={years.map(y => ({ fiscal_year: y.fiscal_year, total_executed: y.total_executed }))}
-                topList={topList.map(e => ({ entity_slug: e.entity_slug, entity_name: e.entity_name, total_executed: e.total_executed }))}
-                selectedYear={selectedYear}
-                departments={departments}
-                baseParams={baseParams}
-                yearTotal={yearExecuted}
-                entityCount={yearEntityCount}
-              />
+            {/* Full budget overview */}
+            {sankeyFlows.length > 0 && (
+              <>
+                {/* Stat card */}
+                <div className="glass-subtle p-4 rounded-lg mb-4 max-w-3xl">
+                  <div className="text-2xl sm:text-3xl font-heading text-primary tabular-nums">
+                    {formatEuros(budgetGrandTotal)}
+                  </div>
+                  <div className="text-xs text-foreground-subtle uppercase tracking-[0.12em] mt-1">
+                    Pressupost executat {selectedYear}
+                  </div>
+                  {per100 && (
+                    <p className="text-xs text-foreground-muted mt-2">
+                      De cada 100€: {per100}
+                    </p>
+                  )}
+                </div>
+
+                {/* Sankey: chapters → departments */}
+                <BudgetSankey flows={sankeyFlows} selectedYear={selectedYear} />
+
+                {/* Income metrics — highlighted stats */}
+                {incomeGroupsYear.length > 0 && (
+                  <div className="glass-subtle p-5 mt-4 rounded-lg">
+                    <h3 className="text-sm font-heading mb-3">D&apos;on venen els diners?</h3>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                      {incomeGroupsYear.sort((a, b) => b.total - a.total).map(ig => (
+                        <div key={ig.group}>
+                          <div className="text-lg sm:text-xl font-heading tabular-nums">
+                            {formatEuros(ig.total)}
+                          </div>
+                          <div className="text-[11px] text-foreground-muted mt-0.5">{ig.group}</div>
+                          <div className="text-[10px] tabular-nums text-foreground-subtle">
+                            {incomeGenTotal > 0 ? Math.round(ig.total / incomeGenTotal * 100) : 0}% dels ingressos
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-[10px] text-foreground-subtle mt-3">
+                      Ingressos totals: {formatEuros(incomeGenTotal)} · Despesa: {formatEuros(budgetGrandTotal)}
+                      {budgetGrandTotal > incomeGenTotal && (
+                        <span className="text-primary"> · Dèficit: {formatEuros(budgetGrandTotal - incomeGenTotal)}</span>
+                      )}
+                    </p>
+                  </div>
+                )}
+
+                {/* Interest + Debt */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+                  {interestBars.length > 0 && (
+                    <HorizontalBars
+                      title="Interessos del deute"
+                      total={interestTotal}
+                      bars={interestBars}
+                      footnote={`La Generalitat paga ${formatEuros(interestTotal)}/any en interessos. La major part va a l'Estat espanyol pel FLA.`}
+                    />
+                  )}
+                  {debtBars.length > 0 && (
+                    <HorizontalBars
+                      title="Amortització del deute"
+                      total={debtTotal}
+                      bars={debtBars}
+                      footnote="Cada any la Generalitat retorna préstecs que vencem i en demana de nous (rollover)."
+                    />
+                  )}
+                </div>
+              </>
             )}
 
-            {/* Stats — AFTER charts */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6 mb-6 max-w-2xl">
-              <div className="glass-subtle p-4 rounded-lg">
-                <div className="text-2xl sm:text-3xl font-heading text-primary tabular-nums">
-                  {formatEuros(yearExecuted)}
-                </div>
-                <div className="text-xs text-foreground-subtle uppercase tracking-[0.12em] mt-1">
-                  Transferències {selectedYear}
-                </div>
+            {/* Efficiency scores */}
+            {DEPT_SCORES.length > 0 && (
+              <div className="mt-8">
+                <EfficiencyScores scores={DEPT_SCORES} />
               </div>
-              <div className="glass-subtle p-4 rounded-lg">
-                <div className="text-2xl sm:text-3xl font-heading tabular-nums">
-                  {yearEntityCount.toLocaleString("ca-ES")}
+            )}
+
+            {/* Transfer charts */}
+            {topList.length > 0 && (
+              <>
+                <div className="mt-10 mb-4">
+                  <h2 className="text-lg font-heading">Qui rep les transferències?</h2>
+                  <p className="text-sm text-foreground-muted mt-1 max-w-2xl">
+                    Dels {formatEuros(budgetGrandTotal)} del pressupost, <strong>{formatEuros(yearExecuted)}</strong> es transfereixen directament a <strong>{yearEntityCount.toLocaleString("ca-ES")} ens públics</strong> concrets (capítols 4 i 7).
+                  </p>
                 </div>
-                <div className="text-xs text-foreground-subtle uppercase tracking-[0.12em] mt-1">
-                  Ens receptors
-                </div>
-              </div>
-            </div>
+                <BudgetCharts
+                  years={years.map(y => ({ fiscal_year: y.fiscal_year, total_executed: y.total_executed }))}
+                  topList={topList.map(e => ({ entity_slug: e.entity_slug, entity_name: e.entity_name, total_executed: e.total_executed }))}
+                  selectedYear={selectedYear}
+                  departments={departments}
+                  baseParams={baseParams}
+                  yearTotal={yearExecuted}
+                  entityCount={yearEntityCount}
+                />
+              </>
+            )}
 
           </div>
         </section>

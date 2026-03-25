@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { formatEuros, formatEurosChart, niceYTicks } from "@/lib/utils";
 import { INCOME_GROUPS, FISCAL_DEFICIT } from "./income-constants";
-import type { IncomeRow } from "@/lib/budget-income-data";
+import type { IncomeRow } from "@/lib/pressupostos-data";
 
 // ---------------------------------------------------------------------------
 // Types
