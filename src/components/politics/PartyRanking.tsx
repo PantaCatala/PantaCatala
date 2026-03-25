@@ -25,7 +25,7 @@ function PartyRow({ p, rank }: { p: PartyScore; rank: number }) {
 
   return (
     <Link
-      href={`/politics/partit/${encodeURIComponent(p.party)}`}
+      href={`/politica/partit/${encodeURIComponent(p.party)}`}
       className="glass glass-hover p-4 sm:p-5 block transition-all duration-200"
     >
       <div className="flex items-center gap-3 sm:gap-4">
@@ -44,7 +44,7 @@ function PartyRow({ p, rank }: { p: PartyScore; rank: number }) {
             {p.median_salary > 0 && (
               <>
                 <span className="text-foreground-subtle"> · </span>
-                {formatEuros(p.median_salary)} sou medià
+                {formatEuros(p.median_salary)} sou mitjà
               </>
             )}
             {p.total_salary_mass > 0 && (
@@ -84,12 +84,14 @@ function PartyRow({ p, rank }: { p: PartyScore; rank: number }) {
 export default function PartyRanking({ parties }: { parties: PartyScore[] }) {
   const [showHistoric, setShowHistoric] = useState(false);
 
-  const active = parties.filter((p) => p.active_count > 0);
-  const historic = parties.filter((p) => p.active_count === 0);
+  // Current legislature: parties with 2+ active officials
+  // Historical: dissolved parties or those with only 1 remnant member
+  const current = parties.filter((p) => p.active_count >= 2);
+  const historic = parties.filter((p) => p.active_count < 2);
 
   return (
     <div className="space-y-3">
-      {active.map((p, idx) => (
+      {current.map((p, idx) => (
         <PartyRow key={p.party} p={p} rank={idx + 1} />
       ))}
 
@@ -124,7 +126,7 @@ export default function PartyRanking({ parties }: { parties: PartyScore[] }) {
           {showHistoric && (
             <div className="space-y-3 mt-3">
               {historic.map((p, idx) => (
-                <PartyRow key={p.party} p={p} rank={active.length + idx + 1} />
+                <PartyRow key={p.party} p={p} rank={current.length + idx + 1} />
               ))}
             </div>
           )}

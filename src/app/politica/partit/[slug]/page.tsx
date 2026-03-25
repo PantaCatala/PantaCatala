@@ -117,7 +117,7 @@ export default async function PartyDetailPage({ params }: Props) {
             <Breadcrumbs
               items={[
                 { label: "Inici", href: "/" },
-                { label: "Partits", href: "/politics" },
+                { label: "Política", href: "/politica" },
                 { label: partyName },
               ]}
             />
@@ -187,7 +187,7 @@ export default async function PartyDetailPage({ params }: Props) {
                     {party.median_salary != null && party.median_salary > 0 ? formatEuros(party.median_salary) : "—"}
                   </p>
                   <p className="text-[10px] uppercase tracking-[0.1em] mt-0.5" style={{ color: "#7A7A85" }}>
-                    Sou medià
+                    Sou mitjà
                   </p>
                 </div>
                 <div className="flex-1 rounded-lg p-3 text-center" style={{ backgroundColor: "#1A1D24" }}>
@@ -312,7 +312,7 @@ export default async function PartyDetailPage({ params }: Props) {
             />
             <div className="mt-3">
               <ShareButtons
-                url={`https://menjometre.cat/politics/partit/${encodeURIComponent(partyName)}`}
+                url={`https://menjometre.cat/politica/partit/${encodeURIComponent(partyName)}`}
                 text={`${partyName} — perfil de dades públiques al Menjometre.\n#Menjometre #TransparènciaCat`}
               />
             </div>

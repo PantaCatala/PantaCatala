@@ -64,7 +64,7 @@ test.describe("Contracts integration", () => {
   });
 
   test("carrecs page shows public officials ranking", async ({ page }) => {
-    await page.goto("/carrecs");
+    await page.goto("/politica?vista=carrecs");
     await expect(page.locator("h1")).toContainText("Càrrecs", { timeout: 10_000 });
   });
 

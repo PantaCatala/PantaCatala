@@ -59,25 +59,25 @@ function collectConsoleErrors(page: Page): string[] {
 
 test.describe("A — /politics (party ranking page)", () => {
   test("A1: page loads without errors (200)", async ({ page }) => {
-    const res = await page.goto("/politics", { waitUntil: "domcontentloaded" });
+    const res = await page.goto("/politica", { waitUntil: "domcontentloaded" });
     expect(res?.status()).toBe(200);
   });
 
   test("A2: has 'Partits' heading", async ({ page }) => {
-    await page.goto("/politics");
+    await page.goto("/politica");
     const h1 = page.locator("h1");
     await expect(h1).toContainText(/Partits/i, { timeout: 15_000 });
   });
 
   test("A3: radar chart SVG is rendered", async ({ page }) => {
-    await page.goto("/politics");
+    await page.goto("/politica");
     // PartyRanking renders a custom SVG radar chart with viewBox="0 0 280 280"
     const svg = page.locator('svg[viewBox="0 0 280 280"]').first();
     await expect(svg).toBeVisible({ timeout: 15_000 });
   });
 
   test("A4: at least 5 party cards visible", async ({ page }) => {
-    await page.goto("/politics");
+    await page.goto("/politica");
     // Party cards — look for elements with party names
     // PartyRanking likely renders cards with party name text
     await page.waitForTimeout(3000);
@@ -89,9 +89,9 @@ test.describe("A — /politics (party ranking page)", () => {
   });
 
   test("A5: PoliticianTable shows at least 10 rows", async ({ page }) => {
-    await page.goto("/politics");
-    // The politician table has links to /politics/representant/
-    const rows = page.locator('a[href*="/politics/representant/"]');
+    await page.goto("/politica");
+    // The politician table has links to /politica/representant/
+    const rows = page.locator('a[href*="/politica/representant/"]');
     await expect(rows.first()).toBeVisible({ timeout: 15_000 });
     const count = await rows.count();
     expect(count).toBeGreaterThanOrEqual(10);
@@ -99,7 +99,7 @@ test.describe("A — /politics (party ranking page)", () => {
 
   test("A6: no JavaScript errors in console", async ({ page }) => {
     const errors = collectConsoleErrors(page);
-    await page.goto("/politics", { waitUntil: "networkidle" });
+    await page.goto("/politica", { waitUntil: "networkidle" });
     await page.waitForTimeout(2000);
     // Filter out known non-critical errors (hydration warnings, etc.)
     const critical = errors.filter(
@@ -110,42 +110,42 @@ test.describe("A — /politics (party ranking page)", () => {
 });
 
 /* ═══════════════════════════════════════════════════════════════════
-   B. /politics/representant/[id] — Multiple politicians
+   B. /politica/representant/[id] — Multiple politicians
    ═══════════════════════════════════════════════════════════════════ */
 
 test.describe("B — Politician detail pages", () => {
   for (const p of TOP_POLITICIANS) {
     test.describe(`B.${p.name}`, () => {
       test("B1: page loads (200, not 404)", async ({ page }) => {
-        const res = await page.goto(`/politics/representant/${p.id}`, {
+        const res = await page.goto(`/politica/representant/${p.id}`, {
           waitUntil: "domcontentloaded",
         });
         expect(res?.status()).toBe(200);
       });
 
       test("B2: HeroPolitician renders with name", async ({ page }) => {
-        await page.goto(`/politics/representant/${p.id}`);
+        await page.goto(`/politica/representant/${p.id}`);
         await expect(page.locator("body")).toContainText(p.name, { timeout: 15_000 });
       });
 
       test("B3: score badge shows a number", async ({ page }) => {
-        await page.goto(`/politics/representant/${p.id}`);
+        await page.goto(`/politica/representant/${p.id}`);
         // Score should be visible as a number somewhere in the hero
         const scoreEl = page.locator("text=/\\d{1,3}\\.\\d/").first();
         await expect(scoreEl).toBeVisible({ timeout: 15_000 });
       });
 
       test("B4: breadcrumbs are visible", async ({ page }) => {
-        await page.goto(`/politics/representant/${p.id}`);
+        await page.goto(`/politica/representant/${p.id}`);
         const breadcrumbs = page.locator('nav[aria-label*="readcrumb"], [class*="breadcrumb"], ol').first();
         await expect(breadcrumbs).toBeVisible({ timeout: 15_000 });
         // Should contain "Partits" link
-        await expect(page.locator('a[href="/politics"]')).toBeVisible({ timeout: 5_000 });
+        await expect(page.locator('a[href="/politica"]')).toBeVisible({ timeout: 5_000 });
       });
 
       test("B5: no console errors", async ({ page }) => {
         const errors = collectConsoleErrors(page);
-        await page.goto(`/politics/representant/${p.id}`, { waitUntil: "networkidle" });
+        await page.goto(`/politica/representant/${p.id}`, { waitUntil: "networkidle" });
         await page.waitForTimeout(2000);
         const critical = errors.filter(
           (e) =>
@@ -158,7 +158,7 @@ test.describe("B — Politician detail pages", () => {
       });
 
       test("B6: ShareButtons are present", async ({ page }) => {
-        await page.goto(`/politics/representant/${p.id}`);
+        await page.goto(`/politica/representant/${p.id}`);
         await expect(page.locator("text=/Comparteix/i")).toBeVisible({ timeout: 15_000 });
       });
     });
@@ -172,7 +172,7 @@ test.describe("B — Politician detail pages", () => {
 test.describe("C — Edge cases", () => {
   test("C1: politician with 1 component — page doesn't crash", async ({ page }) => {
     const p = SINGLE_COMPONENT_POLITICIANS[0];
-    const res = await page.goto(`/politics/representant/${p.id}`, {
+    const res = await page.goto(`/politica/representant/${p.id}`, {
       waitUntil: "domcontentloaded",
     });
     expect(res?.status()).toBe(200);
@@ -183,7 +183,7 @@ test.describe("C — Edge cases", () => {
 
   test("C2: politician with 1 component — confidence info rendered", async ({ page }) => {
     const p = SINGLE_COMPONENT_POLITICIANS[1];
-    const res = await page.goto(`/politics/representant/${p.id}`);
+    const res = await page.goto(`/politica/representant/${p.id}`);
     expect(res?.status()).toBe(200);
     await expect(page.locator("body")).toContainText(p.name, { timeout: 15_000 });
     // The score info box mentions components count
@@ -192,7 +192,7 @@ test.describe("C — Edge cases", () => {
 
   test("C3: historical party (CDC) politician renders party label", async ({ page }) => {
     const p = HISTORICAL_POLITICIANS[0];
-    const res = await page.goto(`/politics/representant/${p.id}`);
+    const res = await page.goto(`/politica/representant/${p.id}`);
     expect(res?.status()).toBe(200);
     await expect(page.locator("body")).toContainText(p.name, { timeout: 15_000 });
     await expect(page.locator("body")).toContainText(p.party, { timeout: 10_000 });
@@ -200,14 +200,14 @@ test.describe("C — Edge cases", () => {
 
   test("C4: historical party (CiU) — Artur Mas renders", async ({ page }) => {
     const p = HISTORICAL_POLITICIANS[1];
-    const res = await page.goto(`/politics/representant/${p.id}`);
+    const res = await page.goto(`/politica/representant/${p.id}`);
     expect(res?.status()).toBe(200);
     await expect(page.locator("body")).toContainText(p.name, { timeout: 15_000 });
     await expect(page.locator("body")).toContainText("CiU", { timeout: 10_000 });
   });
 
   test("C5: non-existent politician ID returns 404", async ({ page }) => {
-    const res = await page.goto(`/politics/representant/${FAKE_ID}`);
+    const res = await page.goto(`/politica/representant/${FAKE_ID}`);
     expect(res?.status()).toBe(404);
     await expect(page.locator("body")).toContainText(/no s'ha trobat|not found|404/i);
   });
@@ -219,7 +219,7 @@ test.describe("C — Edge cases", () => {
 
 test.describe("D — /api/politics", () => {
   test("D1: GET ?view=parties returns JSON with parties array", async ({ request }) => {
-    const res = await request.get(`${BASE}/api/politics?view=parties`);
+    const res = await request.get(`${BASE}/api/politica?view=parties`);
     expect(res.status()).toBe(200);
     const json = await res.json();
     expect(json).toHaveProperty("parties");
@@ -233,7 +233,7 @@ test.describe("D — /api/politics", () => {
   });
 
   test("D2: GET ?view=politicians returns JSON with politicians array", async ({ request }) => {
-    const res = await request.get(`${BASE}/api/politics?view=politicians`);
+    const res = await request.get(`${BASE}/api/politica?view=politicians`);
     expect(res.status()).toBe(200);
     const json = await res.json();
     expect(json).toHaveProperty("politicians");
@@ -248,7 +248,7 @@ test.describe("D — /api/politics", () => {
   });
 
   test("D3: GET ?view=politicians&party=ERC filters correctly", async ({ request }) => {
-    const res = await request.get(`${BASE}/api/politics?view=politicians&party=ERC`);
+    const res = await request.get(`${BASE}/api/politica?view=politicians&party=ERC`);
     expect(res.status()).toBe(200);
     const json = await res.json();
     expect(json).toHaveProperty("politicians");
@@ -260,7 +260,7 @@ test.describe("D — /api/politics", () => {
   });
 
   test("D4: GET ?view=invalid returns 400", async ({ request }) => {
-    const res = await request.get(`${BASE}/api/politics?view=invalid`);
+    const res = await request.get(`${BASE}/api/politica?view=invalid`);
     expect(res.status()).toBe(400);
     const json = await res.json();
     expect(json).toHaveProperty("error");
@@ -308,7 +308,7 @@ test.describe("F — Entity page PoliticalConnections", () => {
       // If the component is present, verify it has content
       if (hasPoliticsSection) {
         // Should have at least one link to a politician
-        const politicianLinks = page.locator('a[href*="/politics/representant/"]');
+        const politicianLinks = page.locator('a[href*="/politica/representant/"]');
         const linkCount = await politicianLinks.count();
         expect(linkCount).toBeGreaterThanOrEqual(1);
       }

@@ -3,6 +3,7 @@
  *   Pass 1: entities.decision_makers (~5,687 entities)
  *   Pass 2: executive_compensations (~131 named records)
  *   Pass 3: borme_admin_spans (~36K records, ~31K unique persons)
+ *   Pass 4 (post-write): Link politicians → persons identity hub
  *
  * Usage:
  *   npx tsx scripts/build-persons.ts
@@ -16,11 +17,6 @@ import { config } from "dotenv";
 import { normalizeName } from "./lib/normalize";
 
 config({ path: ".env.local" });
-
-/** Sort tokens alphabetically for order-independent matching */
-function sortedTokens(nameNorm: string): string {
-  return nameNorm.split(" ").filter(Boolean).sort().join(" ");
-}
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -90,23 +86,17 @@ interface PersonAccum {
   roles: Map<string, { entityId: string; role: string; source: string; sourceId?: string; isActive: boolean; firstSeen?: string; lastSeen?: string }>;
 }
 
-// Key = sorted tokens (order-independent dedup: "ALOY GUARDIA MARC" = "MARC ALOY GUARDIA")
 const personsMap = new Map<string, PersonAccum>();
 
 function getOrCreatePerson(nameNormalized: string, nameDisplay: string): PersonAccum {
-  const tokens = sortedTokens(nameNormalized);
-  let person = personsMap.get(tokens);
+  let person = personsMap.get(nameNormalized);
   if (!person) {
     person = { nameNormalized, nameDisplay, roles: new Map() };
-    personsMap.set(tokens, person);
+    personsMap.set(nameNormalized, person);
   }
   // Prefer display names with proper casing (not all-uppercase)
   if (person.nameDisplay === person.nameDisplay.toUpperCase() && nameDisplay !== nameDisplay.toUpperCase()) {
     person.nameDisplay = nameDisplay;
-  }
-  // Prefer natural-order name (not BORME surname-first)
-  if (person.nameNormalized !== nameNormalized && nameNormalized === normalizeName(nameDisplay)) {
-    person.nameNormalized = nameNormalized;
   }
   return person;
 }
@@ -250,34 +240,6 @@ async function pass3Borme() {
   console.log(`  Processed ${spanCount} BORME spans, ${linkedCount} linked to entities`);
 }
 
-async function pass4ElectesLocals() {
-  console.log("\n--- Pass 4: elected officials (politician_positions) ---");
-  const PSQL = "docker exec supabase_db_Menjometre psql -U postgres -t -A -F '|'";
-  let electeCount = 0;
-
-  try {
-    const raw = execSync(
-      `${PSQL} -c "SELECT pp.position, pp.department, pp.entity_id, p.name, p.name_normalized FROM politician_positions pp JOIN politicians p ON pp.politician_id = p.id WHERE pp.source = 'electes_locals' AND pp.entity_id IS NOT NULL"`,
-      { encoding: "utf-8", timeout: 60000, maxBuffer: 50 * 1024 * 1024 }
-    ).trim();
-
-    if (raw) {
-      for (const line of raw.split("\n").filter(Boolean)) {
-        const [position, department, entityId, name, nameNorm] = line.split("|");
-        if (!entityId || !nameNorm) continue;
-
-        const person = getOrCreatePerson(nameNorm, name || nameNorm);
-        addRole(person, entityId, position || "", "electes_locals");
-        electeCount++;
-      }
-    }
-  } catch (e: any) {
-    console.error(`  Pass 4 error: ${e.message}`);
-  }
-
-  console.log(`  Processed ${electeCount} elected official positions`);
-}
-
 async function writeToDatabase(isDryRun: boolean) {
   const persons = Array.from(personsMap.values());
   console.log(`\n--- Writing ${persons.length} persons to database ---`);
@@ -386,6 +348,18 @@ async function main() {
 
   if (!noTruncate && !isDryRun) {
     console.log("Clearing existing person_entity_roles and persons...");
+
+    // Clear politicians.person_id FK before deleting persons (no CASCADE)
+    try {
+      execSync(
+        `docker exec supabase_db_Menjometre psql -U postgres -c "UPDATE politicians SET person_id = NULL WHERE person_id IS NOT NULL;"`,
+        { encoding: "utf-8", timeout: 30000 }
+      );
+      console.log("  Cleared politicians.person_id FKs");
+    } catch {
+      // Column may not exist yet (pre-migration) — ignore
+    }
+
     // Delete roles first (FK constraint), then persons
     const { error: delRoles } = await supabase
       .from("person_entity_roles")
@@ -404,7 +378,6 @@ async function main() {
   await pass1DecisionMakers();
   await pass2Compensations();
   await pass3Borme();
-  await pass4ElectesLocals();
 
   // Summary
   const uniquePersons = personsMap.size;
@@ -433,19 +406,55 @@ async function main() {
 
   await writeToDatabase(isDryRun);
 
+  // Pass 4: Re-link politicians to persons
   if (!isDryRun) {
-    // Update name_tokens_sorted for dedup index
-    console.log("\n--- Updating sorted tokens + linking politicians ---");
-    const PSQL = "docker exec supabase_db_Menjometre psql -U postgres -t";
+    console.log("\n--- Pass 4: Link politicians → persons ---");
     try {
-      execSync(`${PSQL} -c "UPDATE persons SET name_tokens_sorted = (SELECT string_agg(token, ' ' ORDER BY token) FROM unnest(string_to_array(name_normalized, ' ')) AS token) WHERE name_tokens_sorted IS NULL"`, { encoding: "utf-8", timeout: 60000 });
-      console.log("  Updated name_tokens_sorted");
+      const result = execSync(
+        `docker exec supabase_db_Menjometre psql -U postgres -t -A -c "
+          -- Link politicians to existing persons
+          WITH linked AS (
+            UPDATE politicians pol SET person_id = p.id, updated_at = NOW()
+            FROM persons p WHERE pol.name_normalized = p.name_normalized AND pol.person_id IS NULL
+            RETURNING pol.id
+          ),
+          -- Create persons for unmatched politicians
+          created AS (
+            INSERT INTO persons (name_normalized, name_display)
+            SELECT DISTINCT ON (pol.name_normalized) pol.name_normalized, pol.name
+            FROM politicians pol
+            WHERE pol.person_id IS NULL
+              AND NOT EXISTS (SELECT 1 FROM persons p WHERE p.name_normalized = pol.name_normalized)
+            ON CONFLICT (name_normalized) DO NOTHING
+            RETURNING id
+          ),
+          -- Link newly created
+          relinked AS (
+            UPDATE politicians pol SET person_id = p.id, updated_at = NOW()
+            FROM persons p WHERE pol.name_normalized = p.name_normalized AND pol.person_id IS NULL
+            RETURNING pol.id
+          )
+          SELECT
+            (SELECT COUNT(*) FROM linked) AS linked,
+            (SELECT COUNT(*) FROM created) AS created,
+            (SELECT COUNT(*) FROM relinked) AS relinked;
+        "`,
+        { encoding: "utf-8", timeout: 30000 }
+      );
+      console.log(`  Result: ${result.trim()}`);
 
-      // Link politicians → persons by sorted token match
-      const linked = execSync(`${PSQL} -c "UPDATE politicians pol SET person_id = p.id FROM persons p WHERE (SELECT string_agg(token, ' ' ORDER BY token) FROM unnest(string_to_array(pol.name_normalized, ' ')) AS token) = p.name_tokens_sorted AND pol.person_id IS NULL"`, { encoding: "utf-8", timeout: 60000 }).trim();
-      console.log(`  Linked politicians: ${linked}`);
-    } catch (e: any) {
-      console.error("  Linkage error:", e.message);
+      const unlinked = execSync(
+        `docker exec supabase_db_Menjometre psql -U postgres -t -A -c "SELECT COUNT(*) FROM politicians WHERE person_id IS NULL;"`,
+        { encoding: "utf-8", timeout: 10000 }
+      ).trim();
+      if (unlinked !== "0") {
+        console.warn(`  WARNING: ${unlinked} politicians still unlinked`);
+      } else {
+        console.log("  All politicians linked to persons.");
+      }
+    } catch (err) {
+      // politicians table may not have person_id column yet (pre-migration)
+      console.log("  Skipped (person_id column not available yet)");
     }
   }
 

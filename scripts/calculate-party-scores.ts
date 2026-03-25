@@ -158,12 +158,17 @@ function computePartyMetrics(
 
     const entityRef = lookupEntityId(party);
 
-    const salaries = members.map(m => m.salary_eur).filter((v): v is number => v != null);
-    const activeCount = members.filter(m => m.is_active).length;
+    // Only active members for salary stats (user request: no historical)
+    const activeMembers = members.filter(m => m.is_active);
+    const activeCount = activeMembers.length;
+    const salaries = activeMembers.map(m => m.salary_eur).filter((v): v is number => v != null);
 
     // avg_years_in_office: from active diputats' total_public_years
     const diputatYears = diputats.map(d => d.total_public_years);
     const avgYears = average(diputatYears);
+
+    // Use mean (promig) instead of median — more intuitive for users
+    const avgSalary = salaries.length > 0 ? salaries.reduce((s, v) => s + v, 0) / salaries.length : 0;
 
     results.push({
       party,
@@ -172,7 +177,7 @@ function computePartyMetrics(
       politician_count: members.length,
       avg_years_in_office: Math.round(avgYears * 100) / 100,
       diputat_count: diputats.length,
-      median_salary: Math.round(median(salaries) * 100) / 100,
+      median_salary: Math.round(avgSalary * 100) / 100, // now stores mean, not median
       total_salary_mass: Math.round(salaries.reduce((s, v) => s + v, 0) * 100) / 100,
       active_count: activeCount,
     });

@@ -176,7 +176,7 @@ export default async function PoliticianPage({ params }: Props) {
 
   const partyLabel = politician.party && politician.party !== "NA" ? politician.party : null;
   const shareText = `${politician.name}${partyLabel ? ` (${partyLabel})` : ""} — perfil de dades públiques al Menjometre.\n#Menjometre #TransparènciaCat`;
-  const shareUrl = `https://menjometre.cat/politics/representant/${politician.id}`;
+  const shareUrl = `https://menjometre.cat/politica/representant/${politician.id}`;
   const ogImageUrl = `/api/og/politician?id=${politician.id}`;
 
   const isDiputat = ['parlament', '3cat'].includes(politician.source) || politician.peer_group === 'Diputat';
@@ -210,8 +210,8 @@ export default async function PoliticianPage({ params }: Props) {
         <section className="mb-4 fade-up">
           <Breadcrumbs items={[
             { label: "Inici", href: "/" },
-            { label: "Partits", href: "/politics" },
-            ...(partyLabel ? [{ label: partyLabel, href: `/politics/partit/${encodeURIComponent(partyLabel)}` }] : []),
+            { label: "Política", href: "/politica" },
+            ...(partyLabel ? [{ label: partyLabel, href: `/politica/partit/${encodeURIComponent(partyLabel)}` }] : []),
             { label: politician.name },
           ]} />
         </section>
