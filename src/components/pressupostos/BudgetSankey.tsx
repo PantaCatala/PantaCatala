@@ -231,7 +231,7 @@ export function BudgetSankey({ flows, selectedYear }: Props) {
     <div className="glass p-5 sm:p-6" data-testid="budget-sankey">
       <h2 className="text-base font-heading mb-1">On van els diners?</h2>
       <p className="text-xs text-foreground-muted mb-4">
-        Pressupost executat {selectedYear} · {formatEuros(grandTotal)} (capítols 1-7, despesa no financera)
+        Pressupost executat {selectedYear} · {formatEuros(grandTotal)}
       </p>
 
       {/* Desktop Sankey */}
