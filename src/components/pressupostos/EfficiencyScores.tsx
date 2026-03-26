@@ -10,12 +10,11 @@ interface Props {
   metricTimeSeries?: Record<string, { year: number; value: number; name: string }[]>;
 }
 
-/** Compute trend: compares cost growth vs service growth. Positive gap = cost grows faster = worse. */
-function computeTrend(costPct: number, servicePct: number): { label: string; arrow: string; color: string } {
-  // costPct and servicePct are % changes (e.g. 41 and 7)
-  const gap = costPct - servicePct;
-  if (servicePct > costPct) return { label: "millora", arrow: "↘", color: "#059669" };
-  if (gap > 15) return { label: "empitjora", arrow: "↗", color: "#E8342E" };
+/** Compute trend: compares annualized cost growth vs service growth (pp/year). Positive gap = cost grows faster = worse. */
+function computeTrend(costAnnual: number, serviceAnnual: number): { label: string; arrow: string; color: string } {
+  const gap = costAnnual - serviceAnnual;
+  if (gap < 0) return { label: "millora", arrow: "↘", color: "#059669" };
+  if (gap > 2) return { label: "empitjora", arrow: "↗", color: "#E8342E" };
   return { label: "estable", arrow: "→", color: "#D97706" };
 }
 
@@ -59,8 +58,8 @@ export function EfficiencyScores({ scores, costTimeSeries, metricTimeSeries }: P
           </div>
           <div className="text-base sm:text-lg text-foreground mt-3 font-medium leading-snug max-w-md mx-auto">
             {isOverallLoss
-              ? <>Cada any, cada euro públic compra un <strong>{headlinePct.toFixed(1).replace(".", ",")}%</strong> menys de servei</>
-              : <>Cada any, cada euro públic compra un <strong>{headlinePct.toFixed(1).replace(".", ",")}%</strong> més de servei</>
+              ? <>Cada any, cada euro nou de despesa pública ofereix un <strong>{headlinePct.toFixed(1).replace(".", ",")}%</strong> menys de servei</>
+              : <>Cada any, cada euro nou de despesa pública ofereix un <strong>{headlinePct.toFixed(1).replace(".", ",")}%</strong> més de servei</>
             }
           </div>
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 mt-4 text-sm text-foreground-muted">
@@ -107,7 +106,7 @@ export function EfficiencyScores({ scores, costTimeSeries, metricTimeSeries }: P
         const costAnnualFmt = costAnnual >= 0 ? `+${costAnnual.toFixed(1)}` : costAnnual.toFixed(1);
         const improvAnnualFmt = improvAnnual >= 0 ? `+${improvAnnual.toFixed(1)}` : improvAnnual.toFixed(1);
 
-        const trend = computeTrend(costPct, improvPct);
+        const trend = computeTrend(costAnnual, improvAnnual);
 
         return (
           <button
@@ -205,7 +204,14 @@ export function EfficiencyScores({ scores, costTimeSeries, metricTimeSeries }: P
                         </div>
                         <div className="text-[10px] text-foreground-subtle mt-0.5">
                           {fmtMetricValue(m.name, m.value_base)} → {fmtMetricValue(m.name, m.value_current)}
-                          {m.direction === "down_good" && " (menys = millor)"}
+                          {m.unit && <span className="text-foreground-subtle/70"> {m.unit}</span>}
+                          {m.direction === "down_good" && " · menys = millor"}
+                          {m.source_label && (
+                            <> · Font: {m.source_url
+                              ? <a href={m.source_url} target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">{m.source_label}</a>
+                              : m.source_label
+                            }</>
+                          )}
                         </div>
                       </div>
                     );

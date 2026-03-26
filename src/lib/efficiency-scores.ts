@@ -22,6 +22,9 @@ export interface DeptEfficiencyScore {
   score: number;
   metrics: {
     name: string;
+    unit?: string;
+    source_label?: string;
+    source_url?: string;
     value_base: number;
     value_current: number;
     change_pct: number;
@@ -40,7 +43,7 @@ export const DEPT_SCORES: DeptEfficiencyScore[] = [
     cost_ratio: 1.327, improvement: 0.669, inefficiency: 1.982,
     score: 74,
     metrics: [
-      { name: "Preu lloguer mitjà (€)", value_base: 441.7, value_current: 660, change_pct: 49.4, direction: "down_good", ratio: 0.669 }
+      { name: "Accessibilitat al mercat de lloguer", unit: "€/mes (cost promig lloguer)", source_label: "INCASOL / Idescat", source_url: "https://www.idescat.cat/pub/?id=aec&n=805", value_base: 441.7, value_current: 660, change_pct: 49.4, direction: "down_good", ratio: 0.669 }
     ],
     summary: "Cada euro compra un 50% menys de servei que el 2014",
   },
@@ -49,16 +52,15 @@ export const DEPT_SCORES: DeptEfficiencyScore[] = [
     year_base: 2015, year_current: 2024,
     cost_nominal_base: 4595420446, cost_nominal_current: 7698234687,
     cost_real_base: 4594501546, cost_real_current: 6186302385,
-    cost_ratio: 1.346, improvement: 1.062, inefficiency: 1.267,
-    score: 38,
+    cost_ratio: 1.346, improvement: 0.995, inefficiency: 1.353,
+    score: 43,
     metrics: [
       { name: "Competències bàsiques mates", value_base: 68.1, value_current: 69.8, change_pct: 2.5, direction: "up_good", ratio: 1.025 },
       { name: "Competències bàsiques català", value_base: 76.9, value_current: 75.1, change_pct: -2.3, direction: "up_good", ratio: 0.977 },
       { name: "Competències bàsiques castellà", value_base: 76.5, value_current: 74.2, change_pct: -3, direction: "up_good", ratio: 0.97 },
       { name: "Competències bàsiques ciències", value_base: 67.2, value_current: 67.9, change_pct: 1, direction: "up_good", ratio: 1.01 },
-      { name: "Abandonament escolar (%)", value_base: 18.9, value_current: 13.7, change_pct: -27.5, direction: "down_good", ratio: 1.38 }
     ],
-    summary: "Cada euro compra un 21% menys de servei que el 2015",
+    summary: "Cada euro compra un 26% menys de servei que el 2015",
   },
   {
     department: "Salut",
