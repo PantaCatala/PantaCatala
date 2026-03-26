@@ -223,7 +223,8 @@ function main() {
     eligible_concurrencia AS (
       SELECT
         ec.entity_id,
-        (1 - ec.pct_non_competitive) * 100 AS idx_market_raw
+        -- HIGH value = HIGH non-competitive ratio = BAD (score alto = malo)
+        ec.pct_non_competitive * 100 AS idx_market_raw
       FROM entity_competition ec
       JOIN entities e ON e.id = ec.entity_id
       WHERE e.total_contract_amount >= 25000
@@ -245,8 +246,9 @@ function main() {
   runSQL("Concurrència composite", `
     WITH frag_eligible AS (
       SELECT id,
+        -- HIGH value = HIGH fragmentation ratio = BAD (score alto = malo)
         PERCENT_RANK() OVER (
-          ORDER BY GREATEST(0, 100 - (fragmentation_count::float / NULLIF(total_contracts, 0) * 500)) ASC
+          ORDER BY (fragmentation_count::float / NULLIF(total_contracts, 0)) ASC
         ) * 100 AS pctile_frag
       FROM entities
       WHERE total_contract_amount >= 25000
