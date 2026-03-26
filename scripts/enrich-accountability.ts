@@ -511,20 +511,25 @@ async function main() {
       const signalFilesAccounts = hasFiling ? 100 : 0;
 
       // Signal 2: Filing recency (20%)
+      // Fallback: if grant years are NULL, use latest filing year as reference
       let signalRecentFiling = 0;
-      if (latestAccountYear && entity.last_grant_year) {
-        const gap = entity.last_grant_year - latestAccountYear;
+      const lastActivityYear = entity.last_grant_year ?? (latestAccountYear ? latestAccountYear : null);
+      if (latestAccountYear && lastActivityYear) {
+        const gap = lastActivityYear - latestAccountYear;
         if (gap <= 2) signalRecentFiling = 100;
         else if (gap <= 3) signalRecentFiling = 50;
       }
 
       // Signal 3: Filing coverage (25%)
       // Cap rangeStart to 2014 — REJC dataset begins ~2014, penalizing earlier years is unfair
+      // Fallback: if grant years NULL, use filing year range as reference
       const REJC_EARLIEST_YEAR = 2014;
       let signalFilingCoverage = 0;
-      if (accountYears.length > 0 && entity.first_grant_year && entity.last_grant_year) {
-        const rangeStart = Math.max(entity.first_grant_year, REJC_EARLIEST_YEAR);
-        const rangeEnd = entity.last_grant_year;
+      const coverageFirstYear = entity.first_grant_year ?? (accountYears.length > 0 ? accountYears[0] : null);
+      const coverageLastYear = entity.last_grant_year ?? (accountYears.length > 0 ? accountYears[accountYears.length - 1] : null);
+      if (accountYears.length > 0 && coverageFirstYear && coverageLastYear) {
+        const rangeStart = Math.max(coverageFirstYear, REJC_EARLIEST_YEAR);
+        const rangeEnd = coverageLastYear;
         const activeYears = rangeEnd - rangeStart + 1;
         if (activeYears > 0) {
           const relevant = accountYears.filter(y => y >= rangeStart && y <= rangeEnd).length;
