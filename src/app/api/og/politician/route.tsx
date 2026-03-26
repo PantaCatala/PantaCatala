@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     const supabase = createServerClient();
     const { data: politician } = await supabase
       .from("politicians")
-      .select("id, name, party, position, peer_group, source, years_in_office, salary_eur, score_total, score_acumulacio, score_efecte_carrec, score_xarxa_control, score_opacitat, score_retribucio, score_components")
+      .select("id, name, party, effective_party, position, peer_group, source, years_in_office, salary_eur, score_total, score_acumulacio, score_efecte_carrec, score_xarxa_control, score_opacitat, score_retribucio, score_components")
       .eq("id", id)
       .single();
 
@@ -54,8 +54,8 @@ export async function GET(request: Request) {
       ? "Diputat/da al Parlament de Catalunya"
       : politician.position || politician.peer_group;
 
-    const partyLabel = politician.party && politician.party !== "NA"
-      ? politician.party
+    const partyLabel = (politician.effective_party ?? politician.party) && (politician.effective_party ?? politician.party) !== "NA"
+      ? (politician.effective_party ?? politician.party)
       : "";
 
     // Score component bars (2 scored components)

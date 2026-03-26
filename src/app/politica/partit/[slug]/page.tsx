@@ -47,9 +47,9 @@ export default async function PartyDetailPage({ params }: Props) {
     supabase
       .from("politicians")
       .select(
-        "id, name, name_normalized, party, peer_group, position, department, score_total, years_in_office, accumulated_years, salary_eur, source, is_active, pctl_rank"
+        "id, name, name_normalized, party, effective_party, peer_group, position, department, score_total, years_in_office, accumulated_years, salary_eur, source, is_active, pctl_rank"
       )
-      .eq("party", partyName)
+      .eq("effective_party", partyName)
       .eq("is_active", true)
       .not("score_total", "is", null)
       .order("years_in_office", { ascending: false, nullsFirst: false })
