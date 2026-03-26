@@ -124,11 +124,26 @@ const SOURCE_PRIORITY: Record<string, number> = {
 };
 
 /**
- * Deduplicate positions with same start_date (within 7 days).
- * Merges salary from best source, keeps the row with most data.
+ * Deduplicate positions from multiple sources.
+ *
+ * Pass 1 — date proximity merge:
+ *   - Past positions (end_date set): merge within 7 days
+ *   - Current positions (end_date null): merge within 180 days
+ *     Rationale: different sources record different appointment dates for
+ *     the same ongoing role (e.g. gobierto vs retribucions up to 75 days apart).
+ *
+ * Pass 2 — parlament source relabeling:
+ *   The parlament dataset stores the diputat entry date as start_date but sometimes
+ *   carries the current role title (e.g. "Conseller d'Agricultura" with start 2015).
+ *   If a more recent current entry exists from a higher-priority source, relabel
+ *   the stale parlament entry to "Diputat/da al Parlament de Catalunya".
  */
 function deduplicatePositions(positions: PositionEntry[]): PositionEntry[] {
   if (positions.length <= 1) return positions;
+
+  const now = new Date();
+  const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
+  const SIX_MONTHS = 180 * 24 * 60 * 60 * 1000;
 
   // Sort by start_date DESC, then by source priority DESC
   const sorted = [...positions].sort((a, b) => {
@@ -138,16 +153,18 @@ function deduplicatePositions(positions: PositionEntry[]): PositionEntry[] {
     return (SOURCE_PRIORITY[b.source] ?? 0) - (SOURCE_PRIORITY[a.source] ?? 0);
   });
 
+  // Pass 1: proximity-based merge
   const result: PositionEntry[] = [];
-  const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
 
   for (const pos of sorted) {
     const posTime = pos.start_date ? new Date(pos.start_date).getTime() : 0;
+    const isCurrent = !pos.end_date;
 
-    // Check if we already have a position within 7 days
     const existing = result.find((r) => {
       const rTime = r.start_date ? new Date(r.start_date).getTime() : 0;
-      return Math.abs(posTime - rTime) <= SEVEN_DAYS;
+      const bothCurrent = isCurrent && !r.end_date;
+      const window = bothCurrent ? SIX_MONTHS : SEVEN_DAYS;
+      return Math.abs(posTime - rTime) <= window;
     });
 
     if (existing) {
@@ -165,6 +182,36 @@ function deduplicatePositions(positions: PositionEntry[]): PositionEntry[] {
     } else {
       // New unique position — clone to avoid mutating props
       result.push({ ...pos });
+    }
+  }
+
+  // Pass 2: fix parlament mislabeling.
+  // If a parlament entry is current, has a non-Diputat title, and its start_date is
+  // >3 years ago while a more recent current entry exists from another source —
+  // the parlament entry actually represents a historical Diputat period, not the
+  // current executive role. Relabel it.
+  const THREE_YEARS = 3 * 365.25 * 24 * 60 * 60 * 1000;
+  const hasRecentCurrentNonParlament = result.some(
+    (r) =>
+      !r.end_date &&
+      r.source !== "parlament" &&
+      r.start_date &&
+      now.getTime() - new Date(r.start_date).getTime() < THREE_YEARS,
+  );
+
+  if (hasRecentCurrentNonParlament) {
+    for (const row of result) {
+      if (
+        row.source === "parlament" &&
+        !row.end_date &&
+        row.start_date &&
+        now.getTime() - new Date(row.start_date).getTime() > THREE_YEARS &&
+        row.position &&
+        !row.position.toLowerCase().startsWith("diputat")
+      ) {
+        row.position = "Diputat/da al Parlament de Catalunya";
+        row.department = null;
+      }
     }
   }
 

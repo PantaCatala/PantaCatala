@@ -2,12 +2,15 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { resolveParty } from "@/lib/political/sources";
 
 interface Politician {
   id: string;
+  slug?: string | null;
   name: string;
   name_normalized?: string;
   party: string;
+  effective_party?: string | null;
   peer_group: string;
   position: string | null;
   department: string | null;
@@ -198,7 +201,7 @@ export default function PoliticianTable({
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-2">
                     <Link
-                      href={`/politics/representant/${p.id}`}
+                      href={`/politica/representant/${p.slug ?? p.id}`}
                       className="font-medium truncate max-w-[200px] hover:text-primary transition-colors"
                     >
                       {displayName(p.name)}
@@ -206,7 +209,7 @@ export default function PoliticianTable({
                   </div>
                 </td>
                 <td className="px-4 py-2.5 text-foreground-muted hidden sm:table-cell">
-                  {p.party && p.party !== "NA" ? p.party : "—"}
+                  {resolveParty(p.effective_party, p.party) ?? "—"}
                 </td>
                 <td className="px-4 py-2.5 text-foreground-muted text-sm hidden md:table-cell max-w-[300px]" title={formatPosition(p)}>
                   <span className="block truncate">{formatPosition(p)}</span>

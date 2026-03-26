@@ -51,7 +51,7 @@ export function Footer() {
           </div>
           <div>
             <h4 className="uppercase tracking-[0.15em] text-foreground-subtle mb-3">Segueix-nos</h4>
-            <div className="flex gap-3 mb-4">
+            <div className="flex flex-wrap gap-3 mb-4">
               <a
                 href="https://x.com/Menjometre"
                 target="_blank"

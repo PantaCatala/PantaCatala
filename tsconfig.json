@@ -39,6 +39,7 @@
   "exclude": [
     "node_modules",
     "scripts",
-    "menjometre-cli"
+    "menjometre-cli",
+    "promo-video"
   ]
 }
