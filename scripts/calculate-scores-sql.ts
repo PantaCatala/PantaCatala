@@ -1,15 +1,16 @@
 /**
  * Pure SQL score calculation v4 — runs entirely server-side via psql.
  *
- * Scoring components (weighted):
- *   1. Volume (30%):         Percentile rank of total_public_funds (grants + contracts)
- *   2. Frequency (25%):      Percentile rank of transactions_per_year (grants + contracts)
- *   3. Dominance (15%):      Percentile rank within primary purpose
- *   4. Concurrència (20%):   Market competition in contract awards, optional (>= 25K contracts)
- *   5. Accountability (10%): Pre-computed (score_accountability), optional
+ * Scoring components (equal weight, per IMF/Fazekas CRI international standard):
+ *   1. Volume:        Percentile rank of total_public_funds (grants + contracts)
+ *   2. Frequency:     Percentile rank of transactions_per_year (grants + contracts)
+ *   3. Dominance:     Percentile rank within primary purpose/CPV
+ *   4. Concurrència:  Market competition in contract awards, optional (>= 25K contracts)
+ *   5. Accountability: Pre-computed (score_accountability), optional
  *
- * Dynamic weight formula: active weights sum / normalizer. Optional components
- * (Concurrència, Accountability) excluded when NULL — remaining weights auto-redistribute.
+ * All components weighted equally (1/N where N = number of active components).
+ * Optional components (Concurrència, Accountability) excluded when NULL —
+ * remaining components auto-redistribute evenly.
  *
  * Concurrència classification (aligned with EC Single Market Scoreboard):
  *   COMPETITIVE:     Open procedure + num_bidders >= 2
@@ -46,11 +47,11 @@ function runSQL(label: string, sql: string): string {
 }
 
 function main() {
-  console.log("=== Pure SQL Score Calculation v4 (with Concurrència) ===\n");
+  console.log("=== Pure SQL Score Calculation v5 (equal weights, IMF/CRI standard) ===\n");
   const t0 = Date.now();
 
   // Step 1: Volume — percentile rank of total_public_funds (grants + contracts)
-  console.log("Step 1: Volume scores (percentile of total_public_funds, weight 40%)...");
+  console.log("Step 1: Volume scores (percentile of total_public_funds, equal weight)...");
   runSQL("Volume", `
     WITH eligible AS (
       SELECT id, COALESCE(total_public_funds, total_amount) AS funds
@@ -68,7 +69,7 @@ function main() {
   `);
 
   // Step 2: Frequency — percentile rank of (grants + contracts) per year
-  console.log("\nStep 2: Frequency scores (percentile of txns/year, weight 30%)...");
+  console.log("\nStep 2: Frequency scores (percentile of txns/year, equal weight)...");
   runSQL("Frequency", `
     WITH txns_per_year AS (
       SELECT id,
@@ -96,7 +97,7 @@ function main() {
   `);
 
   // Step 3: Weighted Dominance — grants (finalitat_rais) + contracts (CPV-3)
-  console.log("\nStep 3: Weighted dominance (grants finalitat_rais + contracts CPV-3, weight 20%)...");
+  console.log("\nStep 3: Weighted dominance (grants finalitat_rais + contracts CPV-3, equal weight)...");
 
   // 3a: Grant dominance (same as before)
   runSQL("Grant dominance", `
@@ -172,7 +173,7 @@ function main() {
 
   // Step 4: Concurrència — market competition in contract awards
   // Aligned with EC Single Market Scoreboard and OCDS Red Flags standards
-  console.log("\nStep 4: Concurrència (market competition, weight 20%, conditional on >= 25K contracts)...");
+  console.log("\nStep 4: Concurrència (market competition, equal weight, conditional on >= 25K contracts)...");
 
   // 4a: Classify contracts and compute Market Competition Index per entity
   runSQL("Market Competition Index", `
@@ -279,7 +280,7 @@ function main() {
 
   // Step 5: Final menjometre_score with v4 dynamic weights
   // Single UPDATE handles all combinations of optional components
-  console.log("\nStep 5: Computing final menjometre_score (v4 dynamic weights)...");
+  console.log("\nStep 5: Computing final menjometre_score (v5 equal weights)...");
 
   // Reset scores for entities below threshold
   runSQL("Zero below-threshold", `
@@ -289,20 +290,20 @@ function main() {
       OR is_anonymized = true;
   `);
 
-  // Dynamic weight formula: one UPDATE for all combinations
-  // V=0.30, F=0.25, D=0.15, C=0.20 (optional), A=0.10 (optional)
-  runSQL("Dynamic weighted score (v4)", `
+  // Equal weight formula (per IMF/Fazekas CRI standard): 1/N for each active component.
+  // N = 3 (base) + 1 if concurrencia + 1 if accountability
+  runSQL("Equal-weight score (v5)", `
     UPDATE entities SET menjometre_score = ROUND(
       (
-        COALESCE(score_volume, 0) * 0.30
-      + COALESCE(score_frequency, 0) * 0.25
-      + COALESCE(score_dominance, 0) * 0.15
-      + COALESCE(score_concurrencia, 0) * CASE WHEN score_concurrencia IS NOT NULL THEN 0.20 ELSE 0 END
-      + COALESCE(score_accountability, 0) * CASE WHEN score_accountability IS NOT NULL THEN 0.10 ELSE 0 END
+        COALESCE(score_volume, 0)
+      + COALESCE(score_frequency, 0)
+      + COALESCE(score_dominance, 0)
+      + CASE WHEN score_concurrencia IS NOT NULL THEN score_concurrencia ELSE 0 END
+      + CASE WHEN score_accountability IS NOT NULL THEN score_accountability ELSE 0 END
       ) / NULLIF(
-        0.30 + 0.25 + 0.15
-      + CASE WHEN score_concurrencia IS NOT NULL THEN 0.20 ELSE 0 END
-      + CASE WHEN score_accountability IS NOT NULL THEN 0.10 ELSE 0 END
+        3
+      + CASE WHEN score_concurrencia IS NOT NULL THEN 1 ELSE 0 END
+      + CASE WHEN score_accountability IS NOT NULL THEN 1 ELSE 0 END
       , 0)
     ::numeric, 2)
     WHERE (total_grants + COALESCE(total_contracts, 0)) >= 1
@@ -333,7 +334,7 @@ function main() {
   `);
 
   const totalSec = ((Date.now() - t0) / 1000).toFixed(1);
-  console.log(`\n=== Scoring v4 (with Concurrència) Complete in ${totalSec}s ===`);
+  console.log(`\n=== Scoring v5 (equal weights) Complete in ${totalSec}s ===`);
 }
 
 main();
