@@ -3,12 +3,11 @@ import { getRotatingEquivalences } from "@/lib/equivalences";
 import { formatEuros, formatNumber } from "@/lib/utils";
 
 interface MenjometriquesProps {
-  totalAmount: number;
   annualAmount: number;
   entityName: string;
 }
 
-export function Menjometriques({ totalAmount, annualAmount, entityName }: MenjometriquesProps) {
+export function Menjometriques({ annualAmount, entityName }: MenjometriquesProps) {
   const equivalences = getRotatingEquivalences(annualAmount, 3);
 
   if (equivalences.length === 0) return null;
