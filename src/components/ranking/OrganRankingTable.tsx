@@ -2,7 +2,6 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Sparkline } from "@/components/shared/Sparkline";
 import { ECSemaphore } from "@/components/shared/ECSemaphore";
 import { formatEuros } from "@/lib/utils";
 
@@ -30,12 +29,12 @@ interface Props {
 }
 
 const SORTABLE_COLUMNS = [
-  { key: "total_amount", label: "Import", hideOnMobile: false },
-  { key: "total_contracts", label: "Contractes", hideOnMobile: true },
-  { key: "pct_menor", label: "Adj. directa", hideOnMobile: false },
-  { key: "pct_sole_bidder", label: "Sol licitador", hideOnMobile: true },
-  { key: "pct_competitive", label: "Competitiu", hideOnMobile: true },
-  { key: "pct_top5", label: "Concentraci\u00f3", hideOnMobile: true },
+  { key: "total_amount",     label: "Import",        sub: "2015–2025",              hideOnMobile: false },
+  { key: "total_contracts",  label: "Contractes",    sub: "total adjudicats",       hideOnMobile: true  },
+  { key: "pct_menor",        label: "Adj. directa",  sub: "% sobre import total",   hideOnMobile: false },
+  { key: "pct_sole_bidder",  label: "Sol licitador", sub: "% ctr. amb 1 oferta",    hideOnMobile: true  },
+  { key: "pct_competitive",  label: "Competitiu",    sub: "% obert · 2+ licitadors",hideOnMobile: true  },
+  { key: "pct_top5",         label: "Concentració",  sub: "% top-5 beneficiaris",   hideOnMobile: true  },
 ];
 
 const PAGE_SIZE = 50;
@@ -86,19 +85,21 @@ export function OrganRankingTable({ organs, totalCount, currentPage, totalPages,
                   className={`px-3 py-2.5 text-right text-foreground-subtle uppercase tracking-[0.1em] cursor-pointer hover:text-foreground transition-colors whitespace-nowrap ${col.hideOnMobile ? "hidden lg:table-cell" : ""}`}
                   onClick={() => handleSort(col.key)}
                 >
-                  <span className="inline-flex items-center gap-1 justify-end">
-                    {col.label}
-                    {currentSort === col.key && (
-                      <span className="text-primary">
-                        {currentOrder === "desc" ? "\u2193" : "\u2191"}
-                      </span>
-                    )}
+                  <span className="inline-flex flex-col items-end gap-0.5">
+                    <span className="inline-flex items-center gap-1">
+                      {col.label}
+                      {currentSort === col.key && (
+                        <span className="text-primary">
+                          {currentOrder === "desc" ? "\u2193" : "\u2191"}
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-[9px] normal-case tracking-normal text-foreground-subtle/60 font-normal">
+                      {col.sub}
+                    </span>
                   </span>
                 </th>
               ))}
-              <th className="px-3 py-2.5 text-right text-foreground-subtle uppercase tracking-[0.1em] hidden xl:table-cell">
-                Evoluci&oacute;
-              </th>
             </tr>
           </thead>
           <tbody>
@@ -133,30 +134,12 @@ export function OrganRankingTable({ organs, totalCount, currentPage, totalPages,
                 <td className="px-3 py-2.5 text-right tabular-nums text-foreground-muted hidden lg:table-cell">
                   {o.pct_top5?.toFixed(1) ?? "\u2014"}%
                 </td>
-                <td className="px-3 py-2.5 text-right hidden xl:table-cell">
-                  {o.yearly_data && o.yearly_data.length >= 2 ? (() => {
-                    const last = o.yearly_data![o.yearly_data!.length - 1].v;
-                    const first = o.yearly_data![0].v;
-                    const delta = last - first;
-                    const arrow = delta > 5 ? "\u2191" : delta < -5 ? "\u2193" : "\u2192";
-                    return (
-                      <div className="flex items-center justify-end gap-1.5">
-                        <Sparkline data={o.yearly_data!} />
-                        <span className="text-[10px] tabular-nums whitespace-nowrap" style={{
-                          color: last > 50 ? "#E8342E" : last > 20 ? "#D9A825" : "#2D9B52"
-                        }}>
-                          {last.toFixed(0)}% {arrow}
-                        </span>
-                      </div>
-                    );
-                  })() : "\u2014"}
-                </td>
               </tr>
             ))}
 
             {organs.length === 0 && (
               <tr>
-                <td colSpan={10} className="px-3 py-8 text-center text-foreground-subtle">
+                <td colSpan={9} className="px-3 py-8 text-center text-foreground-subtle">
                   Cap organisme trobat
                 </td>
               </tr>
@@ -187,9 +170,6 @@ export function OrganRankingTable({ organs, totalCount, currentPage, totalPages,
                 {" "}adj. directa
               </span>
               <span>{o.total_contracts.toLocaleString("ca-ES")} ctr.</span>
-              {o.yearly_data && o.yearly_data.length >= 2 && (
-                <Sparkline data={o.yearly_data} width={48} height={18} />
-              )}
             </div>
           </div>
         ))}
@@ -229,11 +209,10 @@ export function OrganRankingTable({ organs, totalCount, currentPage, totalPages,
           <div>
             <p className="font-medium text-foreground mb-1">Columnes</p>
             <ul className="space-y-0.5">
-              <li><strong className="text-foreground">Adj. directa</strong> &mdash; % d&apos;import adjudicat via contracte menor (sense competici&oacute;, adjudicaci&oacute; directa)</li>
-              <li><strong className="text-foreground">Sol licitador</strong> &mdash; % de contractes amb un &uacute;nic licitador (compet&egrave;ncia formal sense competidors reals)</li>
-              <li><strong className="text-foreground">Competitiu</strong> &mdash; % de contractes amb procediment obert i 2+ licitadors (compet&egrave;ncia real de mercat)</li>
-              <li><strong className="text-foreground">Concentraci&oacute;</strong> &mdash; % del volum adjudicat als 5 principals beneficiaris</li>
-              <li><strong className="text-foreground">Evoluci&oacute;</strong> &mdash; Tend&egrave;ncia anual del % d&apos;adjudicaci&oacute; directa (2018&ndash;2025)</li>
+              <li><strong className="text-foreground">Adj. directa</strong> &mdash; % de l&apos;import total adjudicat via contracte menor o adjudicaci&oacute; directa (sense licitaci&oacute;)</li>
+              <li><strong className="text-foreground">Sol licitador</strong> &mdash; % de contractes amb una &uacute;nica oferta presentada (compet&egrave;ncia formal, sense rivals reals)</li>
+              <li><strong className="text-foreground">Competitiu</strong> &mdash; % de contractes amb procediment obert i 2 o m&eacute;s licitadors (compet&egrave;ncia real de mercat)</li>
+              <li><strong className="text-foreground">Concentraci&oacute;</strong> &mdash; % del volum total adjudicat als 5 principals beneficiaris de l&apos;organisme</li>
             </ul>
           </div>
           <div>
