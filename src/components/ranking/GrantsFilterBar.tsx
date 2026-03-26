@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
 
 interface FilterOption {
   value: string;
@@ -26,9 +27,12 @@ export function GrantsFilterBar({ finalitats, departments, typeOptions }: Grants
   const activeType = searchParams.get("type") ?? "";
   const activeFinalitat = searchParams.get("finalitat") ?? "";
   const activeDepartment = searchParams.get("department") ?? "";
+  const activeQuery = searchParams.get("q") ?? "";
   const showAccountability = searchParams.get("accountability") === "1";
   const hasKeywordFilters = !!(activeFinalitat || activeDepartment);
-  const hasFilters = !!(activeType || hasKeywordFilters || showAccountability);
+  const hasFilters = !!(activeType || hasKeywordFilters || showAccountability || activeQuery);
+
+  const [searchInput, setSearchInput] = useState(activeQuery);
 
   function setParams(updates: Record<string, string | null>) {
     const params = new URLSearchParams(searchParams.toString());
@@ -70,9 +74,34 @@ export function GrantsFilterBar({ finalitats, departments, typeOptions }: Grants
     setParams({ [key]: null });
   }
 
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setParams({ q: searchInput.trim() || null });
+  }
+
   return (
     <div className="glass-subtle p-4 mb-4 glass-in">
       <div className="flex flex-wrap items-center gap-3">
+        {/* Search input */}
+        <form onSubmit={handleSearchSubmit} className="flex items-center gap-1.5">
+          <label htmlFor="filter-search-grants" className="text-xs uppercase tracking-[0.1em] text-foreground-subtle whitespace-nowrap">
+            Cerca
+          </label>
+          <input
+            id="filter-search-grants"
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            onBlur={() => {
+              if (searchInput.trim() !== activeQuery) {
+                setParams({ q: searchInput.trim() || null });
+              }
+            }}
+            placeholder="Nom o CIF..."
+            className="glass-pill px-3 py-1.5 text-xs bg-transparent placeholder:text-foreground-subtle w-40 sm:w-52"
+          />
+        </form>
+
         {/* Type dropdown */}
         <div className="flex items-center gap-2">
           <label htmlFor="filter-type" className="text-xs uppercase tracking-[0.1em] text-foreground-subtle whitespace-nowrap">
@@ -172,6 +201,15 @@ export function GrantsFilterBar({ finalitats, departments, typeOptions }: Grants
               className="glass-pill px-2.5 py-1 text-xs text-primary inline-flex items-center gap-1.5 hover:bg-white/60 transition-colors"
             >
               {activeDepartment}
+              <span className="text-foreground-subtle hover:text-foreground">&times;</span>
+            </button>
+          )}
+          {activeQuery && (
+            <button
+              onClick={() => { setSearchInput(""); clearFilter("q"); }}
+              className="glass-pill px-2.5 py-1 text-xs text-primary inline-flex items-center gap-1.5 hover:bg-white/60 transition-colors"
+            >
+              &ldquo;{activeQuery}&rdquo;
               <span className="text-foreground-subtle hover:text-foreground">&times;</span>
             </button>
           )}
