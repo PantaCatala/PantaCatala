@@ -76,7 +76,9 @@ export async function POST(request: NextRequest) {
     `**Categoria:** ${categoryLabels[category]}`,
     "",
     "**Descripció:**",
-    cleanDescription,
+    "```",
+    cleanDescription.replace(/`/g, "'"),
+    "```",
   ];
 
   // Create GitLab Issue
