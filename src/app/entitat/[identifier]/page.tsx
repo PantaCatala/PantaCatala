@@ -240,7 +240,7 @@ async function getEntityData(
       .order("year", { ascending: true }),
     supabase
       .from("entity_connections")
-      .select("id, connection_type, detail, strength, related_entity_id")
+      .select("id, connection_type, detail, strength, related_entity_id, is_institutional")
       .eq("entity_id", entity.id)
       .order("strength", { ascending: false })
       .limit(50),
@@ -293,7 +293,7 @@ async function getEntityData(
     const entityMap = new Map((relatedEntities ?? []).map((e: { id: string; slug: string; name: string; cif: string | null; menjometre_score: number; total_public_funds: number }) => [e.id, e]));
 
     connections = rawConnections
-      .map((c: { id: string; connection_type: string; detail: string; strength: number; related_entity_id: string }) => {
+      .map((c: { id: string; connection_type: string; detail: string; strength: number; related_entity_id: string; is_institutional: boolean }) => {
         const related = entityMap.get(c.related_entity_id);
         if (!related) return null;
         return {
@@ -301,6 +301,7 @@ async function getEntityData(
           connection_type: c.connection_type,
           detail: c.detail,
           strength: c.strength,
+          is_institutional: c.is_institutional ?? false,
           related_entity: {
             slug: related.slug,
             name: related.name,
