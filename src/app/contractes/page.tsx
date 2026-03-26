@@ -4,6 +4,8 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { ContractsRankingTable } from "@/components/ranking/ContractsRankingTable";
+import { OrganRankingTable } from "@/components/ranking/OrganRankingTable";
+import type { OrganRow } from "@/components/ranking/OrganRankingTable";
 import { AggregateYearlyChart } from "@/components/charts/AggregateYearlyChart";
 import { CategoryYearlyChart } from "@/components/ranking/CategoryYearlyChart";
 import { ContractsFilterBar } from "@/components/ranking/ContractsFilterBar";
@@ -47,6 +49,8 @@ interface Props {
     type?: string;
     organ?: string;
     procedure?: string;
+    vista?: string;
+    semaphore?: string;
   }>;
 }
 
@@ -176,8 +180,41 @@ async function getContractsFilterOptions() {
   };
 }
 
+async function getOrganRankingData(params: Awaited<Props["searchParams"]>) {
+  const supabase = createServerClient();
+  const page = parseInt(params.page ?? "1", 10);
+  const sort = params.sort ?? "total_amount";
+  const order = params.order ?? "desc";
+  const offset = (page - 1) * PAGE_SIZE;
+
+  const { data, error } = await supabase.rpc("search_organ_ranking", {
+    p_search: params.q || null,
+    p_semaphore: params.semaphore || null,
+    p_sort: sort,
+    p_order: order,
+    p_limit: PAGE_SIZE,
+    p_offset: offset,
+  });
+
+  if (error) {
+    console.error("Organ ranking error:", error);
+    return { organs: [] as OrganRow[], totalCount: 0, page, totalPages: 0 };
+  }
+
+  const rows = (data ?? []) as OrganRow[];
+  const totalCount = rows.length > 0 ? Number(rows[0].total_count) : 0;
+
+  return {
+    organs: rows,
+    totalCount,
+    page,
+    totalPages: Math.ceil(totalCount / PAGE_SIZE),
+  };
+}
+
 export default async function ContractesPage({ searchParams }: Props) {
   const params = await searchParams;
+  const vista = params.vista ?? "beneficiaris";
   const activeType = params.type ?? "";
   const hasKeywordFilter = !!(params.organ || params.procedure);
   const supabase = createServerClient();
@@ -190,15 +227,21 @@ export default async function ContractesPage({ searchParams }: Props) {
   };
   const rpcType = contractTypeMap[activeType] ?? null;
 
-  const [ranking, yearlyResult, contractsFilters] = await Promise.all([
-    hasKeywordFilter ? getFilteredContractsRankingData(params) : getContractsRankingData(params),
-    // Chart always uses type-based data, never keyword-filtered
+  // Conditional data fetching based on vista
+  const isAtorgants = vista === "atorgants";
+
+  const [ranking, organRanking, yearlyResult, contractsFilters, organStats] = await Promise.all([
+    !isAtorgants ? (hasKeywordFilter ? getFilteredContractsRankingData(params) : getContractsRankingData(params)) : Promise.resolve({ entities: [], totalCount: 0, page: 1, totalPages: 0 }),
+    isAtorgants ? getOrganRankingData(params) : Promise.resolve({ organs: [] as OrganRow[], totalCount: 0, page: 1, totalPages: 0 }),
     supabase.rpc("get_contract_yearly_totals", { p_contract_type: rpcType }),
     getContractsFilterOptions(),
+    isAtorgants ? supabase.rpc("get_organ_global_stats") : Promise.resolve({ data: null }),
   ]);
 
   const rankingData = ranking;
+  const organData = organRanking;
   const yearlyTotals = yearlyResult.data;
+  const globalOrganStats = organStats.data as { total_organs: number; total_red: number; total_amber: number; total_green: number; avg_pct_menor: number; total_contract_amount: number } | null;
 
   // Chart data: always global or by type
   const contractYearlyData = ((yearlyTotals ?? []) as { year: number; contract_amount: number }[]).map((r) => ({
@@ -222,8 +265,19 @@ export default async function ContractesPage({ searchParams }: Props) {
             Contractes públics
           </h1>
           <p className="text-foreground-muted text-sm mt-1">
-            {rankingData.totalCount.toLocaleString("ca-ES")} adjudicataris
-            {hasKeywordFilter ? " coincidents" : ""} · Dades acumulades
+            {isAtorgants ? (
+              <>
+                {organData.totalCount.toLocaleString("ca-ES")} organismes contractants
+                {globalOrganStats && (
+                  <> · <span className="text-red-600 font-medium">{globalOrganStats.total_red}</span> en vermell CE</>
+                )}
+              </>
+            ) : (
+              <>
+                {rankingData.totalCount.toLocaleString("ca-ES")} adjudicataris
+                {hasKeywordFilter ? " coincidents" : ""} · Dades acumulades
+              </>
+            )}
           </p>
         </div>
 
@@ -245,22 +299,35 @@ export default async function ContractesPage({ searchParams }: Props) {
           </Link>
         </div>
 
-        {/* Unified filter bar */}
+        {/* Unified filter bar with vista toggle */}
         <ContractsFilterBar
           organs={contractsFilters.organs}
           procedures={contractsFilters.procedures}
           typeOptions={CONTRACT_TYPE_TABS}
+          vista={vista}
         />
 
-        <ContractsRankingTable
-          entities={rankingData.entities}
-          totalCount={rankingData.totalCount}
-          currentPage={rankingData.page}
-          totalPages={rankingData.totalPages}
-          currentSort={params.sort ?? "total_contract_amount"}
-          currentOrder={"desc"}
-          currentQuery={params.q ?? ""}
-        />
+        {/* Table: switches based on active vista */}
+        {isAtorgants ? (
+          <OrganRankingTable
+            organs={organData.organs}
+            totalCount={organData.totalCount}
+            currentPage={organData.page}
+            totalPages={organData.totalPages}
+            currentSort={params.sort ?? "total_amount"}
+            currentOrder={params.order ?? "desc"}
+          />
+        ) : (
+          <ContractsRankingTable
+            entities={rankingData.entities}
+            totalCount={rankingData.totalCount}
+            currentPage={rankingData.page}
+            totalPages={rankingData.totalPages}
+            currentSort={params.sort ?? "total_contract_amount"}
+            currentOrder={"desc"}
+            currentQuery={params.q ?? ""}
+          />
+        )}
       </main>
 
       <Footer />
