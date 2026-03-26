@@ -25,9 +25,9 @@ interface Props {
 // scoreColor imported from @/lib/budget-utils
 
 function scoreLabel(score: number): string {
-  if (score < 25) return "Eficient";
-  if (score < 50) return "Proporcional";
-  if (score < 75) return "Ineficient";
+  if (score < 25) return "Millora";
+  if (score < 50) return "Estable";
+  if (score < 75) return "Empitjora";
   return "Alerta";
 }
 
@@ -93,7 +93,7 @@ export function MobileBudgetAccordion({ departments, grandTotal, selectedYear }:
                 {eff && (
                   <div className="pt-2 border-t border-foreground/5">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-[10px] text-foreground-subtle uppercase tracking-wider">Eficiència</span>
+                      <span className="text-[10px] text-foreground-subtle uppercase tracking-wider">Rendiment</span>
                       <span className="text-[9px] px-1.5 py-0.5 rounded-full font-medium" style={{ backgroundColor: `${scoreColor(eff.score)}15`, color: scoreColor(eff.score) }}>
                         {scoreLabel(eff.score)} ({eff.score}/100)
                       </span>

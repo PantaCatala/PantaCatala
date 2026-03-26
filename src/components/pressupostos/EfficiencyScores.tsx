@@ -31,23 +31,65 @@ export function EfficiencyScores({ scores, costTimeSeries, metricTimeSeries }: P
 
   if (scores.length === 0) return null;
 
+  // ── Headline metric: budget-weighted annual loss of purchasing power ──
+  const totalBudget = scores.reduce((s, d) => s + d.cost_nominal_current, 0);
+  let weightedAnnualRate = 0;
+  for (const s of scores) {
+    const years = s.year_current - s.year_base;
+    if (years <= 0) continue;
+    // Annual rate of inefficiency change (positive = losing purchasing power)
+    const annualIneff = Math.pow(s.inefficiency, 1 / years) - 1;
+    weightedAnnualRate += (s.cost_nominal_current / totalBudget) * annualIneff;
+  }
+  const headlinePct = Math.abs(weightedAnnualRate * 100);
+  const isOverallLoss = weightedAnnualRate > 0;
+  // Count improving vs worsening departments
+  const improving = scores.filter(s => s.inefficiency < 1).length;
+  const worsening = scores.filter(s => s.inefficiency > 1.05).length;
+
   return (
     <div className="space-y-3" data-testid="efficiency-scores">
       <div className="mb-4">
-        <h2 className="text-base font-heading">Què compra cada euro?</h2>
-        <div className="glass-subtle p-4 rounded-lg mt-2 text-[13px] text-foreground-muted leading-relaxed space-y-1.5">
-          <p>
-            Comparem l&apos;evolució del <strong className="text-foreground">cost real</strong> de cada departament (descomptant la inflació mitjançant l&apos;<a href="https://www.ine.es/jaxiT3/Tabla.htm?t=22350" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">IPC Catalunya de l&apos;INE</a>) amb els <strong className="text-foreground">indicadors de servei que publica la pròpia Generalitat</strong> al <a href="https://analisi.transparenciacatalunya.cat" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">Portal de dades obertes de Catalunya</a>.
-          </p>
-          <p className="text-foreground-subtle">
-            Si el cost puja però el servei no millora proporcionalment, cada euro públic compra menys servei. Les causes poden ser múltiples: canvis de model de gestió, inflació sectorial, variacions demogràfiques, o ineficiències. Aquesta anàlisi no determina la causa — exposa la dada.
-          </p>
-          <p className="text-[11px] text-foreground-subtle">
-            Cost deflactat per IPC Catalunya (INE). La inflació sectorial (sanitat, seguretat) pot diferir de l&apos;IPC general.
-            Cada departament es compara amb si mateix en el temps — les comparacions entre departaments no són vàlides perquè els períodes i indicadors difereixen.
-            Metodologia: agregació de mètriques normalitzades (<a href="https://www.oecd.org/en/publications/handbook-on-constructing-composite-indicators-methodology-and-user-guide_9789264043466-en.html" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">OECD Handbook on Composite Indicators, 2008</a>).
-          </p>
+        <h2 className="text-base font-heading">Rendiment de l&apos;euro públic</h2>
+
+        {/* ── "LA FRASE" — the screenshot-worthy headline ── */}
+        <div className="glass p-6 sm:p-8 rounded-xl mt-3 text-center">
+          <div className={`text-5xl sm:text-7xl font-heading tabular-nums leading-none tracking-tight ${isOverallLoss ? "text-[#E8342E]" : "text-[#059669]"}`}>
+            {isOverallLoss ? "−" : "+"}{headlinePct.toFixed(1).replace(".", ",")}%
+          </div>
+          <div className="text-base sm:text-lg text-foreground mt-3 font-medium leading-snug max-w-md mx-auto">
+            {isOverallLoss
+              ? <>Cada any, cada euro públic compra un <strong>{headlinePct.toFixed(1).replace(".", ",")}%</strong> menys de servei</>
+              : <>Cada any, cada euro públic compra un <strong>{headlinePct.toFixed(1).replace(".", ",")}%</strong> més de servei</>
+            }
+          </div>
+          <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 mt-4 text-sm text-foreground-muted">
+            {worsening > 0 && <span><span className="text-[#E8342E] font-semibold">{worsening}</span> departaments empitjoren</span>}
+            {improving > 0 && <span><span className="text-[#059669] font-semibold">{improving}</span> {improving === 1 ? "millora" : "milloren"}</span>}
+          </div>
+          <div className="text-xs text-foreground-subtle mt-2">
+            Ponderat per pressupost · {scores.length} departaments analitzats
+          </div>
         </div>
+
+        <details className="mt-3">
+          <summary className="text-[13px] text-foreground-muted cursor-pointer hover:text-foreground transition-colors">
+            Com es calcula?
+          </summary>
+          <div className="glass-subtle p-4 rounded-lg mt-2 text-[13px] text-foreground-muted leading-relaxed space-y-1.5">
+            <p>
+              Comparem l&apos;evolució del <strong className="text-foreground">cost real</strong> de cada departament (descomptant la inflació mitjançant l&apos;<a href="https://www.ine.es/jaxiT3/Tabla.htm?t=22350" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">IPC Catalunya de l&apos;INE</a>) amb els <strong className="text-foreground">indicadors de servei que publica la pròpia Generalitat</strong> al <a href="https://analisi.transparenciacatalunya.cat" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">Portal de dades obertes de Catalunya</a>.
+            </p>
+            <p className="text-foreground-subtle">
+              Si el cost puja però el servei no millora proporcionalment, cada euro públic compra menys servei. Les causes poden ser múltiples: canvis de model de gestió, inflació sectorial, variacions demogràfiques, o ineficiències. Aquesta anàlisi no determina la causa — exposa la dada.
+            </p>
+            <p className="text-[11px] text-foreground-subtle">
+              Cost deflactat per IPC Catalunya (INE). La inflació sectorial (sanitat, seguretat) pot diferir de l&apos;IPC general.
+              Cada departament es compara amb si mateix en el temps — les comparacions entre departaments no són vàlides perquè els períodes i indicadors difereixen.
+              Metodologia: agregació de mètriques normalitzades (<a href="https://www.oecd.org/en/publications/handbook-on-constructing-composite-indicators-methodology-and-user-guide_9789264043466-en.html" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">OECD Handbook on Composite Indicators, 2008</a>).
+            </p>
+          </div>
+        </details>
       </div>
 
       {scores.map((s) => {
@@ -91,7 +133,7 @@ export function EfficiencyScores({ scores, costTimeSeries, metricTimeSeries }: P
 
             {/* Summary: annual rates, directly comparable */}
             <p className="text-[15px] text-foreground mt-2 font-medium leading-snug">
-              Cost: <span className="text-[#E8342E]">{costAnnualFmt}%/any</span> · Servei: <span className={improvAnnual >= 0 ? "text-[#059669]" : "text-[#E8342E]"}>{improvAnnualFmt}%/any</span>
+              Cost: <span className={costAnnual <= 0 ? "text-[#059669]" : "text-[#E8342E]"}>{costAnnualFmt}%/any</span> · Servei: <span className={improvAnnual >= 0 ? "text-[#059669]" : "text-[#E8342E]"}>{improvAnnualFmt}%/any</span>
             </p>
             <p className="text-[12px] text-foreground-subtle mt-0.5">
               {s.year_base}–{s.year_current} ({years} {years === 1 ? "any" : "anys"})
