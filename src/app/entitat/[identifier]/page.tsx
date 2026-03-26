@@ -240,7 +240,7 @@ async function getEntityData(
       .order("year", { ascending: true }),
     supabase
       .from("entity_connections")
-      .select("id, connection_type, detail, strength, related_entity_id")
+      .select("id, connection_type, detail, strength, related_entity_id, is_institutional")
       .eq("entity_id", entity.id)
       .order("strength", { ascending: false })
       .limit(50),
@@ -293,7 +293,7 @@ async function getEntityData(
     const entityMap = new Map((relatedEntities ?? []).map((e: { id: string; slug: string; name: string; cif: string | null; menjometre_score: number; total_public_funds: number }) => [e.id, e]));
 
     connections = rawConnections
-      .map((c: { id: string; connection_type: string; detail: string; strength: number; related_entity_id: string }) => {
+      .map((c: { id: string; connection_type: string; detail: string; strength: number; related_entity_id: string; is_institutional: boolean }) => {
         const related = entityMap.get(c.related_entity_id);
         if (!related) return null;
         return {
@@ -301,6 +301,7 @@ async function getEntityData(
           connection_type: c.connection_type,
           detail: c.detail,
           strength: c.strength,
+          is_institutional: c.is_institutional ?? false,
           related_entity: {
             slug: related.slug,
             name: related.name,
@@ -486,9 +487,20 @@ export default async function EntityPage({ params, searchParams }: Props) {
 
   const hasContracts = entity.total_contracts > 0;
   const totalFunds = hasContracts ? (entity.total_public_funds || entity.total_amount) : entity.total_amount;
-  const periodStart = Math.max(entity.first_grant_year ?? 2016, (entity.last_grant_year ?? 2026) - 4);
-  const periodEnd = entity.last_grant_year ?? 2026;
-  const numYears = Math.max(1, (entity.last_grant_year ?? periodEnd) - (entity.first_grant_year ?? periodStart) + 1);
+  // Use earliest/latest year across both grants AND contracts for period calculation
+  const firstYear = Math.min(
+    entity.first_grant_year ?? Infinity,
+    entity.first_contract_year ?? Infinity
+  );
+  const lastYear = Math.max(
+    entity.last_grant_year ?? 0,
+    entity.last_contract_year ?? 0
+  );
+  const effectiveFirst = firstYear === Infinity ? 2016 : firstYear;
+  const effectiveLast = lastYear === 0 ? 2026 : lastYear;
+  const periodStart = Math.max(effectiveFirst, effectiveLast - 4);
+  const periodEnd = effectiveLast;
+  const numYears = Math.max(1, periodEnd - periodStart + 1);
   const annualAmount = Math.round(totalFunds / numYears);
   const periodLabel = `${periodStart}–${periodEnd}`;
   const breakdownParts = [`${formatEuros(entity.total_amount)} subvencions`];
@@ -541,15 +553,32 @@ export default async function EntityPage({ params, searchParams }: Props) {
         {/* 1. Entity Header */}
         <EntityHeader entity={entity} />
 
-        {/* 2. HighlightStrip — sole-source alert */}
-        <HighlightStrip entity={entity} />
+        {/* 2. HighlightStrip — sole-source alert (only for scored entities) */}
+        {entity.menjometre_score > 0 && <HighlightStrip entity={entity} />}
 
-        {/* 3. Menjometriques (equivalencies) */}
-        <Menjometriques
-          totalAmount={totalFunds}
-          annualAmount={annualAmount}
-          entityName={entity.name}
-        />
+        {/* 3. Menjometriques (equivalencies) or no-score disclaimer */}
+        {entity.menjometre_score ? (
+          <Menjometriques
+            annualAmount={annualAmount}
+            entityName={entity.name}
+          />
+        ) : (
+          <div className="glass p-5 sm:p-6 glass-in border-l-4 border-foreground-subtle/30" style={{ animationDelay: "0.1s" }}>
+            <div className="flex items-start gap-3">
+              <svg className="w-5 h-5 mt-0.5 shrink-0 text-foreground-subtle" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clipRule="evenodd" />
+              </svg>
+              <div>
+                <p className="text-sm font-medium leading-snug mb-1">
+                  Aquesta entitat no té Score
+                </p>
+                <p className="text-xs text-foreground-muted leading-relaxed">
+                  Ha rebut {formatEuros(totalFunds)} en fons públics — una quantitat molt petita que no compleix el llindar mínim (25.000&nbsp;€) per calcular la puntuació Menjòmetre. La seva fitxa apareix per transparència, però el volum rebut no és significant en termes estadístics.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* 4. ShareButtons — after emotional peak */}
         <div className="flex items-center gap-3">
@@ -769,7 +798,6 @@ export default async function EntityPage({ params, searchParams }: Props) {
                 entityName={entity.name}
                 totalAmount={totalFunds}
                 score={entity.menjometre_score}
-                topEquivalence={topEquivalence}
               />
             </div>
             <p className="text-xs text-foreground-subtle">
