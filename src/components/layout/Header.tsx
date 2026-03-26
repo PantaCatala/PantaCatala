@@ -8,7 +8,6 @@ import { SearchAutocomplete } from "@/components/SearchAutocomplete";
 const NAV_LINKS = [
   { href: "/subvencions", label: "Subvencions" },
   { href: "/contractes", label: "Contractes" },
-  { href: "/pressupostos", label: "Pressupostos" },
   { href: "/xarxa", label: "Xarxa" },
   { href: "/metodologia", label: "Metodologia" },
 ];
