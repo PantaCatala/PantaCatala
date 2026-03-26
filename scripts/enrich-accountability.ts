@@ -40,11 +40,13 @@ function runSQL(sql: string): string {
 
 function escSql(val: string | null): string {
   if (val === null) return "NULL";
-  return `'${val.replace(/'/g, "''")}'`;
+  // Strip null bytes (prevents escaping bypass), then escape single quotes
+  const sanitized = val.replace(/\0/g, "");
+  return `'${sanitized.replace(/'/g, "''")}'`;
 }
 
 function clampPct(val: number | null): number | null {
-  if (val === null) return null;
+  if (val === null || isNaN(val)) return null;
   return Math.min(200, Math.max(0, Math.round(val * 100) / 100));
 }
 
@@ -94,10 +96,14 @@ async function fetchSodaAll<T>(
     const params = new URLSearchParams();
     params.set("$limit", String(BATCH_SIZE));
     params.set("$offset", String(offset));
-    if (!group) params.set("$order", ":id");
+    if (group) {
+      params.set("$group", group);
+      params.set("$order", group); // order by group columns for stable pagination
+    } else {
+      params.set("$order", ":id");
+    }
     if (where) params.set("$where", where);
     if (select) params.set("$select", select);
-    if (group) params.set("$group", group);
 
     const url = `${endpoint}?${params.toString()}`;
     let res: Response | null = null;
@@ -227,8 +233,6 @@ async function main() {
     }
   }
   console.log(`  CIF→id_entitat mappings: ${cifToIdEntitat.size.toLocaleString()}`);
-
-  const registeredCifs = new Set(cifToIdEntitat.keys());
 
   // Build obligated CIF sets: DUP associations + fundacions
   const dupCifs = new Set<string>();
@@ -425,7 +429,7 @@ async function main() {
     else groupCounts.g4++;
 
     // Registry status
-    const inRegistry = registeredCifs.has(cif) || entity.in_official_registry === true;
+    const inRegistry = cifToIdEntitat.has(cif) || entity.in_official_registry === true;
 
     // ── Compute financial data (PGC only — for display, not scoring) ──
     const accountData = idEntitat ? accountsByEntity.get(idEntitat) : undefined;
@@ -515,9 +519,11 @@ async function main() {
       }
 
       // Signal 3: Filing coverage (25%)
+      // Cap rangeStart to 2014 — REJC dataset begins ~2014, penalizing earlier years is unfair
+      const REJC_EARLIEST_YEAR = 2014;
       let signalFilingCoverage = 0;
       if (accountYears.length > 0 && entity.first_grant_year && entity.last_grant_year) {
-        const rangeStart = entity.first_grant_year;
+        const rangeStart = Math.max(entity.first_grant_year, REJC_EARLIEST_YEAR);
         const rangeEnd = entity.last_grant_year;
         const activeYears = rangeEnd - rangeStart + 1;
         if (activeYears > 0) {
@@ -560,6 +566,8 @@ async function main() {
       accountabilityRatio = totalWeight > 0
         ? Math.round((weightedSum / totalWeight) * 100) / 100
         : 0;
+      // Invert: high accountabilityRatio = transparent (good) → low score_accountability
+      // This keeps score_accountability consistent with other components where high = red flag
       scoreAccountability = Math.round((100 - accountabilityRatio) * 100) / 100;
     }
 
@@ -595,11 +603,6 @@ async function main() {
   if (isDryRun) {
     console.log("\n=== DRY RUN DIAGNOSTICS ===");
 
-    // Files accounts flips
-    const flippedTrue = updates.filter(u => {
-      const old = entityById.get(u.id);
-      return old && !old.in_official_registry && u.files_accounts; // rough proxy
-    });
     const scored = updates.filter(u => u.score_accountability !== null);
     const nulled = updates.filter(u => u.score_accountability === null);
     const hadScoreBefore = updates.filter(u => {
