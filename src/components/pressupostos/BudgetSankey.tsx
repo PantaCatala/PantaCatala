@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { formatEuros } from "@/lib/utils";
-import type { SankeyFlowRow } from "@/lib/pressupostos-data";
-
-// ── Constants (inlined per code-simplicity review) ────────────────────
+import { MobileBudgetAccordion } from "./MobileBudgetAccordion";
+import type { SankeyFlowRow } from "@/lib/budget-sankey-data";
+import type { DeptEfficiencyScore } from "@/lib/efficiency-scores";
+import { shortDeptName, DEPT_COLORS, scoreColor } from "@/lib/budget-utils";
 
 const CHAPTER_COLORS: Record<string, string> = {
   "Transferències corrents": "#E8342E",
@@ -27,65 +28,23 @@ const CHAPTER_ORDER = [
   "Actius financers",
 ];
 
+// DEPT_COLORS imported from @/lib/budget-utils
+
 const TOP_N_DEPTS = 10;
 
-// ── Types ─────────────────────────────────────────────────────────────
-
-interface ChapterNode {
-  name: string;
-  total: number;
-  color: string;
-  y: number;
-  h: number;
-}
-
-interface DeptNode {
-  name: string;
-  total: number;
-  y: number;
-  h: number;
-}
-
-interface Flow {
-  chapterIdx: number;
-  deptIdx: number;
-  value: number;
-  color: string;
-  sourceY: number;
-  sourceH: number;
-  targetY: number;
-  targetH: number;
-}
+interface ChapterNode { name: string; total: number; color: string; y: number; h: number; }
+interface DeptNode { name: string; total: number; y: number; h: number; }
+interface Flow { chapterIdx: number; deptIdx: number; value: number; color: string; sourceY: number; sourceH: number; targetY: number; targetH: number; }
 
 interface Props {
   flows: SankeyFlowRow[];
+  sparklines: Record<string, number[]>; // pre-computed server-side, not allFlows
   selectedYear: number;
+  efficiencyScores?: DeptEfficiencyScore[];
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────
-
-function shortDeptName(name: string): string {
-  return name
-    .replace("Educació i Formació Professional", "Educació")
-    .replace("Particip. Ens Locals de Cat. Ing.Estat", "Ens Locals*")
-    .replace("Territori, Habitatge i Transició Ecol.", "Territori")
-    .replace("Interior i Seguretat Pública", "Interior")
-    .replace("Recerca i Universitats", "Recerca")
-    .replace("Justícia i Qualitat Democràtica", "Justícia")
-    .replace("Agricultura, Ramaderia, Pesca i Aliment.", "Agricultura")
-    .replace("Unió Europea i Acció Exterior", "Exterior")
-    .replace("Despeses de Diversos Departaments", "Diversos Dpts.")
-    .replace("Empresa i Treball", "Empresa")
-    .replace("Drets Socials i Inclusió", "Drets Socials")
-    .replace("Economia i Finances", "Economia")
-    .replace("Igualtat i Feminisme", "Igualtat")
-    .replace("Política Lingüística", "Política Ling.")
-    // Historical department names
-    .replace("Ensenyament", "Educació")
-    .replace("Benestar Social i Família", "Drets Socials")
-    .replace("Treball, Afers Socials i Famílies", "Drets Socials")
-    .replace("Economia i Coneixement", "Economia");
-}
+// shortDeptName imported from @/lib/budget-utils
+// Note: Sankey adds "*" to "Ens Locals" in the display, not in shortDeptName
 
 function fmtBillions(n: number): string {
   const m = n / 1e6;
@@ -95,92 +54,72 @@ function fmtBillions(n: number): string {
   return `${m.toFixed(1).replace(".", ",")} M €`;
 }
 
-// ── Component ─────────────────────────────────────────────────────────
+// scoreColor imported from @/lib/budget-utils
 
-export function BudgetSankey({ flows, selectedYear }: Props) {
+export function BudgetSankey({ flows, sparklines, selectedYear, efficiencyScores = [] }: Props) {
   const [hoveredChapter, setHoveredChapter] = useState<string | null>(null);
   const [hoveredDept, setHoveredDept] = useState<string | null>(null);
 
-  // ── Data processing ───────────────────────────────────────────────
-
-  // Aggregate by chapter group
   const chapterTotals = new Map<string, number>();
-  for (const f of flows) {
-    chapterTotals.set(f.chapter_group, (chapterTotals.get(f.chapter_group) ?? 0) + f.total);
-  }
+  for (const f of flows) chapterTotals.set(f.chapter_group, (chapterTotals.get(f.chapter_group) ?? 0) + f.total);
 
-  // Aggregate by department
   const deptTotals = new Map<string, number>();
-  for (const f of flows) {
-    const name = shortDeptName(f.department);
-    deptTotals.set(name, (deptTotals.get(name) ?? 0) + f.total);
-  }
+  for (const f of flows) { const name = shortDeptName(f.department); deptTotals.set(name, (deptTotals.get(name) ?? 0) + f.total); }
 
-  // Sort departments, top N + Altres
   const sortedDepts = [...deptTotals.entries()].sort((a, b) => b[1] - a[1]);
   const topDepts = sortedDepts.slice(0, TOP_N_DEPTS);
   const otherDepts = sortedDepts.slice(TOP_N_DEPTS);
   const othersTotal = otherDepts.reduce((s, [, v]) => s + v, 0);
-  if (othersTotal > 0) {
-    topDepts.push([`Altres (${otherDepts.length})`, othersTotal]);
-  }
+  if (othersTotal > 0) topDepts.push([`Altres (${otherDepts.length})`, othersTotal]);
 
-  // Filter chapters to ordered list
-  const chapters = CHAPTER_ORDER
-    .filter(ch => (chapterTotals.get(ch) ?? 0) > 0)
-    .map(ch => ({ name: ch, total: chapterTotals.get(ch)!, color: CHAPTER_COLORS[ch] ?? "#9CA3AF" }));
-
+  const chapters = CHAPTER_ORDER.filter(ch => (chapterTotals.get(ch) ?? 0) > 0).map(ch => ({ name: ch, total: chapterTotals.get(ch)!, color: CHAPTER_COLORS[ch] ?? "#9CA3AF" }));
   const grandTotal = chapters.reduce((s, ch) => s + ch.total, 0);
   if (grandTotal === 0) return null;
 
-  // ── SVG layout (desktop) ──────────────────────────────────────────
+  const effMap = new Map<string, DeptEfficiencyScore>();
+  for (const s of efficiencyScores) { effMap.set(s.department, s); if (s.department === "CCMA (TV3)") effMap.set("CCMA", s); }
 
-  const svgW = 800, svgH = 480;
-  const nodeW = 14;
+  // Chapter breakdown per dept for mobile
+  const flowAgg = new Map<string, Map<string, number>>();
+  for (const f of flows) {
+    const dept = shortDeptName(f.department);
+    const finalDept = topDepts.some(([n]) => n === dept) ? dept : `Altres (${otherDepts.length})`;
+    if (!flowAgg.has(finalDept)) flowAgg.set(finalDept, new Map());
+    const m = flowAgg.get(finalDept)!;
+    m.set(f.chapter_group, (m.get(f.chapter_group) ?? 0) + f.total);
+  }
+
+  const mobileDepts = topDepts.map(([name, total], i) => ({
+    name, total,
+    pct: Math.round(total / grandTotal * 100),
+    color: DEPT_COLORS[i] ?? "#9CA3AF",
+    sparklineValues: sparklines[name.replace("*", "")] ?? [],
+    chapters: [...(flowAgg.get(name) ?? new Map()).entries()].map(([n, t]) => ({ name: n, total: t })),
+    efficiencyScore: effMap.get(name.replace("*", "").replace("Ens Locals", "")),
+  }));
+
+  // SVG layout
+  const svgW = 800, svgH = 480, nodeW = 14;
   const leftX = 0, rightX = svgW - nodeW;
-  const labelLeftX = nodeW + 6;
-  const labelRightX = rightX - 6;
+  const labelLeftX = nodeW + 6, labelRightX = rightX - 6;
   const gap = 6;
   const usableH = svgH - gap * (Math.max(chapters.length, topDepts.length) - 1);
 
-  // Position chapter nodes (left)
   let cumY = 0;
-  const chapterNodes: ChapterNode[] = chapters.map(ch => {
-    const h = Math.max((ch.total / grandTotal) * usableH, 3);
-    const node: ChapterNode = { ...ch, y: cumY, h };
-    cumY += h + gap;
-    return node;
-  });
-
-  // Position department nodes (right)
+  const chapterNodes: ChapterNode[] = chapters.map(ch => { const h = Math.max((ch.total / grandTotal) * usableH, 3); const node = { ...ch, y: cumY, h }; cumY += h + gap; return node; });
   cumY = 0;
-  const deptNodes: DeptNode[] = topDepts.map(([name, total]) => {
-    const h = Math.max((total / grandTotal) * usableH, 3);
-    const node: DeptNode = { name, total, y: cumY, h };
-    cumY += h + gap;
-    return node;
-  });
+  const deptNodes: DeptNode[] = topDepts.map(([name, total]) => { const h = Math.max((total / grandTotal) * usableH, 3); const node = { name, total, y: cumY, h }; cumY += h + gap; return node; });
 
-  // Build flows: for each (chapter, dept) pair
   const flowPairs: Flow[] = [];
-
-  // Track cumulative offsets for source and target
-  const chapterOffsets = new Map<string, number>();
-  const deptOffsets = new Map<string, number>();
-  for (const ch of chapterNodes) chapterOffsets.set(ch.name, ch.y);
-  for (const d of deptNodes) deptOffsets.set(d.name, d.y);
-
-  // Aggregate flow values by (chapter, shortDept)
+  const chapterOffsets = new Map(chapterNodes.map(ch => [ch.name, ch.y]));
+  const deptOffsets = new Map(deptNodes.map(d => [d.name, d.y]));
   const flowMap = new Map<string, number>();
   for (const f of flows) {
-    const chGroup = f.chapter_group;
     const dept = shortDeptName(f.department);
-    // Map departments beyond top N to "Altres"
     const finalDept = topDepts.some(([n]) => n === dept) ? dept : `Altres (${otherDepts.length})`;
-    const key = `${chGroup}|${finalDept}`;
+    const key = `${f.chapter_group}|${finalDept}`;
     flowMap.set(key, (flowMap.get(key) ?? 0) + f.total);
   }
-
   for (const ch of chapterNodes) {
     for (const d of deptNodes) {
       const value = flowMap.get(`${ch.name}|${d.name}`) ?? 0;
@@ -188,196 +127,67 @@ export function BudgetSankey({ flows, selectedYear }: Props) {
       const sourceY = chapterOffsets.get(ch.name)!;
       const sourceH = (value / grandTotal) * usableH;
       const targetY = deptOffsets.get(d.name)!;
-      const targetH = sourceH;
-
-      flowPairs.push({
-        chapterIdx: chapterNodes.indexOf(ch),
-        deptIdx: deptNodes.indexOf(d),
-        value,
-        color: ch.color,
-        sourceY,
-        sourceH,
-        targetY,
-        targetH,
-      });
-
+      flowPairs.push({ chapterIdx: chapterNodes.indexOf(ch), deptIdx: deptNodes.indexOf(d), value, color: ch.color, sourceY, sourceH, targetY, targetH: sourceH });
       chapterOffsets.set(ch.name, sourceY + sourceH);
-      deptOffsets.set(d.name, targetY + targetH);
+      deptOffsets.set(d.name, targetY + sourceH);
     }
   }
 
-  // ── Hover logic ───────────────────────────────────────────────────
-
-  const isFlowHighlighted = (f: Flow) => {
-    if (!hoveredChapter && !hoveredDept) return true;
-    if (hoveredChapter) return chapterNodes[f.chapterIdx].name === hoveredChapter;
-    if (hoveredDept) return deptNodes[f.deptIdx].name === hoveredDept;
-    return true;
-  };
-
-  const isNodeHighlighted = (name: string, side: "left" | "right") => {
-    if (!hoveredChapter && !hoveredDept) return true;
-    if (side === "left") return hoveredChapter === name || (hoveredDept && flowPairs.some(f => deptNodes[f.deptIdx].name === hoveredDept && chapterNodes[f.chapterIdx].name === name));
-    return hoveredDept === name || (hoveredChapter && flowPairs.some(f => chapterNodes[f.chapterIdx].name === hoveredChapter && deptNodes[f.deptIdx].name === name));
-  };
-
-  // ── Render ────────────────────────────────────────────────────────
-
+  const isFlowHighlighted = (f: Flow) => { if (!hoveredChapter && !hoveredDept) return true; if (hoveredChapter) return chapterNodes[f.chapterIdx].name === hoveredChapter; if (hoveredDept) return deptNodes[f.deptIdx].name === hoveredDept; return true; };
+  const isNodeHighlighted = (name: string, side: "left" | "right") => { if (!hoveredChapter && !hoveredDept) return true; if (side === "left") return hoveredChapter === name || (hoveredDept && flowPairs.some(f => deptNodes[f.deptIdx].name === hoveredDept && chapterNodes[f.chapterIdx].name === name)); return hoveredDept === name || (hoveredChapter && flowPairs.some(f => chapterNodes[f.chapterIdx].name === hoveredChapter && deptNodes[f.deptIdx].name === name)); };
   const hasHover = hoveredChapter !== null || hoveredDept !== null;
 
   return (
-    <div className="glass p-5 sm:p-6" data-testid="budget-sankey">
-      <h2 className="text-base font-heading mb-1">On van els diners?</h2>
-      <p className="text-xs text-foreground-muted mb-4">
-        Pressupost executat {selectedYear} · {formatEuros(grandTotal)}
-      </p>
-
-      {/* Desktop Sankey */}
+    <div data-testid="budget-sankey">
+      {/* Desktop */}
       <div className="hidden sm:block">
         <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-auto" role="img" aria-label={`Sankey diagram del pressupost ${selectedYear}`}>
-          {/* Flow bands */}
           {flowPairs.map((f, i) => {
-            const x0 = leftX + nodeW;
-            const x1 = rightX;
-            const cx = (x0 + x1) / 2;
-            const y0top = f.sourceY;
-            const y0bot = f.sourceY + f.sourceH;
-            const y1top = f.targetY;
-            const y1bot = f.targetY + f.targetH;
-            const d = `M ${x0} ${y0top} C ${cx} ${y0top}, ${cx} ${y1top}, ${x1} ${y1top} L ${x1} ${y1bot} C ${cx} ${y1bot}, ${cx} ${y0bot}, ${x0} ${y0bot} Z`;
-            const highlighted = isFlowHighlighted(f);
-            return (
-              <path
-                key={i}
-                d={d}
-                fill={f.color}
-                opacity={hasHover ? (highlighted ? 0.5 : 0.05) : 0.3}
-                className="transition-opacity duration-150"
-              />
-            );
+            const x0 = leftX + nodeW, x1 = rightX, cx = (x0 + x1) / 2;
+            const d = `M ${x0} ${f.sourceY} C ${cx} ${f.sourceY}, ${cx} ${f.targetY}, ${x1} ${f.targetY} L ${x1} ${f.targetY + f.targetH} C ${cx} ${f.targetY + f.targetH}, ${cx} ${f.sourceY + f.sourceH}, ${x0} ${f.sourceY + f.sourceH} Z`;
+            return <path key={i} d={d} fill={f.color} opacity={hasHover ? (isFlowHighlighted(f) ? 0.5 : 0.05) : 0.3} className="transition-opacity duration-150" />;
           })}
-
-          {/* Left nodes (chapters) */}
           {chapterNodes.map((ch) => {
-            const highlighted = isNodeHighlighted(ch.name, "left");
+            const hl = isNodeHighlighted(ch.name, "left");
             return (
-              <g
-                key={ch.name}
-                onMouseEnter={() => setHoveredChapter(ch.name)}
-                onMouseLeave={() => setHoveredChapter(null)}
-                className="cursor-pointer"
-              >
-                <rect
-                  x={leftX} y={ch.y} width={nodeW} height={ch.h}
-                  fill={ch.color}
-                  opacity={hasHover ? (highlighted ? 0.9 : 0.15) : 0.8}
-                  rx={2}
-                  className="transition-opacity duration-150"
-                />
-                <text
-                  x={labelLeftX} y={ch.y + ch.h / 2}
-                  dominantBaseline="central"
-                  className="fill-foreground-muted"
-                  style={{ fontSize: "10px" }}
-                  opacity={hasHover ? (highlighted ? 1 : 0.3) : 1}
-                >
-                  {ch.name}
-                </text>
-                <text
-                  x={labelLeftX} y={ch.y + ch.h / 2 + 13}
-                  dominantBaseline="central"
-                  className="fill-foreground-subtle"
-                  style={{ fontSize: "9px", fontFamily: "var(--font-mono, monospace)" }}
-                  opacity={hasHover ? (highlighted ? 1 : 0.3) : 1}
-                >
-                  {fmtBillions(ch.total)} ({Math.round(ch.total / grandTotal * 100)}%)
-                </text>
+              <g key={ch.name} onMouseEnter={() => setHoveredChapter(ch.name)} onMouseLeave={() => setHoveredChapter(null)} className="cursor-pointer">
+                <rect x={leftX} y={ch.y} width={nodeW} height={ch.h} fill={ch.color} opacity={hasHover ? (hl ? 0.9 : 0.15) : 0.8} rx={2} className="transition-opacity duration-150" />
+                <text x={labelLeftX} y={ch.y + ch.h / 2} dominantBaseline="central" className="fill-foreground-muted" style={{ fontSize: "11px" }} opacity={hasHover ? (hl ? 1 : 0.3) : 1}>{ch.name}</text>
+                <text x={labelLeftX} y={ch.y + ch.h / 2 + 14} dominantBaseline="central" className="fill-foreground-subtle" style={{ fontSize: "9px", fontFamily: "var(--font-mono, monospace)" }} opacity={hasHover ? (hl ? 1 : 0.3) : 1}>{fmtBillions(ch.total)} ({Math.round(ch.total / grandTotal * 100)}%)</text>
               </g>
             );
           })}
-
-          {/* Right nodes (departments) */}
-          {deptNodes.map((d) => {
-            const highlighted = isNodeHighlighted(d.name, "right");
+          {deptNodes.map((d, i) => {
+            const hl = isNodeHighlighted(d.name, "right");
+            const eff = effMap.get(d.name.replace("*", ""));
             return (
-              <g
-                key={d.name}
-                onMouseEnter={() => setHoveredDept(d.name)}
-                onMouseLeave={() => setHoveredDept(null)}
-                className="cursor-pointer"
-              >
-                <rect
-                  x={rightX} y={d.y} width={nodeW} height={d.h}
-                  fill="#6B7280"
-                  opacity={hasHover ? (highlighted ? 0.9 : 0.15) : 0.6}
-                  rx={2}
-                  className="transition-opacity duration-150"
-                />
-                <text
-                  x={labelRightX} y={d.y + d.h / 2}
-                  textAnchor="end"
-                  dominantBaseline="central"
-                  className="fill-foreground-muted"
-                  style={{ fontSize: "10px" }}
-                  opacity={hasHover ? (highlighted ? 1 : 0.3) : 1}
-                >
-                  {d.name}
-                </text>
-                <text
-                  x={labelRightX} y={d.y + d.h / 2 + 13}
-                  textAnchor="end"
-                  dominantBaseline="central"
-                  className="fill-foreground-subtle"
-                  style={{ fontSize: "9px", fontFamily: "var(--font-mono, monospace)" }}
-                  opacity={hasHover ? (highlighted ? 1 : 0.3) : 1}
-                >
-                  {fmtBillions(d.total)}
-                </text>
+              <g key={d.name} onMouseEnter={() => setHoveredDept(d.name)} onMouseLeave={() => setHoveredDept(null)} className="cursor-pointer">
+                <rect x={rightX} y={d.y} width={nodeW} height={d.h} fill={DEPT_COLORS[i] ?? "#6B7280"} opacity={hasHover ? (hl ? 0.9 : 0.15) : 0.6} rx={2} className="transition-opacity duration-150" />
+                <text x={labelRightX} y={d.y + d.h / 2} textAnchor="end" dominantBaseline="central" className="fill-foreground-muted" style={{ fontSize: "11px" }} opacity={hasHover ? (hl ? 1 : 0.3) : 1}>{d.name}</text>
+                <text x={labelRightX} y={d.y + d.h / 2 + 14} textAnchor="end" dominantBaseline="central" className="fill-foreground-subtle" style={{ fontSize: "9px", fontFamily: "var(--font-mono, monospace)" }} opacity={hasHover ? (hl ? 1 : 0.3) : 1}>{fmtBillions(d.total)}</text>
+                {eff && d.h >= 20 && (
+                  <g opacity={hasHover ? (hl ? 1 : 0.3) : 0.85}>
+                    <circle cx={rightX + nodeW + 10} cy={d.y + d.h / 2} r={6} fill={scoreColor(eff.score)} opacity={0.2} />
+                    <circle cx={rightX + nodeW + 10} cy={d.y + d.h / 2} r={3} fill={scoreColor(eff.score)} />
+                  </g>
+                )}
               </g>
             );
           })}
         </svg>
+        {efficiencyScores.length > 0 && (
+          <div className="flex items-center gap-4 mt-2 text-[10px] text-foreground-subtle">
+            <span>Rendiment:</span>
+            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: "#059669" }} /> Millora</span>
+            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: "#D97706" }} /> Estable</span>
+            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: "#E8342E" }} /> Empitjora</span>
+          </div>
+        )}
       </div>
-
-      {/* Mobile: simplified sorted list */}
-      <div className="sm:hidden space-y-2">
-        {topDepts.map(([name, total]) => {
-          const pct = Math.round(total / grandTotal * 100);
-          const isEnsLocals = name.includes("Ens Locals");
-          return (
-            <div key={name} className="flex items-center gap-2">
-              <div className="flex-1 min-w-0">
-                <div className="flex justify-between items-baseline gap-2">
-                  <span className={`text-xs truncate ${isEnsLocals ? "text-foreground-subtle" : "text-foreground-muted"}`}>
-                    {name}
-                  </span>
-                  <span className="text-xs tabular-nums text-foreground-subtle flex-shrink-0">
-                    {fmtBillions(total)}
-                  </span>
-                </div>
-                <div className="h-1.5 bg-foreground/5 rounded-full mt-1 overflow-hidden">
-                  <div
-                    className="h-full rounded-full"
-                    style={{
-                      width: `${pct}%`,
-                      backgroundColor: isEnsLocals ? "#9CA3AF" : "#E8342E",
-                      opacity: isEnsLocals ? 0.4 : 0.7,
-                    }}
-                  />
-                </div>
-              </div>
-              <span className="text-[10px] tabular-nums text-foreground-subtle w-7 text-right flex-shrink-0">
-                {pct}%
-              </span>
-            </div>
-          );
-        })}
+      {/* Mobile */}
+      <div className="sm:hidden">
+        <MobileBudgetAccordion departments={mobileDepts} grandTotal={grandTotal} selectedYear={selectedYear} />
       </div>
-
-      {/* Footnote */}
-      <p className="text-[10px] text-foreground-subtle mt-4">
-        * Ens Locals: participació dels ajuntaments i diputacions en els tributs de l&apos;Estat. La Generalitat fa de pont administratiu.
-      </p>
     </div>
   );
 }
