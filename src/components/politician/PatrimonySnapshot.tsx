@@ -14,7 +14,6 @@ interface Declaration {
 interface Props {
   declaration: Declaration;
   politicianName: string;
-  deputyCode?: number | null;
 }
 
 function formatEUR(n: number): string {
@@ -27,7 +26,7 @@ const LEG_NAMES: Record<number, string> = {
   11: "XI", 12: "XII", 13: "XIII", 14: "XIV", 15: "XV",
 };
 
-export default function PatrimonySnapshot({ declaration: d, politicianName, deputyCode }: Props) {
+export default function PatrimonySnapshot({ declaration: d, politicianName }: Props) {
   const legLabel = LEG_NAMES[d.legislature] ?? `Leg. ${d.legislature}`;
   const hasBreakdown = d.total_assets > 0 || d.debts_total > 0;
 
@@ -89,16 +88,12 @@ export default function PatrimonySnapshot({ declaration: d, politicianName, depu
       {/* Source link */}
       <div className="flex items-center justify-between mb-3">
         <a
-          href={
-            deputyCode
-              ? `https://www.parlament.cat/web/composicio-parlament/composicio/diputat.html?iddip=${deputyCode}`
-              : "https://www.parlament.cat/web/composicio-parlament/composicio/index.html"
-          }
+          href="https://www.parlament.cat"
           target="_blank"
           rel="noopener noreferrer"
           className="text-[10px] text-primary hover:underline flex items-center gap-1"
         >
-          Consulta la declaració original al Parlament ↗
+          Consulta la font al Parlament de Catalunya ↗
         </a>
       </div>
 

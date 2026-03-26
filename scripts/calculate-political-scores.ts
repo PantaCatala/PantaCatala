@@ -856,7 +856,7 @@ function main() {
     const sqlContinuity = continuityRatio != null ? continuityRatio.toString() : "NULL";
 
     updates.push(
-      `UPDATE politicians SET score_opacitat = ${sqlS1}, score_xarxa_control = ${sqlS2}, score_efecte_carrec = ${sqlS3}, score_acumulacio = ${sqlS4}, score_retribucio = ${sqlS5}, score_total = ${roundedTotal}, score_components = ${componentCount}, is_highlighted = __HIGHLIGHTED__, years_in_office = ${sqlYears}, political_seniority = ${sqlSeniority}, continuity_ratio = ${sqlContinuity}, updated_at = NOW() WHERE id = '${p.id}';`
+      `UPDATE politicians SET score_opacitat = ${sqlS1}, score_xarxa_control = ${sqlS2}, score_acumulacio = ${sqlS4}, score_retribucio = ${sqlS5}, score_total = ${roundedTotal}, score_components = ${componentCount}, is_highlighted = __HIGHLIGHTED__, years_in_office = ${sqlYears}, political_seniority = ${sqlSeniority}, continuity_ratio = ${sqlContinuity}, updated_at = NOW() WHERE id = '${p.id}';`
     );
   }
 

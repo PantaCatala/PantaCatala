@@ -256,7 +256,6 @@ export default async function PoliticianPage({ params }: Props) {
             <PatrimonySnapshot
               declaration={latestDeclaration}
               politicianName={politician.name}
-              deputyCode={politician.deputy_code}
             />
           </section>
         )}

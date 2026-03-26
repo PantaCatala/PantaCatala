@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Sparkline } from "@/components/shared/Sparkline";
 import { ECSemaphore } from "@/components/shared/ECSemaphore";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { formatEuros } from "@/lib/utils";
 
 export interface OrganRow {
@@ -30,12 +31,12 @@ interface Props {
 }
 
 const SORTABLE_COLUMNS = [
-  { key: "total_amount", label: "Import", hideOnMobile: false },
-  { key: "total_contracts", label: "Contractes", hideOnMobile: true },
-  { key: "pct_menor", label: "Adj. directa", hideOnMobile: false },
-  { key: "pct_sole_bidder", label: "Sol licitador", hideOnMobile: true },
-  { key: "pct_competitive", label: "Competitiu", hideOnMobile: true },
-  { key: "pct_top5", label: "Concentraci\u00f3", hideOnMobile: true },
+  { key: "total_amount", label: "Import", tip: "Volum total adjudicat per aquest organisme (EUR, sense IVA)", hideOnMobile: false },
+  { key: "total_contracts", label: "Contractes", tip: "Nombre total de contractes adjudicats", hideOnMobile: true },
+  { key: "pct_menor", label: "Adj. directa", tip: "% d'import adjudicat via contracte menor — sense cap procés competitiu (llindar CE: >20% = vermell)", hideOnMobile: false },
+  { key: "pct_sole_bidder", label: "Sol licitador", tip: "% de contractes on només s'ha presentat 1 licitador — competència formal sense competidors reals (llindar CE: >20% = vermell)", hideOnMobile: true },
+  { key: "pct_competitive", label: "Competitiu", tip: "% de contractes amb procediment obert i 2+ licitadors — competència real de mercat", hideOnMobile: true },
+  { key: "pct_top5", label: "Concentraci\u00f3", tip: "% del volum total adjudicat als 5 principals beneficiaris. Alt = pocs beneficiaris reben la majoria dels diners", hideOnMobile: true },
 ];
 
 const PAGE_SIZE = 50;
@@ -75,7 +76,7 @@ export function OrganRankingTable({ organs, totalCount, currentPage, totalPages,
                 #
               </th>
               <th className="px-3 py-2.5 text-left text-foreground-subtle uppercase tracking-[0.1em] w-8">
-                EC
+                <Tooltip label="EC" description="Semàfor de la Comissió Europea (EC Single Market Scoreboard). Vermell: >20% adj. directa o sol licitador. Taronja: 10-20%. Verd: <10%." />
               </th>
               <th className="px-3 py-2.5 text-left text-foreground-subtle uppercase tracking-[0.1em]">
                 Organisme
@@ -87,7 +88,7 @@ export function OrganRankingTable({ organs, totalCount, currentPage, totalPages,
                   onClick={() => handleSort(col.key)}
                 >
                   <span className="inline-flex items-center gap-1 justify-end">
-                    {col.label}
+                    <Tooltip label={col.label} description={col.tip} />
                     {currentSort === col.key && (
                       <span className="text-primary">
                         {currentOrder === "desc" ? "\u2193" : "\u2191"}
@@ -97,7 +98,7 @@ export function OrganRankingTable({ organs, totalCount, currentPage, totalPages,
                 </th>
               ))}
               <th className="px-3 py-2.5 text-right text-foreground-subtle uppercase tracking-[0.1em] hidden xl:table-cell">
-                Evoluci&oacute;
+                <Tooltip label="Evoluci&oacute;" description="Tendència anual del % d'adjudicació directa (2018–2025). Vermell = empitjora, verd = millora. El valor indica el % actual." />
               </th>
             </tr>
           </thead>
@@ -135,13 +136,17 @@ export function OrganRankingTable({ organs, totalCount, currentPage, totalPages,
                 </td>
                 <td className="px-3 py-2.5 text-right hidden xl:table-cell">
                   {o.yearly_data && o.yearly_data.length >= 2 ? (() => {
-                    const last = o.yearly_data![o.yearly_data!.length - 1].v;
-                    const first = o.yearly_data![0].v;
+                    // Filter out current incomplete year (2026) — distorts trend
+                    const currentYear = new Date().getFullYear();
+                    const filtered = o.yearly_data!.filter(d => d.y < currentYear);
+                    if (filtered.length < 2) return "\u2014";
+                    const last = filtered[filtered.length - 1].v;
+                    const first = filtered[0].v;
                     const delta = last - first;
                     const arrow = delta > 5 ? "\u2191" : delta < -5 ? "\u2193" : "\u2192";
                     return (
                       <div className="flex items-center justify-end gap-1.5">
-                        <Sparkline data={o.yearly_data!} />
+                        <Sparkline data={filtered} />
                         <span className="text-[10px] tabular-nums whitespace-nowrap" style={{
                           color: last > 50 ? "#E8342E" : last > 20 ? "#D9A825" : "#2D9B52"
                         }}>

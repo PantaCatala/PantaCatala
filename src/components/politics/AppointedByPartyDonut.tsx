@@ -47,6 +47,7 @@ export function AppointedByPartyDonut({ data }: Props) {
 
   const sorted = [...data].sort((a, b) => b.count - a.count);
   const total = sorted.reduce((s, p) => s + p.count, 0);
+  const totalSalary = sorted.reduce((s, p) => s + (p.total_salary ?? 0), 0);
   if (total === 0) return null;
 
   const size = 280;
@@ -115,7 +116,7 @@ export function AppointedByPartyDonut({ data }: Props) {
           })}
           <text
             x={cx}
-            y={cy - 8}
+            y={cy - 14}
             textAnchor="middle"
             className="fill-foreground"
             style={{ fontSize: "36px", fontWeight: 700, fontFamily: "var(--font-heading, Georgia, serif)" }}
@@ -124,17 +125,37 @@ export function AppointedByPartyDonut({ data }: Props) {
           </text>
           <text
             x={cx}
-            y={cy + 16}
+            y={cy + 10}
             textAnchor="middle"
             className="fill-foreground-subtle"
-            style={{ fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.12em" }}
+            style={{ fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.12em" }}
           >
             {hoveredData ? hoveredData.party : "nomenaments actius"}
+          </text>
+          <text
+            x={cx}
+            y={cy + 28}
+            textAnchor="middle"
+            className="fill-foreground-muted"
+            style={{ fontSize: "11px", fontFamily: "var(--font-mono, monospace)" }}
+          >
+            {hoveredData
+              ? formatSalary(hoveredData.total_salary)
+              : formatSalary(totalSalary)}
+          </text>
+          <text
+            x={cx}
+            y={cy + 42}
+            textAnchor="middle"
+            className="fill-foreground-subtle"
+            style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em" }}
+          >
+            nòmina anual
           </text>
         </svg>
       </div>
 
-      <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 min-w-0">
+      <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 min-w-0">
         {arcs.map((arc) => {
           const color = PARTY_COLORS[arc.party] || "#9CA3AF";
           const isHovered = hovered === arc.party;
@@ -151,15 +172,20 @@ export function AppointedByPartyDonut({ data }: Props) {
                 className="w-3.5 h-3.5 rounded-sm flex-shrink-0"
                 style={{ backgroundColor: color, opacity: 0.85 }}
               />
-              <span className="text-sm font-medium truncate">
+              <span className="text-sm font-medium truncate flex-1 min-w-0">
                 {arc.party}
               </span>
-              <span className="text-sm tabular-nums text-foreground-muted ml-auto whitespace-nowrap">
+              <span className="text-sm tabular-nums text-foreground-muted whitespace-nowrap">
                 {arc.count}
                 <span className="text-xs text-foreground-subtle ml-1">
                   ({formatPct(arc.pct * 100)})
                 </span>
               </span>
+              {arc.total_salary > 0 && (
+                <span className="text-xs tabular-nums text-foreground-subtle whitespace-nowrap ml-2">
+                  {formatSalary(arc.total_salary)}
+                </span>
+              )}
             </div>
           );
         })}

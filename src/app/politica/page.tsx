@@ -208,10 +208,11 @@ export default async function PoliticaPage({
             {/* Timeline */}
             <section className="glass rounded-xl p-6 mb-8">
               <h2 className="text-lg font-heading font-semibold mb-1">
-                Nomenaments per govern
+                Nomenaments per govern (2016–2026)
               </h2>
               <p className="text-xs text-foreground-subtle mb-4">
-                Càrrecs de confiança nomenats per cada govern català.
+                Nomenaments documentats per any i govern, des de l'inici del 14è Parlament. Inclou alts càrrecs de confiança, secretaris generals, directors generals i comissionats designats per acord de govern o decret. Exclou càrrecs electes (parlamentaris, diputació), expresidents i fonts no oficials.{" "}
+                <a href="#fonts" className="underline hover:text-foreground-muted transition-colors">Fonts</a>
               </p>
               <AppointeesTimeline data={appointees} />
             </section>
@@ -225,7 +226,7 @@ export default async function PoliticaPage({
         ) : null}
 
         {/* Sources — guideline 2.14 */}
-        <div className="text-xs text-foreground-subtle mt-8 pt-4 border-t border-foreground/5">
+        <div id="fonts" className="text-xs text-foreground-subtle mt-8 pt-4 border-t border-foreground/5">
           <p>
             Font: Parlament de Catalunya, Dades Obertes de Catalunya
             (Transparència), Gobierto (Direcció Pública), DOGC (Acords del
