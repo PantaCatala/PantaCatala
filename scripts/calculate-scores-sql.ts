@@ -193,14 +193,13 @@ function main() {
             'Concurs de projectes', 'Restringit', 'Diàleg competitiu',
             'Específic de Sistema Dinàmic d''adquisició'
           ) AND c.num_bidders = 1 THEN 'NON_COMPETITIVE'
-          -- COMPETITIVE: open procedure with real competition (num_bidders >= 2)
-          -- OR open procedure without bidder data (formalment competitiu per LCSP)
+          -- COMPETITIVE: open procedure with real competition
           WHEN c.procedure_type IN (
             'Obert', 'Obert simplificat', 'Obert simplificat abreujat', 'Obert Simplificat',
             'Concurs de projectes', 'Restringit', 'Diàleg competitiu',
             'Específic de Sistema Dinàmic d''adquisició'
-          ) AND (c.num_bidders >= 2 OR c.num_bidders IS NULL) THEN 'COMPETITIVE'
-          -- UNKNOWN: semi-competitive types, or NULL procedure_type
+          ) AND c.num_bidders >= 2 THEN 'COMPETITIVE'
+          -- UNKNOWN: open with no bidder data, semi-competitive, or NULL procedure
           ELSE 'UNKNOWN'
         END AS competition_level
       FROM contracts c
