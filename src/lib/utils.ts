@@ -55,17 +55,19 @@ export function getScoreCategory(score: number): ScoreCategoryInfo {
 // ============================================================
 
 export function formatEuros(amount: number): string {
-  if (amount >= 1_000_000) {
-    const m = amount / 1_000_000;
+  const abs = Math.abs(amount);
+  const sign = amount < 0 ? "-" : "";
+  if (abs >= 1_000_000) {
+    const m = abs / 1_000_000;
     const formatted = m >= 1_000
       ? Math.round(m).toLocaleString("ca-ES")
       : m.toFixed(2).replace(".", ",");
-    return `${formatted}\u00A0M\u00A0\u20AC`;
+    return `${sign}${formatted}\u00A0M\u00A0\u20AC`;
   }
-  if (amount >= 1_000) {
-    return `${(amount / 1_000).toFixed(2).replace(".", ",")}K\u00A0\u20AC`;
+  if (abs >= 1_000) {
+    return `${sign}${(abs / 1_000).toFixed(2).replace(".", ",")}K\u00A0\u20AC`;
   }
-  return `${amount.toFixed(2)}\u00A0\u20AC`;
+  return `${sign}${abs.toFixed(2)}\u00A0\u20AC`;
 }
 
 export function formatEurosExact(amount: number): string {

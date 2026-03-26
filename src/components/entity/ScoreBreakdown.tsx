@@ -38,6 +38,10 @@ function getWarning(key: string, value: number, entity: Entity): string | undefi
       return value > 90 ? `Freqüència al percentil superior (top 10%)` : undefined;
     case "dominance":
       return value > 80 ? `Dominant dins la seva finalitat (percentil ${value.toFixed(0)})` : undefined;
+    case "concurrencia":
+      return value > 80 ? `${value.toFixed(0)}% dels contractes adjudicats sense competència de mercat` :
+        value > 50 ? `${value.toFixed(0)}% dels contractes adjudicats sense competència` :
+        value > 20 ? `${value.toFixed(0)}% dels contractes sense competència (llindar EC: 20%)` : undefined;
     case "accountability":
       return value >= 80 ? "No presenta comptes anuals al REJC malgrat l'obligació legal" :
         value > 50 ? `Cobertura comptable baixa (${(100 - value).toFixed(0)}% cobert)` :
@@ -53,6 +57,18 @@ export function ScoreBreakdown({ entity }: { entity: Entity }) {
   // Accountability bar shown only when score_accountability is set (Groups 1-3)
   // The enrichment script sets NULL for entities not subject to REJC deposit
   const hasAccountability = entity.score_accountability != null;
+
+  const hasConcurrencia = (entity.total_contract_amount ?? 0) >= 25000
+    && entity.score_concurrencia != null;
+
+  if (hasConcurrencia) {
+    metrics.push({
+      key: "concurrencia",
+      label: "Concurrència",
+      description: "Percentatge de contractes adjudicats sense competència de mercat (contracte menor, adjudicació directa o sol licitador). Metodologia alineada amb l'EC Single Market Scoreboard.",
+      field: "score_concurrencia" as keyof Entity,
+    });
+  }
 
   if (hasAccountability) {
     metrics.push({
@@ -86,6 +102,13 @@ export function ScoreBreakdown({ entity }: { entity: Entity }) {
           </div>
         );
       })}
+
+      {!hasConcurrencia && entity.menjometre_score > 0 && (entity.total_contracts ?? 0) > 0 && (
+        <p className="text-[10px] text-foreground-subtle mt-1 leading-relaxed">
+          La concurrència no s&apos;avalua per a aquesta entitat perquè no disposa de prou
+          contractes públics classificables (&lt;25.000 EUR o sense dades de procediment).
+        </p>
+      )}
 
       {!hasAccountability && entity.menjometre_score > 0 && (
         <p className="text-[10px] text-foreground-subtle mt-1 leading-relaxed">

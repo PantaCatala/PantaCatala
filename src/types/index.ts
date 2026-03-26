@@ -110,6 +110,8 @@ export interface Entity {
   score_recurrence: number | null;
   score_dominance: number;
   score_accountability: number | null;
+  score_concurrencia: number | null;
+  idx_market_competition: number | null;
   accountability_ratio: number | null;
   beneficiary_type: string | null;
   municipality: string | null;
@@ -391,6 +393,7 @@ export interface NetworkConnection {
   connection_type: string;
   detail: string;
   strength: number;
+  is_institutional: boolean;
   related_entity: {
     slug: string;
     name: string;
