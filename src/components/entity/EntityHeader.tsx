@@ -140,6 +140,12 @@ export function EntityHeader({ entity, latestBudgetYear, budgetTotalYear }: Enti
             {entity.is_public_admin && (
               <span> &middot; Administració pública</span>
             )}
+            {entity.is_public_sector && !entity.is_public_admin && (
+              <span> &middot; {entity.public_sector_type ?? "Sector públic"}</span>
+            )}
+            {entity.is_lobby && (
+              <span> &middot; Grup d&apos;interès registrat</span>
+            )}
           </p>
         </div>
 

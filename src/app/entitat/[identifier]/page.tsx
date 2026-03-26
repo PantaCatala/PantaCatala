@@ -4,6 +4,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { EntityHeader } from "@/components/entity/EntityHeader";
 import { HighlightStrip } from "@/components/entity/HighlightStrip";
+import { BanAlert } from "@/components/entity/BanAlert";
 import { Menjometriques } from "@/components/entity/Menjometriques";
 import { ContractHighlights } from "@/components/entity/ContractHighlights";
 import { ContractOrganBreakdown } from "@/components/entity/ContractOrganBreakdown";
@@ -553,7 +554,10 @@ export default async function EntityPage({ params, searchParams }: Props) {
         {/* 1. Entity Header */}
         <EntityHeader entity={entity} />
 
-        {/* 2. HighlightStrip — sole-source alert (only for scored entities) */}
+        {/* 2a. BanAlert — procurement ban (shown before other alerts, highest urgency) */}
+        <BanAlert entity={entity} />
+
+        {/* 2b. HighlightStrip — sole-source alert (only for scored entities) */}
         {entity.menjometre_score > 0 && <HighlightStrip entity={entity} />}
 
         {/* 3. Menjometriques (equivalencies) or no-score disclaimer */}

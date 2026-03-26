@@ -38,7 +38,8 @@ export function AccountabilitySection({ entity, financials }: AccountabilitySect
     entity.avg_personnel_cost_pct != null ||
     execRevPct != null ||
     execGrantPct != null ||
-    financials.length > 0;
+    financials.length > 0 ||
+    entity.is_lobby;
 
   if (!hasAnyData) return null;
 
@@ -245,6 +246,32 @@ export function AccountabilitySection({ entity, financials }: AccountabilitySect
           </div>
         );
       })()}
+
+      {/* Lobby Register */}
+      {entity.is_lobby && (
+        <div className="pt-2 border-t border-white/30">
+          <p className="text-xs text-foreground-subtle uppercase tracking-[0.15em] mb-2">
+            Registre de grups d&apos;interès
+          </p>
+          <div className="space-y-1 text-xs text-foreground-muted">
+            {entity.lobby_category && (
+              <p>{entity.lobby_category}</p>
+            )}
+            {entity.lobby_declared_funds != null && entity.lobby_declared_funds > 0 && (
+              <p>
+                <span className="text-foreground-subtle">Fons públics declarats:</span>{" "}
+                <span className="tabular-nums font-medium">
+                  {formatEuros(entity.lobby_declared_funds)}
+                  {entity.lobby_declared_year ? ` (${entity.lobby_declared_year})` : ""}
+                </span>
+              </p>
+            )}
+          </div>
+          <p className="text-[9px] text-foreground-subtle/60 mt-1.5">
+            Font: Registre de grups d&apos;interès de Catalunya (Generalitat de Catalunya)
+          </p>
+        </div>
+      )}
 
       {/* Documents Publics */}
       {((entity.registry_id_entitat && entity.files_accounts) || (entity.in_official_registry && entity.cif)) && (
