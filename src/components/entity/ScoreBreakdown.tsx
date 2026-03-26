@@ -91,8 +91,9 @@ export function ScoreBreakdown({ entity }: { entity: Entity }) {
         <p className="text-[10px] text-foreground-subtle mt-1 leading-relaxed">
           La transparència comptable no s&apos;avalua per a aquesta entitat.
           Aquesta mètrica s&apos;aplica a associacions declarades d&apos;utilitat
-          pública i fundacions obligades a dipositar comptes al REJC
-          (Art. 322-15 CCCat), i a entitats que els dipositen voluntàriament.
+          pública (Art. 322-15 CCCat) i fundacions (Llei 4/2008, via Protectorat),
+          obligades a dipositar comptes al REJC, i a entitats que els dipositen
+          voluntàriament.
         </p>
       )}
 
