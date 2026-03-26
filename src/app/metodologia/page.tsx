@@ -592,6 +592,179 @@ export default function MethodologyPage() {
             </p>
           </section>
 
+          {/* Pressupostos i eficiència */}
+          <section id="pressupostos">
+            <h2 className="font-heading text-xl font-bold text-foreground mb-3">
+              Pressupostos i efici&egrave;ncia: &laquo;Qu&egrave; compra cada euro?&raquo;
+            </h2>
+
+            <section className="glass-subtle border-l-4 border-primary/40 p-4 sm:p-6 rounded-r-xl mb-6">
+              <p className="text-foreground leading-relaxed">
+                Tota persona hauria de poder saber com es gasten els seus impostos i si el servei
+                que rep millora amb el temps. La secci&oacute; <strong>&laquo;Qu&egrave; compra cada
+                euro?&raquo;</strong> de la p&agrave;gina de pressupostos compara l&apos;evoluci&oacute;
+                del cost real de cada departament amb els indicadors de servei que la pr&ograve;pia
+                Generalitat publica.
+              </p>
+            </section>
+
+            <h3 className="font-heading text-base font-bold text-foreground mb-1 mt-6">
+              Qu&egrave; mesurem
+            </h3>
+            <div className="space-y-3 text-foreground-muted leading-relaxed">
+              <p>
+                Comparem l&apos;evoluci&oacute; del cost real de cada departament de la Generalitat
+                &mdash; descomptant la inflaci&oacute; &mdash; amb indicadors de qualitat del servei
+                que la pr&ograve;pia Generalitat publica al{" "}
+                <a href="https://analisi.transparenciacatalunya.cat" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">Portal de dades obertes de Catalunya</a>.
+                L&apos;objectiu &eacute;s respondre una pregunta senzilla: cada euro p&uacute;blic
+                compra m&eacute;s servei o menys servei que fa uns anys?
+              </p>
+              <p>
+                Per exemple, si el pressupost de Salut ha crescut un 24% en termes reals per&ograve;
+                la llista d&apos;espera quir&uacute;rgica no ha millorat proporcionalment,
+                l&apos;an&agrave;lisi reflectir&agrave; que cada euro &laquo;compra&raquo; menys
+                servei sanitari que abans.
+              </p>
+              <p>
+                Aquesta an&agrave;lisi <strong>no determina la causa</strong> de les difer&egrave;ncies.
+                Les causes poden incloure canvis en el model de gesti&oacute;, inflaci&oacute; sectorial,
+                variacions demogr&agrave;fiques, externalitzaci&oacute; de serveis, o inefici&egrave;ncies.
+                L&apos;an&agrave;lisi exposa la dada, no la interpretaci&oacute;.
+              </p>
+            </div>
+
+            <h3 className="font-heading text-base font-bold text-foreground mb-1 mt-6">
+              Com ho calculem
+            </h3>
+            <div className="space-y-3 text-foreground-muted leading-relaxed">
+              <p>
+                Per a cada departament, prenem un o dos indicadors de servei i comparem el valor
+                de l&apos;any base amb el de l&apos;&uacute;ltim any disponible. Quan l&apos;indicador
+                &eacute;s de tipus &laquo;com m&eacute;s, millor&raquo; (per exemple, persones
+                assegurades a CatSalut), la comparaci&oacute; &eacute;s directa. Quan &eacute;s
+                de tipus &laquo;com menys, millor&raquo; (per exemple, dies d&apos;espera per a
+                cirurgia), s&apos;inverteix.
+              </p>
+              <p>
+                Quan un departament t&eacute; m&eacute;s d&apos;un indicador, els combinem
+                amb una <strong>mitjana geom&egrave;trica</strong> &mdash; el mateix m&egrave;tode
+                que les Nacions Unides utilitzen per calcular l&apos;&Iacute;ndex de Desenvolupament
+                Hum&agrave; (IDH) i que l&apos;OCDE recomana al seu{" "}
+                <em>Handbook on Constructing Composite Indicators</em> (2008). La mitjana
+                geom&egrave;trica evita que un indicador molt bo amagui un altre que va malament:
+                per obtenir un bon resultat, tots els indicadors han de millorar.
+              </p>
+              <p>
+                Per comparar despesa entre anys diferents sense que la inflaci&oacute; distorsioni
+                els resultats, deflactem els pressupostos amb l&apos;IPC de Catalunya publicat per
+                l&apos;<a href="https://www.ine.es/jaxiT3/Tabla.htm?t=50913" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">INE</a>.
+                Aix&ograve; converteix els euros de cada any en &laquo;euros constants&raquo;
+                &mdash; el poder adquisitiu real descomptant l&apos;encariment general de preus.
+              </p>
+            </div>
+
+            <h3 className="font-heading text-base font-bold text-foreground mb-1 mt-6">
+              Fonts de dades
+            </h3>
+            <div className="glass-subtle p-4 rounded-xl mt-2 space-y-2">
+              <div className="space-y-3 text-foreground-muted text-sm leading-relaxed">
+                <div>
+                  <strong className="text-foreground">Salut:</strong>{" "}
+                  Poblaci&oacute; assegurada CatSalut (dataset{" "}
+                  <code className="text-xs bg-white/5 px-1 rounded">ftq4-h9vk</code>)
+                  + Dies mitjans d&apos;espera per a cirurgia electiva (CatSalut, XML mensual).
+                </div>
+                <div>
+                  <strong className="text-foreground">Interior:</strong>{" "}
+                  Fets penals resolts i taxa de resoluci&oacute; (dataset{" "}
+                  <code className="text-xs bg-white/5 px-1 rounded">qnyt-emjc</code>).
+                </div>
+                <div>
+                  <strong className="text-foreground">CCMA (TV3):</strong>{" "}
+                  Quota de pantalla d&apos;audi&egrave;ncia (Idescat / Kantar Media).
+                </div>
+                <div>
+                  <strong className="text-foreground">Drets Socials:</strong>{" "}
+                  Persones ateses als Serveis Socials B&agrave;sics (dataset{" "}
+                  <code className="text-xs bg-white/5 px-1 rounded">fvnd-jbxf</code>)
+                  + Beneficiaris de prestacions de depend&egrave;ncia (dataset{" "}
+                  <code className="text-xs bg-white/5 px-1 rounded">fp8n-2tg5</code>).
+                </div>
+                <div>
+                  <strong className="text-foreground">Cost per departament:</strong>{" "}
+                  Execuci&oacute; pressupost&agrave;ria de la Generalitat (dataset{" "}
+                  <code className="text-xs bg-white/5 px-1 rounded">ajns-4mi7</code>).
+                </div>
+                <div>
+                  <strong className="text-foreground">Deflactor:</strong>{" "}
+                  IPC Catalunya (INE, s&egrave;rie{" "}
+                  <code className="text-xs bg-white/5 px-1 rounded">IPC251852</code>).
+                </div>
+              </div>
+            </div>
+
+            <h3 className="font-heading text-base font-bold text-foreground mb-1 mt-6">
+              Limitacions
+            </h3>
+            <ol className="list-decimal list-inside space-y-2 text-foreground-muted leading-relaxed mt-2">
+              <li>
+                <strong className="text-foreground">Indicadors parcials:</strong>{" "}
+                Utilitzem nom&eacute;s un o dos indicadors per departament. No pretenen ser una
+                avaluaci&oacute; completa de tota l&apos;activitat del departament, sin&oacute;
+                una mostra representativa del servei m&eacute;s visible.
+              </li>
+              <li>
+                <strong className="text-foreground">Anys base diferents:</strong>{" "}
+                Cada departament t&eacute; el seu propi any base segons la disponibilitat de dades.
+                Aix&ograve; vol dir que els resultats de departaments diferents no s&oacute;n
+                directament comparables entre si.
+              </li>
+              <li>
+                <strong className="text-foreground">IPC general vs. sectorial:</strong>{" "}
+                Utilitzem l&apos;IPC general de Catalunya com a deflactor. Hem verificat que la
+                difer&egrave;ncia amb l&apos;IPC sectorial sanitari no &eacute;s significativa
+                en el per&iacute;ode analitzat (font: INE, s&egrave;ries IPC per grups ECOICOP),
+                per&ograve; &eacute;s una aproximaci&oacute;.
+              </li>
+              <li>
+                <strong className="text-foreground">Causes m&uacute;ltiples:</strong>{" "}
+                L&apos;an&agrave;lisi no determina per qu&egrave; un departament &laquo;compra&raquo;
+                m&eacute;s o menys servei. Les causes poden incloure canvis en el model de
+                gesti&oacute;, inflaci&oacute; sectorial, variacions demogr&agrave;fiques,
+                externalitzaci&oacute; de serveis, o inefici&egrave;ncies reals.
+              </li>
+            </ol>
+
+            <h3 className="font-heading text-base font-bold text-foreground mb-1 mt-6">
+              Refer&egrave;ncies
+            </h3>
+            <ul className="list-disc list-inside space-y-2 text-foreground-muted text-sm leading-relaxed mt-2">
+              <li>
+                OECD/JRC (2008).{" "}
+                <em>Handbook on Constructing Composite Indicators: Methodology and User Guide.</em>{" "}
+                ISBN 978-92-64-04345-9.
+              </li>
+              <li>
+                UNDP.{" "}
+                <em>Human Development Report &mdash; Technical Notes</em>{" "}
+                (metodologia de l&apos;&Iacute;ndex de Desenvolupament Hum&agrave;).
+              </li>
+              <li>
+                INE &mdash; IPC Catalunya:{" "}
+                <a href="https://www.ine.es/jaxiT3/Tabla.htm?t=50913" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">
+                  ine.es/jaxiT3/Tabla.htm?t=50913
+                </a>
+              </li>
+              <li>
+                Portal de Dades Obertes de Catalunya:{" "}
+                <a href="https://analisi.transparenciacatalunya.cat" target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary-light underline underline-offset-2">
+                  analisi.transparenciacatalunya.cat
+                </a>
+              </li>
+            </ul>
+          </section>
+
           {/* Disclaimers */}
           <section>
             <h2 className="font-heading text-xl font-bold text-foreground mb-3">

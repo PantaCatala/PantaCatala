@@ -63,6 +63,7 @@ function calculateDeptScore(
   department: string,
   budgets: Map<number, number>,
   metrics: { name: string; values: Map<number, number>; direction: "up_good" | "down_good" }[],
+  forceBaseYear?: number,
 ): DeptScore | null {
   // Find common year range
   const budgetYears = [...budgets.keys()].sort();
@@ -71,12 +72,23 @@ function calculateDeptScore(
 
   if (allYears.length < 2) return null;
 
-  // Find base and current year where BOTH budget and at least 1 metric exist
-  let yearBase = 0, yearCurrent = 0;
+  // Find base and current year where budget + ALL metrics have data
+  // This ensures we always compare apples-to-apples across all metrics
+  let yearBase = forceBaseYear ?? 0, yearCurrent = 0;
   for (const y of allYears) {
-    if (budgets.has(y) && metrics.some(m => m.values.has(y))) {
+    if (budgets.has(y) && metrics.every(m => m.values.has(y))) {
       if (!yearBase) yearBase = y;
       yearCurrent = y;
+    }
+  }
+  // Fallback: if no year has ALL metrics, use years where at least 1 metric exists
+  if (!yearBase || yearBase === yearCurrent) {
+    yearBase = 0; yearCurrent = 0;
+    for (const y of allYears) {
+      if (budgets.has(y) && metrics.some(m => m.values.has(y))) {
+        if (!yearBase) yearBase = y;
+        yearCurrent = y;
+      }
     }
   }
   if (!yearBase || yearBase === yearCurrent) return null;
@@ -166,13 +178,23 @@ function main() {
 
   // --- SALUT ---
   const salutBudgets = getDeptBudgetByYear("Salut");
-  const salutMetrics = [{
-    name: "Assegurats CatSalut",
-    values: new Map(EFFICIENCY_METRICS
-      .filter(m => m.department === "Salut" && m.metric_name === "Assegurats CatSalut")
-      .map(m => [m.year, m.metric_value])),
-    direction: "up_good" as const,
-  }];
+  const salutMetrics = [
+    {
+      name: "Assegurats CatSalut",
+      values: new Map(EFFICIENCY_METRICS
+        .filter(m => m.department === "Salut" && m.metric_name === "Assegurats CatSalut")
+        .map(m => [m.year, m.metric_value])),
+      direction: "up_good" as const,
+    },
+    {
+      name: "Dies espera cirurgia",
+      values: new Map(EFFICIENCY_METRICS
+        .filter(m => m.department === "Salut" && m.metric_name === "Dies espera cirurgia")
+        .map(m => [m.year, m.metric_value])),
+      direction: "down_good" as const,
+    },
+  ];
+  // Base year auto-selected: earliest year where ALL metrics + budget have data
   const salutScore = calculateDeptScore("Salut", salutBudgets, salutMetrics);
   if (salutScore) scores.push(salutScore);
 
@@ -204,13 +226,22 @@ function main() {
   for (const [y, v] of socialBudgets2) {
     if (!socialBudgets.has(y)) socialBudgets.set(y, v);
   }
-  const socialMetrics = [{
-    name: "Persones ateses SSBS",
-    values: new Map(EFFICIENCY_METRICS
-      .filter(m => m.department === "Drets Socials" && m.metric_name === "Persones ateses SSBS")
-      .map(m => [m.year, m.metric_value])),
-    direction: "up_good" as const,
-  }];
+  const socialMetrics = [
+    {
+      name: "Persones ateses SSBS",
+      values: new Map(EFFICIENCY_METRICS
+        .filter(m => m.department === "Drets Socials" && m.metric_name === "Persones ateses SSBS")
+        .map(m => [m.year, m.metric_value])),
+      direction: "up_good" as const,
+    },
+    {
+      name: "Beneficiaris dependència",
+      values: new Map(EFFICIENCY_METRICS
+        .filter(m => m.department === "Drets Socials" && m.metric_name === "Beneficiaris dependència")
+        .map(m => [m.year, m.metric_value])),
+      direction: "up_good" as const,
+    },
+  ];
   const socialScore = calculateDeptScore("Drets Socials", socialBudgets, socialMetrics);
   if (socialScore) scores.push(socialScore);
 
@@ -223,6 +254,87 @@ function main() {
   }];
   const ccmaScore = calculateDeptScore("CCMA (TV3)", ccmaBudgets, ccmaMetrics);
   if (ccmaScore) scores.push(ccmaScore);
+
+  // --- EDUCACIÓ ---
+  const educacioBudgets = getDeptBudgetByYear("Educació");
+  const educacioBudgets2 = getDeptBudgetByYear("Ensenyament");
+  for (const [y, v] of educacioBudgets2) {
+    if (!educacioBudgets.has(y)) educacioBudgets.set(y, v);
+  }
+  const educacioMetrics = [
+    {
+      name: "Competències bàsiques mates",
+      values: new Map(EFFICIENCY_METRICS
+        .filter(m => m.department === "Educació" && m.metric_name === "Competències bàsiques mates")
+        .map(m => [m.year, m.metric_value])),
+      direction: "up_good" as const,
+    },
+    {
+      name: "Competències bàsiques català",
+      values: new Map(EFFICIENCY_METRICS
+        .filter(m => m.department === "Educació" && m.metric_name === "Competències bàsiques català")
+        .map(m => [m.year, m.metric_value])),
+      direction: "up_good" as const,
+    },
+    {
+      name: "Competències bàsiques castellà",
+      values: new Map(EFFICIENCY_METRICS
+        .filter(m => m.department === "Educació" && m.metric_name === "Competències bàsiques castellà")
+        .map(m => [m.year, m.metric_value])),
+      direction: "up_good" as const,
+    },
+    {
+      name: "Competències bàsiques ciències",
+      values: new Map(EFFICIENCY_METRICS
+        .filter(m => m.department === "Educació" && m.metric_name === "Competències bàsiques ciències")
+        .map(m => [m.year, m.metric_value])),
+      direction: "up_good" as const,
+    },
+    {
+      name: "Abandonament escolar (%)",
+      values: new Map(EFFICIENCY_METRICS
+        .filter(m => m.department === "Educació" && m.metric_name === "Abandonament escolar (%)")
+        .map(m => [m.year, m.metric_value])),
+      direction: "down_good" as const,
+    },
+  ];
+  const educacioScore = calculateDeptScore("Educació", educacioBudgets, educacioMetrics);
+  if (educacioScore) scores.push(educacioScore);
+
+  // --- TERRITORI ---
+  const territoriBudgets = getDeptBudgetByYear("Territori");
+  const territoriBudgets2 = getDeptBudgetByYear("Sostenibilitat");
+  for (const [y, v] of territoriBudgets2) {
+    if (!territoriBudgets.has(y)) territoriBudgets.set(y, v);
+  }
+  const territoriMetrics = [
+    {
+      name: "Preu lloguer mitjà (€)",
+      values: new Map(EFFICIENCY_METRICS
+        .filter(m => m.department === "Territori" && m.metric_name === "Preu lloguer mitjà (€)")
+        .map(m => [m.year, m.metric_value])),
+      direction: "down_good" as const,
+    },
+    // HPO acabats and FGC passatgers removed — HPO's +100% was masking
+    // the housing crisis (lloguer +50%). The rental price is the outcome
+    // metric that directly impacts citizens.
+  ];
+  const territoriScore = calculateDeptScore("Territori", territoriBudgets, territoriMetrics);
+  if (territoriScore) scores.push(territoriScore);
+
+  // --- RECERCA ---
+  const recercaBudgets = getDeptBudgetByYear("Recerca");
+  const recercaMetrics = [
+    {
+      name: "Inserció laboral graduats (%)",
+      values: new Map(EFFICIENCY_METRICS
+        .filter(m => m.department === "Recerca" && m.metric_name === "Inserció laboral graduats (%)")
+        .map(m => [m.year, m.metric_value])),
+      direction: "up_good" as const,
+    },
+  ];
+  const recercaScore = calculateDeptScore("Recerca", recercaBudgets, recercaMetrics);
+  if (recercaScore) scores.push(recercaScore);
 
   // Sort by score descending (worst first, since ALT=DOLENT)
   scores.sort((a, b) => b.score - a.score);
