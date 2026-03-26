@@ -1,14 +1,24 @@
 /**
- * Pure SQL score calculation v3 — runs entirely server-side via psql.
+ * Pure SQL score calculation v4 — runs entirely server-side via psql.
  *
- * Scoring components (weighted):
- *   1. Volume (40%):        Percentile rank of total_public_funds (grants + contracts)
- *   2. Frequency (30%):     Percentile rank of transactions_per_year (grants + contracts)
- *   3. Dominance (20%):     Percentile rank within primary purpose (grants only, finalitat_rais)
- *   4. Accountability (10%): Pre-computed (score_accountability), optional
+ * Scoring components (equal weight, per IMF/Fazekas CRI international standard):
+ *   1. Volume:        Percentile rank of total_public_funds (grants + contracts)
+ *   2. Frequency:     Percentile rank of transactions_per_year (grants + contracts)
+ *   3. Dominance:     Percentile rank within primary purpose/CPV
+ *   4. Concurrència:  Market competition in contract awards, optional (>= 25K contracts)
+ *   5. Accountability: Pre-computed (score_accountability), optional
  *
- * When accountability N/A: redistribute → Volume 44.4%, Frequency 33.3%, Dominance 22.2%
- * Threshold: 5 transactions + 25K EUR total_public_funds
+ * All components weighted equally (1/N where N = number of active components).
+ * Optional components (Concurrència, Accountability) excluded when NULL —
+ * remaining components auto-redistribute evenly.
+ *
+ * Concurrència classification (aligned with EC Single Market Scoreboard):
+ *   COMPETITIVE:     Open procedure + num_bidders >= 2
+ *   NON-COMPETITIVE: Contracte menor, Negociat sense pub, Adj. directa, OR open + sole bidder
+ *   UNKNOWN:         procedure_type NULL, or open + num_bidders NULL, or semi-competitive types
+ *
+ * Threshold: >= 1 transaction + >= 25K EUR total_public_funds
+ * Concurrència activates additionally when total_contract_amount >= 25000
  *
  * Usage: npx tsx scripts/calculate-scores-sql.ts
  */
@@ -37,11 +47,11 @@ function runSQL(label: string, sql: string): string {
 }
 
 function main() {
-  console.log("=== Pure SQL Score Calculation v3 ===\n");
+  console.log("=== Pure SQL Score Calculation v5 (equal weights, IMF/CRI standard) ===\n");
   const t0 = Date.now();
 
   // Step 1: Volume — percentile rank of total_public_funds (grants + contracts)
-  console.log("Step 1: Volume scores (percentile of total_public_funds, weight 40%)...");
+  console.log("Step 1: Volume scores (percentile of total_public_funds, equal weight)...");
   runSQL("Volume", `
     WITH eligible AS (
       SELECT id, COALESCE(total_public_funds, total_amount) AS funds
@@ -59,7 +69,7 @@ function main() {
   `);
 
   // Step 2: Frequency — percentile rank of (grants + contracts) per year
-  console.log("\nStep 2: Frequency scores (percentile of txns/year, weight 30%)...");
+  console.log("\nStep 2: Frequency scores (percentile of txns/year, equal weight)...");
   runSQL("Frequency", `
     WITH txns_per_year AS (
       SELECT id,
@@ -87,7 +97,7 @@ function main() {
   `);
 
   // Step 3: Weighted Dominance — grants (finalitat_rais) + contracts (CPV-3)
-  console.log("\nStep 3: Weighted dominance (grants finalitat_rais + contracts CPV-3, weight 20%)...");
+  console.log("\nStep 3: Weighted dominance (grants finalitat_rais + contracts CPV-3, equal weight)...");
 
   // 3a: Grant dominance (same as before)
   runSQL("Grant dominance", `
@@ -161,46 +171,148 @@ function main() {
     FROM weighted w WHERE e.id = w.id;
   `);
 
-  // Step 4: Final menjometre_score with v3 weights
-  console.log("\nStep 4: Computing final menjometre_score (weights 40/30/20/10)...");
+  // Step 4: Concurrència — market competition in contract awards
+  // Aligned with EC Single Market Scoreboard and OCDS Red Flags standards
+  console.log("\nStep 4: Concurrència (market competition, equal weight, conditional on >= 25K contracts)...");
 
-  // Reset scores for entities below v3 threshold
+  // 4a: Classify contracts and compute Market Competition Index per entity
+  runSQL("Market Competition Index", `
+    WITH contract_classified AS (
+      SELECT
+        c.entity_id,
+        c.amount,
+        CASE
+          -- NON-COMPETITIVE: direct awards, negotiated without publicity, sole bidder
+          WHEN c.procedure_type IN (
+            'Contracte menor',
+            'Negociat sense publicitat',
+            'Adjudicacions directes no menors',
+            'Licitació amb negociació'
+          ) THEN 'NON_COMPETITIVE'
+          WHEN c.procedure_type IN (
+            'Obert', 'Obert simplificat', 'Obert simplificat abreujat', 'Obert Simplificat',
+            'Concurs de projectes', 'Restringit', 'Diàleg competitiu',
+            'Específic de Sistema Dinàmic d''adquisició'
+          ) AND c.num_bidders = 1 THEN 'NON_COMPETITIVE'
+          -- COMPETITIVE: open procedure with real competition
+          WHEN c.procedure_type IN (
+            'Obert', 'Obert simplificat', 'Obert simplificat abreujat', 'Obert Simplificat',
+            'Concurs de projectes', 'Restringit', 'Diàleg competitiu',
+            'Específic de Sistema Dinàmic d''adquisició'
+          ) AND c.num_bidders >= 2 THEN 'COMPETITIVE'
+          -- UNKNOWN: open with no bidder data, semi-competitive, or NULL procedure
+          ELSE 'UNKNOWN'
+        END AS competition_level
+      FROM contracts c
+      WHERE c.superseded IS NOT TRUE
+        AND c.entity_id IS NOT NULL
+        AND c.amount > 0
+    ),
+    entity_competition AS (
+      SELECT
+        entity_id,
+        -- Amount-weighted non-competitive ratio (exclude UNKNOWN from denominator)
+        COALESCE(
+          SUM(amount) FILTER (WHERE competition_level = 'NON_COMPETITIVE')
+          / NULLIF(SUM(amount) FILTER (WHERE competition_level != 'UNKNOWN'), 0),
+          0
+        ) AS pct_non_competitive,
+        SUM(amount) FILTER (WHERE competition_level != 'UNKNOWN') AS classifiable_amount
+      FROM contract_classified
+      GROUP BY entity_id
+    ),
+    eligible_concurrencia AS (
+      SELECT
+        ec.entity_id,
+        -- HIGH value = HIGH non-competitive ratio = BAD (score alto = malo)
+        ec.pct_non_competitive * 100 AS idx_market_raw
+      FROM entity_competition ec
+      JOIN entities e ON e.id = ec.entity_id
+      WHERE e.total_contract_amount >= 25000
+        AND ec.classifiable_amount > 0
+        AND e.is_anonymized = false
+    )
+    -- M2: Absolute values instead of PERCENT_RANK (per EC Scoreboard methodology)
+    -- score = pct_non_competitive directly. 89% non-competitive = score 89. Interpretable.
+    UPDATE entities e
+    SET idx_market_competition = ROUND(sub.idx_market_raw::numeric, 2)
+    FROM (SELECT entity_id, idx_market_raw FROM eligible_concurrencia) sub
+    WHERE e.id = sub.entity_id;
+  `);
+
+  // 4b: Compute score_concurrencia (with conditional fragmentation)
+  // Fragmentation activates only when fragmentation_count >= 5 AND fragmentation_risk >= 5%
+  runSQL("Concurrència composite", `
+    -- M2: Fragmentation also absolute. frag_pct = % of contracts in near-threshold range.
+    -- Capped at 100. Most entities have 0 (no fragmentation) → score contribution = 0.
+    WITH frag_eligible AS (
+      SELECT id,
+        LEAST(100, (fragmentation_count::float / NULLIF(total_contracts, 0)) * 500) AS frag_score
+      FROM entities
+      WHERE total_contract_amount >= 25000
+        AND fragmentation_count >= 5
+        AND fragmentation_risk >= 5
+        AND is_anonymized = false
+    )
+    UPDATE entities e SET score_concurrencia = ROUND(
+      CASE
+        -- Entities WITH fragmentation data: 70% market + 30% fragmentation
+        WHEN fe.frag_score IS NOT NULL THEN
+          0.70 * COALESCE(e.idx_market_competition, 0) + 0.30 * fe.frag_score
+        -- Entities WITHOUT fragmentation: 100% market competition
+        ELSE e.idx_market_competition
+      END::numeric, 2
+    )
+    FROM (SELECT id FROM entities WHERE total_contract_amount >= 25000 AND idx_market_competition IS NOT NULL AND is_anonymized = false) eligible
+    LEFT JOIN frag_eligible fe ON fe.id = eligible.id
+    WHERE e.id = eligible.id;
+  `);
+
+  runSQL("Concurrència stats", `
+    SELECT
+      COUNT(*) FILTER (WHERE score_concurrencia IS NOT NULL) AS with_concurrencia,
+      COUNT(*) FILTER (WHERE score_concurrencia IS NULL AND menjometre_score > 0) AS scored_without,
+      ROUND(AVG(score_concurrencia)::numeric, 1) AS avg_score,
+      ROUND(MIN(score_concurrencia)::numeric, 1) AS min_score,
+      ROUND(MAX(score_concurrencia)::numeric, 1) AS max_score
+    FROM entities;
+  `);
+
+  // Step 5: Final menjometre_score with v4 dynamic weights
+  // Single UPDATE handles all combinations of optional components
+  console.log("\nStep 5: Computing final menjometre_score (v5 equal weights)...");
+
+  // Reset scores for entities below threshold
   runSQL("Zero below-threshold", `
-    UPDATE entities SET menjometre_score = 0
+    UPDATE entities SET menjometre_score = 0, score_concurrencia = NULL
     WHERE (total_grants + COALESCE(total_contracts, 0)) < 1
       OR COALESCE(total_public_funds, total_amount) < 25000
       OR is_anonymized = true;
   `);
 
-  // Weighted score for entities WITHOUT accountability (redistribute: 44.4/33.3/22.2)
-  runSQL("3-way weighted (no accountability)", `
+  // Equal weight formula (per IMF/Fazekas CRI standard): 1/N for each active component.
+  // N = 3 (base) + 1 if concurrencia + 1 if accountability
+  runSQL("Equal-weight score (v5)", `
     UPDATE entities SET menjometre_score = ROUND(
-      (COALESCE(score_volume, 0) * 0.4 +
-       COALESCE(score_frequency, 0) * 0.3 +
-       COALESCE(score_dominance, 0) * 0.2) / 0.9, 2
-    )
+      (
+        COALESCE(score_volume, 0)
+      + COALESCE(score_frequency, 0)
+      + COALESCE(score_dominance, 0)
+      + CASE WHEN score_concurrencia IS NOT NULL THEN score_concurrencia ELSE 0 END
+      + CASE WHEN score_accountability IS NOT NULL THEN score_accountability ELSE 0 END
+      ) / NULLIF(
+        3
+      + CASE WHEN score_concurrencia IS NOT NULL THEN 1 ELSE 0 END
+      + CASE WHEN score_accountability IS NOT NULL THEN 1 ELSE 0 END
+      , 0)
+    ::numeric, 2)
     WHERE (total_grants + COALESCE(total_contracts, 0)) >= 1
       AND COALESCE(total_public_funds, total_amount) >= 25000
-      AND is_anonymized = false
-      AND score_accountability IS NULL;
-  `);
-
-  // Weighted score for entities WITH accountability (40/30/20/10)
-  runSQL("4-way weighted (with accountability)", `
-    UPDATE entities SET menjometre_score = ROUND(
-      COALESCE(score_volume, 0) * 0.4 +
-      COALESCE(score_frequency, 0) * 0.3 +
-      COALESCE(score_dominance, 0) * 0.2 +
-      COALESCE(score_accountability, 0) * 0.1, 2
-    )
-    WHERE (total_grants + COALESCE(total_contracts, 0)) >= 1
-      AND COALESCE(total_public_funds, total_amount) >= 25000
-      AND is_anonymized = false
-      AND score_accountability IS NOT NULL;
+      AND is_anonymized = false;
   `);
 
   // Summary stats
-  console.log("\nStep 5: Summary...");
+  console.log("\nStep 6: Summary...");
   runSQL("Scored entities", `
     SELECT COUNT(*) AS scored FROM entities WHERE menjometre_score > 0;
   `);
@@ -213,8 +325,16 @@ function main() {
     SELECT COUNT(*) FROM entities WHERE menjometre_score > 0 AND total_grants = 0;
   `);
 
+  // Versembrant SCCL check (case study from brainstorm)
+  runSQL("Versembrant SCCL", `
+    SELECT slug || ' | score=' || menjometre_score || ' | concurrencia=' || COALESCE(score_concurrencia::text, 'NULL')
+      || ' | market=' || COALESCE(idx_market_competition::text, 'NULL')
+      || ' | vol=' || COALESCE(score_volume::text, 'NULL')
+    FROM entities WHERE cif = 'F67196451';
+  `);
+
   const totalSec = ((Date.now() - t0) / 1000).toFixed(1);
-  console.log(`\n=== Scoring v3 Complete in ${totalSec}s ===`);
+  console.log(`\n=== Scoring v5 (equal weights) Complete in ${totalSec}s ===`);
 }
 
 main();
