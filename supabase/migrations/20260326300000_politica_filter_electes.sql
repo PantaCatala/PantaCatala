@@ -177,7 +177,11 @@ GRANT EXECUTE ON FUNCTION public.get_politica_partits() TO anon, authenticated;
 -- RPC 4: Appointees by year — add electes_locals to exclusion
 -- ============================================================
 CREATE OR REPLACE FUNCTION public.appointees_by_year_and_govern()
-RETURNS TABLE(year int, govern text, count bigint) LANGUAGE sql STABLE AS $$
+RETURNS TABLE(year int, govern text, count bigint)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path TO ''
+SET statement_timeout TO '3s'
+AS $$
   SELECT
     EXTRACT(YEAR FROM pp.start_date)::int AS year,
     CASE
@@ -188,7 +192,7 @@ RETURNS TABLE(year int, govern text, count bigint) LANGUAGE sql STABLE AS $$
       ELSE 'Illa (PSC-Comuns)'
     END AS govern,
     COUNT(DISTINCT pp.politician_id) AS count
-  FROM politician_positions pp
+  FROM public.politician_positions pp
   WHERE pp.start_date IS NOT NULL
     AND pp.source = ANY(public.politica_sources())
     AND EXTRACT(YEAR FROM pp.start_date) >= 2016
@@ -196,5 +200,7 @@ RETURNS TABLE(year int, govern text, count bigint) LANGUAGE sql STABLE AS $$
   ORDER BY 1, 3 DESC;
 $$;
 
+GRANT EXECUTE ON FUNCTION public.appointees_by_year_and_govern() TO anon, authenticated;
+
 -- Run ANALYZE for query planner stats
-ANALYZE politicians;
+ANALYZE public.politicians;

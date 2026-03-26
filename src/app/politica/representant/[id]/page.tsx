@@ -22,6 +22,7 @@ import { FloatingShareButton } from "@/components/sharing/FloatingShareButton";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { Header } from "@/components/layout/Header";
 import { PARTY_LOGOS } from "@/lib/political/party-entity-mapping";
+import { resolveParty } from "@/lib/political/sources";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -86,7 +87,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   if (!data) return { title: "Polític no trobat — Menjometre.cat" };
 
-  const partyLabel = (data.effective_party ?? data.party) && (data.effective_party ?? data.party) !== "NA" ? ` (${data.effective_party ?? data.party})` : "";
+  const resolved = resolveParty(data.effective_party, data.party);
+  const partyLabel = resolved ? ` (${resolved})` : "";
   const cleanName = displayName(data.name);
   const title = `${cleanName}${partyLabel} — Càrrecs Públics | Menjometre.cat`;
   const description = `Perfil de dades públiques de ${cleanName}${partyLabel}. Puntuació, patrimoni, vinculacions i trajectòria basats en dades públiques oficials.`;
@@ -174,7 +176,7 @@ export default async function PoliticianPage({ params }: Props) {
     }));
   }
 
-  const partyLabel = (politician.effective_party ?? politician.party) && (politician.effective_party ?? politician.party) !== "NA" ? (politician.effective_party ?? politician.party) : null;
+  const partyLabel = resolveParty(politician.effective_party, politician.party);
   const shareText = `${politician.name}${partyLabel ? ` (${partyLabel})` : ""} — perfil de dades públiques al Menjometre.\n#Menjometre #TransparènciaCat`;
   const shareUrl = `https://menjometre.cat/politica/representant/${politician.id}`;
   const ogImageUrl = `/api/og/politician?id=${politician.id}`;

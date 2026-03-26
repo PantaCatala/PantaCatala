@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase/server";
 import { scoreHexColor, scoreLabel as scoreLabelFn } from "@/lib/political/score-display";
+import { resolveParty } from "@/lib/political/sources";
 
 export const runtime = "edge";
 
@@ -54,9 +55,7 @@ export async function GET(request: Request) {
       ? "Diputat/da al Parlament de Catalunya"
       : politician.position || politician.peer_group;
 
-    const partyLabel = (politician.effective_party ?? politician.party) && (politician.effective_party ?? politician.party) !== "NA"
-      ? (politician.effective_party ?? politician.party)
-      : "";
+    const partyLabel = resolveParty(politician.effective_party, politician.party) ?? "";
 
     // Score component bars (2 scored components)
     const isDiputat = politician.source === 'parlament' || politician.source === '3cat' || politician.peer_group === 'Diputat';

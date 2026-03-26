@@ -42,8 +42,8 @@ function runSQL(sql: string): string {
 /** Execute multi-statement SQL in a single psql session (transaction-safe) */
 function runSQLBatch(sql: string): string {
   return execSync(
-    `echo ${JSON.stringify(sql)} | docker exec -i supabase_db_Menjometre psql -U postgres -t -A`,
-    { encoding: "utf-8", timeout: 60_000 }
+    `docker exec -i supabase_db_Menjometre psql -U postgres -t -A`,
+    { encoding: "utf-8", timeout: 60_000, input: sql }
   ).trim();
 }
 
@@ -51,13 +51,6 @@ function rows(sql: string): string[][] {
   const raw = runSQL(sql);
   if (!raw) return [];
   return raw.split("\n").filter(Boolean).map((l) => l.split("|"));
-}
-
-function median(values: number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 function average(values: number[]): number {

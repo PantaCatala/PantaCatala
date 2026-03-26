@@ -9,6 +9,7 @@ import PoliticianTable from "@/components/politics/PoliticianTable";
 import PoliticianDisclaimer from "@/components/politician/PoliticianDisclaimer";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { PARTY_LOGOS } from "@/lib/political/party-entity-mapping";
+import { POLITICA_SOURCES } from "@/lib/political/sources";
 import { employerCost } from "@/lib/political/score-display";
 import { PartyShareCard } from "@/components/sharing/PartyShareCard";
 import { ShareButtons } from "@/components/sharing/ShareButtons";
@@ -50,6 +51,7 @@ export default async function PartyDetailPage({ params }: Props) {
         "id, name, name_normalized, party, effective_party, peer_group, position, department, score_total, years_in_office, accumulated_years, salary_eur, source, is_active, pctl_rank"
       )
       .eq("effective_party", partyName)
+      .in("source", [...POLITICA_SOURCES])
       .eq("is_active", true)
       .not("score_total", "is", null)
       .order("years_in_office", { ascending: false, nullsFirst: false })
@@ -60,8 +62,6 @@ export default async function PartyDetailPage({ params }: Props) {
   if (!party) notFound();
 
   const politicians = politiciansRes.data ?? [];
-  // Role distribution derived from the same query (no redundant second query)
-  const allPartyPoliticians = politicians;
   const logoSrc = PARTY_LOGOS[partyName] ?? null;
 
   // Role distribution
@@ -86,7 +86,7 @@ export default async function PartyDetailPage({ params }: Props) {
     "Altres alts càrrecs": "Altres alts càrrecs",
   };
   const roleCounts = new Map<string, { count: number; salaryMass: number }>();
-  for (const p of allPartyPoliticians) {
+  for (const p of politicians) {
     const role = p.peer_group || "Altres alts càrrecs";
     const existing = roleCounts.get(role) || { count: 0, salaryMass: 0 };
     existing.count += 1;
@@ -104,7 +104,7 @@ export default async function PartyDetailPage({ params }: Props) {
   }
   // Sort by salary mass descending (most expensive roles first)
   const roleDistribution = roleDistributionUnsorted.sort((a, b) => b.salaryMass - a.salaryMass);
-  const totalRoles = allPartyPoliticians.length;
+  const totalRoles = politicians.length;
   const totalSalaryFromRoles = roleDistribution.reduce((s, r) => s + r.salaryMass, 0);
 
   return (
