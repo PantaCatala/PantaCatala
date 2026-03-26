@@ -87,10 +87,50 @@ async function main(): Promise<void> {
   // Keep all distinct records (different bans may have different date ranges).
   console.log("\n[2/4] Processing records…");
 
-  const validRecords = allRecords.filter(
+  const allValid = allRecords.filter(
     (r) => r.nom_empresa && (r.nom_empresa as string).trim().length > 0
   );
-  console.log(`  Valid (has nom_empresa): ${validRecords.length}`);
+
+  // Deduplicate: RELIC has one row per contracting authority in scope for the same ban.
+  // A single ban for "Tot el sector públic" can expand to 30+ rows (one per authority).
+  // Key: (nom_empresa, data_inici_pr, causa_legal_pr) — same ban = same row.
+  const seen = new Set<string>();
+  const validRecords = allValid.filter((r) => {
+    const key = [
+      (r.nom_empresa as string).trim().toUpperCase(),
+      r.data_inici_pr ?? "",
+      (r.causa_legal_pr as string ?? "").trim().toUpperCase(),
+    ].join("|");
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  console.log(`  Valid: ${allValid.length} → after dedup: ${validRecords.length}`);
+
+  // Filter out natural persons — they are not entities in our DB.
+  // Heuristic: no corporate suffix (SL, SA, SLU, SAU, SCCL, SCP, SC, etc.) AND
+  // no common entity keywords. If uncertain, keep record (safer to over-include
+  // and leave entity_id=NULL for manual review).
+  const CORP_SUFFIXES = /\b(S\.?\s*L\.?\s*U?\.?|S\.?\s*A\.?\s*U?\.?|S\.?\s*C\.?\s*C?\.?\s*L?\.?|S\.?\s*C\.?\s*P\.?|SCCL|SLU|SAU|SCP)\b|,\s*SL\b|,\s*SA\b/i;
+  const ENTITY_KEYWORDS = /\b(CONSTRUC|OBRA|SERVEI|SERVIC|INSTAL|EMPRESA|GRUP|GROUP|TECH|GLOBAL|SOLUC|CORP|FUND|ASSOC|COOP|CENTRE|GESTIC|ESPORT|SEGURE|ALIMENT)\b/i;
+
+  const isLikelyPerson = (name: string): boolean => {
+    if (CORP_SUFFIXES.test(name)) return false;
+    if (ENTITY_KEYWORDS.test(name)) return false;
+    // Names with two separate words (Firstname Lastname pattern) and no entity keywords
+    const parts = name.trim().split(/\s+/);
+    return parts.length >= 2 && parts.length <= 4;
+  };
+
+  const companyRecords = validRecords.filter((r) => {
+    const name = (r.nom_empresa as string).trim();
+    return !isLikelyPerson(name);
+  });
+  const personRecords = validRecords.filter((r) => {
+    const name = (r.nom_empresa as string).trim();
+    return isLikelyPerson(name);
+  });
+  console.log(`  Companies: ${companyRecords.length} | Persons (skipped): ${personRecords.length}`);
 
   // ── 3. Match against entities ─────────────────────────────────────────────
   console.log("\n[3/4] Matching against entities…");
@@ -116,7 +156,7 @@ async function main(): Promise<void> {
 
   const results: MatchResult[] = [];
 
-  for (const record of validRecords) {
+  for (const record of companyRecords) {
     const empresa = (record.nom_empresa as string).trim();
     const slug = slugify(empresa);
 
@@ -232,7 +272,8 @@ WHERE EXISTS (
   // ── Summary ───────────────────────────────────────────────────────────────
   console.log("\n=== Summary ===");
   console.log(`  Records fetched:   ${allRecords.length}`);
-  console.log(`  Valid records:     ${validRecords.length}`);
+  console.log(`  After dedup:       ${validRecords.length}`);
+  console.log(`  Companies:         ${companyRecords.length} (persons filtered: ${personRecords.length})`);
   console.log(`  Matched entities:  ${matched.length}`);
   console.log(`  Unmatched:         ${unmatched.length}`);
   console.log(`  Review CSV:        ${REVIEW_CSV}`);

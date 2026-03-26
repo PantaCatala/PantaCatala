@@ -64,8 +64,16 @@ export function BanAlert({ entity }: BanAlertProps) {
           )}
 
           <p className="text-[10px] text-foreground-subtle/60 mt-1.5 leading-relaxed">
-            Font: RELIC — Registre d&apos;Empreses i entitats amb prohibicions de Contractar
-            (Generalitat de Catalunya). La informació publicada reflecteix les dades del
+            Font:{" "}
+            <a
+              href="https://analisi.transparenciacatalunya.cat/d/t3wj-j4pu"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:text-foreground-subtle"
+            >
+              RELIC — Registre d&apos;Empreses i entitats amb prohibicions de Contractar
+            </a>
+            {" "}(Generalitat de Catalunya). La informació publicada reflecteix les dades del
             registre oficial i pot no estar actualitzada en temps real.
           </p>
         </div>
