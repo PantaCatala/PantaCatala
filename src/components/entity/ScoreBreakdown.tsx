@@ -38,6 +38,9 @@ function getWarning(key: string, value: number, entity: Entity): string | undefi
       return value > 90 ? `Freqüència al percentil superior (top 10%)` : undefined;
     case "dominance":
       return value > 80 ? `Dominant dins la seva finalitat (percentil ${value.toFixed(0)})` : undefined;
+    case "concurrencia":
+      return value > 75 ? "Baixa concurrència en contractes públics" :
+        value > 50 ? "Concurrència moderada en contractes públics" : undefined;
     case "accountability":
       return value >= 100 ? "No presenta comptes anuals al Registre d'Entitats (Art. 322-15 CCCat)" :
         value > 0 ? `Comptes parcials: ${(100 - value).toFixed(0)}% dels exercicis obligats coberts` : undefined;
@@ -59,6 +62,18 @@ function isAccountabilityApplicable(entity: Entity): boolean {
 export function ScoreBreakdown({ entity }: { entity: Entity }) {
   const metrics = [...SCORE_METRICS];
   const hasAccountability = isAccountabilityApplicable(entity);
+
+  const hasConcurrencia = (entity.total_contract_amount ?? 0) >= 25000
+    && entity.score_concurrencia != null;
+
+  if (hasConcurrencia) {
+    metrics.push({
+      key: "concurrencia",
+      label: "Concurrència",
+      description: "Grau de competència real en les adjudicacions contractuals (alineat amb l'EC Single Market Scoreboard)",
+      field: "score_concurrencia" as keyof Entity,
+    });
+  }
 
   if (hasAccountability) {
     metrics.push({
