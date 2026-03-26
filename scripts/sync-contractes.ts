@@ -324,7 +324,7 @@ interface ContractRow {
   cif: string | null;
   codi_expedient: string | null;
   lot_number: string;
-  amount: number;
+  amount: number | null;
   amount_with_vat: number | null;
   contract_year: number | null;
   contract_date: string | null;
@@ -344,8 +344,12 @@ function insertContractsSQL(records: SodaContract[], cifToSlug: Map<string, stri
     const name = record.denominacio_adjudicatari?.trim();
     if (!name) continue;
 
-    const amount = parseAmount(record.import_adjudicacio_sense) || parseAmount(record.import_adjudicacio_amb_iva);
-    if (!amount) continue;
+    // Only use import_adjudicacio_sense (excl. VAT) for the amount column.
+    // Never fall back to import_adjudicacio_amb_iva — mixing VAT-inclusive and
+    // VAT-exclusive amounts in the same column corrupts aggregations and scoring.
+    const amount = parseAmount(record.import_adjudicacio_sense);
+    const amountWithVat = parseAmount(record.import_adjudicacio_amb_iva);
+    if (!amount && !amountWithVat) continue;
 
     const cif = parseCif(record.identificacio_adjudicatari);
     const slug = slugify(name);
@@ -364,7 +368,7 @@ function insertContractsSQL(records: SodaContract[], cifToSlug: Map<string, stri
       codi_expedient: record.codi_expedient || null,
       lot_number: record.numero_lot?.trim() || '',
       amount,
-      amount_with_vat: parseAmount(record.import_adjudicacio_amb_iva),
+      amount_with_vat: amountWithVat,
       contract_year: parseYear(contractDateStr),
       contract_date: parseDate(contractDateStr),
       organ: record.nom_organ || null,
@@ -423,7 +427,8 @@ function insertContractsSQL(records: SodaContract[], cifToSlug: Map<string, stri
       VALUES ${formatValues(chunk)}
       ON CONFLICT (codi_expedient, cif, lot_number)
       WHERE codi_expedient IS NOT NULL AND cif IS NOT NULL AND cif != ''
-      DO UPDATE SET num_bidders = EXCLUDED.num_bidders;
+      DO UPDATE SET amount = EXCLUDED.amount, amount_with_vat = EXCLUDED.amount_with_vat,
+        num_bidders = EXCLUDED.num_bidders;
     `;
     runSQLFile(sql);
     processed += chunk.length;
@@ -437,7 +442,8 @@ function insertContractsSQL(records: SodaContract[], cifToSlug: Map<string, stri
       VALUES ${formatValues(chunk)}
       ON CONFLICT (codi_expedient, entity_slug, lot_number)
       WHERE codi_expedient IS NOT NULL AND (cif IS NULL OR cif = '')
-      DO UPDATE SET num_bidders = EXCLUDED.num_bidders;
+      DO UPDATE SET amount = EXCLUDED.amount, amount_with_vat = EXCLUDED.amount_with_vat,
+        num_bidders = EXCLUDED.num_bidders;
     `;
     runSQLFile(sql);
     processed += chunk.length;
@@ -481,10 +487,12 @@ function aggregateContractStats() {
     UPDATE contracts c SET entity_id = e.id
     FROM entities e WHERE c.cif = e.cif AND c.entity_id IS NULL AND c.cif IS NOT NULL AND c.cif != '';
   `);
-  console.log("  Backfilling entity_id (slug fallback)...");
+  // Slug fallback only for contracts with no CIF — prevents cross-CIF misattribution
+  console.log("  Backfilling entity_id (slug fallback, no-CIF only)...");
   runSQL(`
     UPDATE contracts c SET entity_id = e.id
-    FROM entities e WHERE c.entity_slug = e.slug AND c.entity_id IS NULL;
+    FROM entities e WHERE c.entity_slug = e.slug AND c.entity_id IS NULL
+      AND (c.cif IS NULL OR c.cif = '');
   `);
 
   // Aggregate contract totals per entity (CIF-first, then slug fallback)
