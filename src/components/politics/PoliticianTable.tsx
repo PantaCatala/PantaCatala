@@ -6,6 +6,7 @@ import { resolveParty } from "@/lib/political/sources";
 
 interface Politician {
   id: string;
+  slug?: string | null;
   name: string;
   name_normalized?: string;
   party: string;
@@ -200,7 +201,7 @@ export default function PoliticianTable({
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-2">
                     <Link
-                      href={`/politica/representant/${p.id}`}
+                      href={`/politica/representant/${p.slug ?? p.id}`}
                       className="font-medium truncate max-w-[200px] hover:text-primary transition-colors"
                     >
                       {displayName(p.name)}

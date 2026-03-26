@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
 
     let query = supabase
       .from("politicians")
-      .select("id, name, party, effective_party, peer_group, position, department, salary_eur, score_total, years_in_office, accumulated_years, source, is_active, pctl_rank")
+      .select("id, slug, name, party, effective_party, peer_group, position, department, salary_eur, score_total, years_in_office, accumulated_years, source, is_active, pctl_rank")
       .not("score_total", "is", null);
 
     if (party) {

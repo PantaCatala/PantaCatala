@@ -3,6 +3,7 @@ import { scoreHexColor } from "@/lib/political/score-display";
 
 export interface PoliticalConnection {
   politician_id: string;
+  politician_slug?: string | null;
   politician_name: string;
   party: string | null;
   position: string | null;
@@ -88,7 +89,7 @@ export function PoliticalConnections({ connections }: { connections: PoliticalCo
               >
                 <td className="py-2.5 pr-4">
                   <Link
-                    href={`/politica/representant/${conn.politician_id}`}
+                    href={`/politica/representant/${conn.politician_slug ?? conn.politician_id}`}
                     className="text-primary hover:text-primary-light underline underline-offset-2 transition-colors font-medium"
                   >
                     {conn.politician_name}
@@ -145,7 +146,7 @@ export function PoliticalConnections({ connections }: { connections: PoliticalCo
           >
             <div className="flex justify-between items-baseline">
               <Link
-                href={`/politica/representant/${conn.politician_id}`}
+                href={`/politica/representant/${conn.politician_slug ?? conn.politician_id}`}
                 className="text-sm text-primary hover:text-primary-light font-medium"
               >
                 {conn.politician_name}

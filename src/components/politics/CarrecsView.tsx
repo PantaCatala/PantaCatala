@@ -7,6 +7,7 @@ import { toDisplayCase } from "@/lib/normalize";
 
 interface CarrecRow {
   politician_id: string;
+  politician_slug?: string | null;
   person_name: string;
   position: string | null;
   department: string | null;
@@ -222,7 +223,7 @@ export default function CarrecsView({ initialData, initialTotal, parties }: Prop
                 </td>
                 <td className="py-3 px-2 text-sm">
                   <Link
-                    href={`/politica/representant/${row.politician_id}`}
+                    href={`/politica/representant/${row.politician_slug ?? row.politician_id}`}
                     className="text-primary font-medium hover:text-primary/80 transition-colors"
                   >
                     {toDisplayCase(row.person_name)}
@@ -264,7 +265,7 @@ export default function CarrecsView({ initialData, initialTotal, parties }: Prop
           <div key={row.politician_id} className="glass-subtle rounded-lg p-4">
             <div className="flex justify-between items-baseline mb-1">
               <Link
-                href={`/politica/representant/${row.politician_id}`}
+                href={`/politica/representant/${row.politician_slug ?? row.politician_id}`}
                 className="text-primary font-medium text-sm"
               >
                 {toDisplayCase(row.person_name)}

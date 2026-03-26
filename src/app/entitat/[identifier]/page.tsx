@@ -798,7 +798,6 @@ export default async function EntityPage({ params, searchParams }: Props) {
                 entityName={entity.name}
                 totalAmount={totalFunds}
                 score={entity.menjometre_score}
-                topEquivalence={topEquivalence}
               />
             </div>
             <p className="text-xs text-foreground-subtle">
