@@ -374,29 +374,11 @@ export async function upsertEntitiesBatch(
   const entities = Array.from(entityMap.values());
 
   const withCif = entities.filter((e) => e.cif);
-  const withoutCif = entities.filter((e) => !e.cif);
+  let withoutCif = entities.filter((e) => !e.cif);
 
-  // Upsert entities WITHOUT CIF (anonymized) — use slug as key
-  for (let i = 0; i < withoutCif.length; i += 500) {
-    const chunk = withoutCif.slice(i, i + 500);
-    await withRetry(async () => {
-      const { error } = await supabase.from("entities").upsert(
-        chunk.map((e) => ({
-          slug: e.slug,
-          name: e.name,
-          is_anonymized: e.slug.startsWith("BENEF-NO-PUBLICABLE") && !isCompanyCif(e.cif),
-          ...(e.comarca_code ? { comarca_code: e.comarca_code } : {}),
-          ...(e.province_code ? { province_code: e.province_code } : {}),
-          ...(e.comarca ? { comarca: e.comarca } : {}),
-          ...(e.beneficiary_type ? { beneficiary_type: e.beneficiary_type } : {}),
-        })),
-        { onConflict: "slug", ignoreDuplicates: false }
-      );
-      if (error) console.error(`  Entity upsert (no CIF) error:`, error.message);
-    }, 3, "entity-upsert-noCif");
-  }
+  // ---- CIF ENTITIES FIRST (authoritative) ----
 
-  // Deduplicate by CIF: if multiple slugs map to the same CIF, keep one
+  // Deduplicate by CIF within batch: keep one per CIF
   const cifMap = new Map<string, MappedEntity>();
   const cifDupes: MappedEntity[] = [];
   for (const e of withCif) {
@@ -440,7 +422,6 @@ export async function upsertEntitiesBatch(
       ) {
         for (const e of chunk) {
           await withRetry(async () => {
-            // Look up existing entity by CIF, update fields (keep existing slug)
             const { error: updateErr } = await supabase.from("entities")
               .update({
                 name: e.name,
@@ -451,7 +432,7 @@ export async function upsertEntitiesBatch(
               })
               .eq("cif", e.cif!);
             if (updateErr) {
-              // CIF not found — try inserting with slug conflict handling
+              // CIF not found — assign CIF to existing slug entity
               const { error: upsertErr } = await supabase.from("entities").upsert(
                 {
                   slug: e.slug,
@@ -476,6 +457,38 @@ export async function upsertEntitiesBatch(
 
   if (cifDupes.length > 0) {
     console.log(`  Skipped ${cifDupes.length} CIF-duplicate entities within batch`);
+  }
+
+  // ---- NO-CIF ENTITIES SECOND (only create if slug not already claimed) ----
+
+  // Filter out slugs that are already claimed by a CIF entity in this batch
+  const cifSlugs = new Set(uniqueByCif.map((e) => e.slug));
+  const beforeFilter = withoutCif.length;
+  withoutCif = withoutCif.filter((e) => !cifSlugs.has(e.slug));
+  const droppedByCifClaim = beforeFilter - withoutCif.length;
+  if (droppedByCifClaim > 0) {
+    console.log(`  Skipped ${droppedByCifClaim} no-CIF entities (slug claimed by CIF entity)`);
+  }
+
+  // Use ignoreDuplicates: true — if slug already exists in DB (from CIF entity
+  // or previous batch), do NOT overwrite. CIF entity data is authoritative.
+  for (let i = 0; i < withoutCif.length; i += 500) {
+    const chunk = withoutCif.slice(i, i + 500);
+    await withRetry(async () => {
+      const { error } = await supabase.from("entities").upsert(
+        chunk.map((e) => ({
+          slug: e.slug,
+          name: e.name,
+          is_anonymized: e.slug.startsWith("BENEF-NO-PUBLICABLE") && !isCompanyCif(e.cif),
+          ...(e.comarca_code ? { comarca_code: e.comarca_code } : {}),
+          ...(e.province_code ? { province_code: e.province_code } : {}),
+          ...(e.comarca ? { comarca: e.comarca } : {}),
+          ...(e.beneficiary_type ? { beneficiary_type: e.beneficiary_type } : {}),
+        })),
+        { onConflict: "slug", ignoreDuplicates: true }
+      );
+      if (error) console.error(`  Entity upsert (no CIF) error:`, error.message);
+    }, 3, "entity-upsert-noCif");
   }
 
   return entities.length;
