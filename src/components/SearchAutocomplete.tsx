@@ -113,7 +113,7 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
   const isHeader = variant === "header";
 
   return (
-    <div ref={containerRef} className={`relative ${isHeader ? "w-full max-w-md lg:max-w-lg" : "max-w-lg"}`}>
+    <div ref={containerRef} className={`relative ${isHeader ? "w-full max-w-[220px] lg:max-w-xs" : "max-w-lg"}`}>
       <div className="flex">
         <div className="relative flex-1">
           <svg

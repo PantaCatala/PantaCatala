@@ -37,6 +37,14 @@ test.describe("Contractes page", () => {
   });
 });
 
+test.describe("Pressupostos page", () => {
+  test("loads budget ranking with data", async ({ page }) => {
+    await page.goto("/pressupostos");
+    await expect(page.locator("h1")).toContainText(/pressupostos/i, { timeout: 10_000 });
+    await expect(page.locator("table tbody tr, .glass.p-4").first()).toBeVisible({ timeout: 10_000 });
+  });
+});
+
 test.describe("Entity detail page", () => {
   test("loads an entity via subvencions link", async ({ page }) => {
     await page.goto("/subvencions");

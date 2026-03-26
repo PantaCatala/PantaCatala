@@ -35,7 +35,7 @@ export function Menjometriques({ totalAmount, annualAmount, entityName }: Menjom
         ))}
       </div>
       <p className="text-xs text-foreground-subtle mt-3">
-        Equivalències orientatives basades en costos mitjans estimats.{" "}
+        Equivalencies orientatives basades en costos mitjans estimats.{" "}
         <Link href="/metodologia#equivalencies" className="underline hover:text-primary transition-colors">
           Veure metodologia
         </Link>
