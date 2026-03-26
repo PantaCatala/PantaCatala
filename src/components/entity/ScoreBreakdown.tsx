@@ -39,8 +39,9 @@ function getWarning(key: string, value: number, entity: Entity): string | undefi
     case "dominance":
       return value > 80 ? `Dominant dins la seva finalitat (percentil ${value.toFixed(0)})` : undefined;
     case "concurrencia":
-      return value > 75 ? "Baixa concurrència en contractes públics" :
-        value > 50 ? "Concurrència moderada en contractes públics" : undefined;
+      return value > 80 ? `${value.toFixed(0)}% dels contractes adjudicats sense competència de mercat` :
+        value > 50 ? `${value.toFixed(0)}% dels contractes adjudicats sense competència` :
+        value > 20 ? `${value.toFixed(0)}% dels contractes sense competència (llindar EC: 20%)` : undefined;
     case "accountability":
       return value >= 100 ? "No presenta comptes anuals al Registre d'Entitats (Art. 322-15 CCCat)" :
         value > 0 ? `Comptes parcials: ${(100 - value).toFixed(0)}% dels exercicis obligats coberts` : undefined;
@@ -70,7 +71,7 @@ export function ScoreBreakdown({ entity }: { entity: Entity }) {
     metrics.push({
       key: "concurrencia",
       label: "Concurrència",
-      description: "Grau de competència real en les adjudicacions contractuals (alineat amb l'EC Single Market Scoreboard)",
+      description: "Percentatge de contractes adjudicats sense competència de mercat (contracte menor, adjudicació directa o sol licitador). Metodologia alineada amb l'EC Single Market Scoreboard.",
       field: "score_concurrencia" as keyof Entity,
     });
   }
@@ -107,6 +108,13 @@ export function ScoreBreakdown({ entity }: { entity: Entity }) {
           </div>
         );
       })}
+
+      {!hasConcurrencia && entity.menjometre_score > 0 && (entity.total_contracts ?? 0) > 0 && (
+        <p className="text-[10px] text-foreground-subtle mt-1 leading-relaxed">
+          La concurrència no s&apos;avalua per a aquesta entitat perquè no disposa de prou
+          contractes públics classificables (&lt;25.000 EUR o sense dades de procediment).
+        </p>
+      )}
 
       {!hasAccountability && entity.menjometre_score > 0 && (
         <p className="text-[10px] text-foreground-subtle mt-1 leading-relaxed">

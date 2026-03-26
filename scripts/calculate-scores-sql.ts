@@ -231,25 +231,22 @@ function main() {
         AND ec.classifiable_amount > 0
         AND e.is_anonymized = false
     )
+    -- M2: Absolute values instead of PERCENT_RANK (per EC Scoreboard methodology)
+    -- score = pct_non_competitive directly. 89% non-competitive = score 89. Interpretable.
     UPDATE entities e
-    SET idx_market_competition = ROUND(sub.pctile::numeric * 100, 2)
-    FROM (
-      SELECT entity_id,
-        PERCENT_RANK() OVER (ORDER BY idx_market_raw ASC) AS pctile
-      FROM eligible_concurrencia
-    ) sub
+    SET idx_market_competition = ROUND(sub.idx_market_raw::numeric, 2)
+    FROM (SELECT entity_id, idx_market_raw FROM eligible_concurrencia) sub
     WHERE e.id = sub.entity_id;
   `);
 
   // 4b: Compute score_concurrencia (with conditional fragmentation)
   // Fragmentation activates only when fragmentation_count >= 5 AND fragmentation_risk >= 5%
   runSQL("Concurrència composite", `
+    -- M2: Fragmentation also absolute. frag_pct = % of contracts in near-threshold range.
+    -- Capped at 100. Most entities have 0 (no fragmentation) → score contribution = 0.
     WITH frag_eligible AS (
       SELECT id,
-        -- HIGH value = HIGH fragmentation ratio = BAD (score alto = malo)
-        PERCENT_RANK() OVER (
-          ORDER BY (fragmentation_count::float / NULLIF(total_contracts, 0)) ASC
-        ) * 100 AS pctile_frag
+        LEAST(100, (fragmentation_count::float / NULLIF(total_contracts, 0)) * 500) AS frag_score
       FROM entities
       WHERE total_contract_amount >= 25000
         AND fragmentation_count >= 5
@@ -259,8 +256,8 @@ function main() {
     UPDATE entities e SET score_concurrencia = ROUND(
       CASE
         -- Entities WITH fragmentation data: 70% market + 30% fragmentation
-        WHEN fe.pctile_frag IS NOT NULL THEN
-          0.70 * COALESCE(e.idx_market_competition, 0) + 0.30 * fe.pctile_frag
+        WHEN fe.frag_score IS NOT NULL THEN
+          0.70 * COALESCE(e.idx_market_competition, 0) + 0.30 * fe.frag_score
         -- Entities WITHOUT fragmentation: 100% market competition
         ELSE e.idx_market_competition
       END::numeric, 2

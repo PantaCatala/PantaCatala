@@ -254,24 +254,27 @@ export default function MethodologyPage() {
               Algorisme de <em>score</em> (Menjometre Score)
             </h2>
             <p className="text-foreground-muted leading-relaxed">
-              El <em>score</em> es compon de <strong>4 indicadors ponderats</strong>, cadascun
-              valorat de 0 a 100. Cada indicador utilitza <em>percentile rank</em> —
-              la posició relativa de l&apos;entitat dins la distribució de totes les
-              entitats puntuades.
+              El <em>score</em> es compon de <strong>fins a 5 indicadors ponderats</strong>, cadascun
+              valorat de 0 a 100. Tres indicadors són obligatoris i dos són opcionals
+              (s&apos;activen quan l&apos;entitat disposa de dades suficients). Els pesos
+              es redistribueixen proporcionalment quan un component opcional no aplica.
             </p>
 
             <div className="glass-subtle p-4 rounded-xl mt-4 space-y-2">
               <div className="grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1 text-sm">
                 <span className="font-bold text-foreground">1.</span>
                 <span className="text-foreground">Volum</span>
-                <span className="text-primary font-bold text-right">40%</span>
+                <span className="text-primary font-bold text-right">30%</span>
                 <span className="font-bold text-foreground">2.</span>
                 <span className="text-foreground">Freqüència</span>
-                <span className="text-primary font-bold text-right">30%</span>
+                <span className="text-primary font-bold text-right">25%</span>
                 <span className="font-bold text-foreground">3.</span>
                 <span className="text-foreground">Dominància</span>
-                <span className="text-primary font-bold text-right">20%</span>
+                <span className="text-primary font-bold text-right">15%</span>
                 <span className="font-bold text-foreground">4.</span>
+                <span className="text-foreground">Concurrència <span className="text-foreground-muted text-xs">(opcional)</span></span>
+                <span className="text-primary font-bold text-right">20%</span>
+                <span className="font-bold text-foreground">5.</span>
                 <span className="text-foreground">Comptes anuals <span className="text-foreground-muted text-xs">(opcional)</span></span>
                 <span className="text-primary font-bold text-right">10%</span>
               </div>
@@ -280,24 +283,23 @@ export default function MethodologyPage() {
             <p className="text-foreground-muted leading-relaxed mt-4">
               <strong className="text-foreground">Per què aquests pesos?</strong>{" "}
               L&apos;objectiu de l&apos;algorisme és identificar entitats que concentren
-              volums significatius de fons públics de manera recurrent. Una petita
-              associació que rep una subvenció puntual de 3.000 EUR no apareixerà al radar:
-              el llindar mínim és de 25.000 EUR en fons públics. El pes més alt recau sobre
-              el volum (40%) i la freqüència (30%) perquè són els indicadors que millor
-              distingeixen entre entitats amb una relació estructural amb la recepció de fons
-              públic i entitats amb relacions puntuals.
+              volums significatius de fons públics de manera recurrent i amb baixa competència
+              de mercat. El llindar mínim és de 25.000 EUR en fons públics. El volum (30%)
+              i la freqüència (25%) mesuren la relació estructural amb el sector públic.
+              La concurrència (20%) mesura la qualitat competitiva dels contractes — alineada
+              amb els indicadors de l&apos;<em>EC Single Market Scoreboard</em> de la Comissió Europea
+              i les <em>Red Flags</em> de l&apos;Open Contracting Partnership (OCP).
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
-              Quan l&apos;entitat no està obligada a dipositar comptes anuals segons
-              l&apos;Art. 322-15 del Codi Civil de Catalunya, el quart component s&apos;omet
-              i els pesos es redistribueixen proporcionalment entre els altres tres,
-              sense penalitzar l&apos;entitat.
+              Quan un component opcional no aplica (concurrència sense prou contractes,
+              o comptes anuals per a entitats no obligades), els pesos es redistribueixen
+              proporcionalment entre els components actius, sense penalitzar l&apos;entitat.
             </p>
           </section>
 
           <section>
             <h3 className="font-heading text-lg font-bold text-foreground mb-2">
-              1. Volum (40%)
+              1. Volum (30%)
             </h3>
             <p className="text-foreground-muted leading-relaxed">
               <strong className="text-foreground">Què mesura:</strong> la posició relativa
@@ -313,7 +315,7 @@ export default function MethodologyPage() {
 
           <section>
             <h3 className="font-heading text-lg font-bold text-foreground mb-2">
-              2. Freqüència (30%)
+              2. Freqüència (25%)
             </h3>
             <p className="text-foreground-muted leading-relaxed">
               <strong className="text-foreground">Què mesura:</strong> la intensitat de la
@@ -330,7 +332,7 @@ export default function MethodologyPage() {
 
           <section>
             <h3 className="font-heading text-lg font-bold text-foreground mb-2">
-              3. Dominància (20%)
+              3. Dominància (15%)
             </h3>
             <p className="text-foreground-muted leading-relaxed">
               <strong className="text-foreground">Què mesura:</strong> la posició relativa
@@ -349,7 +351,47 @@ export default function MethodologyPage() {
 
           <section>
             <h3 className="font-heading text-lg font-bold text-foreground mb-2">
-              4. Comptes anuals (10%, opcional)
+              4. Concurrència (20%, opcional)
+            </h3>
+            <p className="text-foreground-muted leading-relaxed">
+              <strong className="text-foreground">Què mesura:</strong> el percentatge d&apos;import
+              contractual adjudicat sense competència de mercat — contracte menor, adjudicació
+              directa, negociat sense publicitat, o procediment obert amb un sol licitador.
+            </p>
+            <p className="text-foreground-muted leading-relaxed mt-2">
+              <strong className="text-foreground">Com es calcula:</strong> cada contracte es classifica
+              en tres nivells: <em>competitiu</em> (procediment obert amb 2+ licitadors),{" "}
+              <em>no competitiu</em> (contracte menor, adjudicació directa, o sol licitador),
+              o <em>desconegut</em> (sense dades suficients). El score és directament el
+              percentatge d&apos;import no competitiu sobre el total classificable. Un 89%
+              significa que el 89% del volum contractual s&apos;ha adjudicat sense competència.
+            </p>
+            <p className="text-foreground-muted leading-relaxed mt-2">
+              <strong className="text-foreground">Referents internacionals:</strong> la classificació
+              s&apos;alinea amb l&apos;<em>EC Single Market Scoreboard</em> de la Comissió Europea
+              (que marca com a &quot;vermell&quot; entitats amb &gt;20% d&apos;adjudicacions
+              amb sol licitador o &gt;10% d&apos;adjudicacions directes) i amb les{" "}
+              <em>Red Flags in Public Procurement</em> de l&apos;Open Contracting Partnership.
+            </p>
+            <p className="text-foreground-muted leading-relaxed mt-2">
+              <strong className="text-foreground">Per què no aplica a totes les entitats:</strong>{" "}
+              s&apos;activa quan l&apos;entitat acumula almenys 25.000 EUR en contractes públics
+              amb dades de procediment classificables. La cobertura de dades de nombre de
+              licitadors és del 25% global (98% des de 2023). Contractes anteriors a 2023
+              amb procediment obert però sense dades de licitadors s&apos;exclouen del càlcul.
+            </p>
+            <p className="text-foreground-muted leading-relaxed mt-2">
+              <strong className="text-foreground">Component de fragmentació:</strong> per a entitats
+              amb 5 o més contractes a la franja 12.000-15.000 EUR (just sota el llindar
+              legal de contracte menor de la LCSP 9/2017), s&apos;aplica un component addicional
+              (30% del pes de concurrència) que detecta possibles patrons de fraccionament
+              contractual.
+            </p>
+          </section>
+
+          <section>
+            <h3 className="font-heading text-lg font-bold text-foreground mb-2">
+              5. Comptes anuals (10%, opcional)
             </h3>
             <p className="text-foreground-muted leading-relaxed">
               <strong className="text-foreground">Què mesura:</strong> el grau de compliment
