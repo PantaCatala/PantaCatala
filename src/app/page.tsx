@@ -27,6 +27,7 @@ async function getStats() {
       recent_amount: number; recent_grant_count: number;
       recent_first_year: number; recent_last_year: number;
       contract_amount: number; contract_count: number; contractor_count: number;
+      budget_transfer_amount: number; budget_transfer_entity_count: number;
     }>(),
     supabase
       .from("entities")
@@ -77,6 +78,8 @@ async function getStats() {
     contractAmount: Number(homepageStats?.contract_amount ?? 0),
     contractCount: Number(homepageStats?.contract_count ?? 0),
     contractorCount: Number(homepageStats?.contractor_count ?? 0),
+    budgetTransferAmount: Number(homepageStats?.budget_transfer_amount ?? 0),
+    budgetTransferEntityCount: Number(homepageStats?.budget_transfer_entity_count ?? 0),
     personCount: Number(homepageStats?.person_count ?? 0),
     personAmount: Number(homepageStats?.person_amount ?? 0),
     recentAmount: Number(homepageStats?.recent_amount ?? 0),
@@ -172,7 +175,7 @@ function ContractEntityRow({ entity, index, showFragmentation }: { entity: Entit
 export default async function HomePage() {
   const stats = await getStats();
 
-  const totalPublicFunds = stats.totalAmount + stats.contractAmount;
+  const totalPublicFunds = stats.totalAmount + stats.contractAmount + (stats.budgetTransferAmount || 0);
 
   const jsonLd = [
     {
