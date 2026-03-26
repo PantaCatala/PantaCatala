@@ -254,52 +254,54 @@ export default function MethodologyPage() {
               Algorisme de <em>score</em> (Menjometre Score)
             </h2>
             <p className="text-foreground-muted leading-relaxed">
-              El <em>score</em> es compon de <strong>fins a 5 indicadors ponderats</strong>, cadascun
+              El <em>score</em> es compon de <strong>fins a 5 indicadors amb pes igual</strong>, cadascun
               valorat de 0 a 100. Tres indicadors són obligatoris i dos són opcionals
-              (s&apos;activen quan l&apos;entitat disposa de dades suficients). Els pesos
-              es redistribueixen proporcionalment quan un component opcional no aplica.
+              (s&apos;activen quan l&apos;entitat disposa de dades suficients). Cada component
+              actiu rep el mateix pes (1/N), de manera que cap dimensió domina l&apos;índex.
             </p>
 
             <div className="glass-subtle p-4 rounded-xl mt-4 space-y-2">
               <div className="grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1 text-sm">
                 <span className="font-bold text-foreground">1.</span>
                 <span className="text-foreground">Volum</span>
-                <span className="text-primary font-bold text-right">30%</span>
+                <span className="text-primary font-bold text-right">1/N</span>
                 <span className="font-bold text-foreground">2.</span>
                 <span className="text-foreground">Freqüència</span>
-                <span className="text-primary font-bold text-right">25%</span>
+                <span className="text-primary font-bold text-right">1/N</span>
                 <span className="font-bold text-foreground">3.</span>
                 <span className="text-foreground">Dominància</span>
-                <span className="text-primary font-bold text-right">15%</span>
+                <span className="text-primary font-bold text-right">1/N</span>
                 <span className="font-bold text-foreground">4.</span>
                 <span className="text-foreground">Concurrència <span className="text-foreground-muted text-xs">(opcional)</span></span>
-                <span className="text-primary font-bold text-right">20%</span>
+                <span className="text-primary font-bold text-right">1/N</span>
                 <span className="font-bold text-foreground">5.</span>
-                <span className="text-foreground">Comptes anuals <span className="text-foreground-muted text-xs">(opcional)</span></span>
-                <span className="text-primary font-bold text-right">10%</span>
+                <span className="text-foreground">Transparència comptable <span className="text-foreground-muted text-xs">(opcional)</span></span>
+                <span className="text-primary font-bold text-right">1/N</span>
               </div>
+              <p className="text-xs text-foreground-subtle pt-1 border-t border-black/5">
+                N = nombre de components actius per a l&apos;entitat (3, 4 o 5 → pesos de 33%, 25% o 20%)
+              </p>
             </div>
 
             <p className="text-foreground-muted leading-relaxed mt-4">
-              <strong className="text-foreground">Per què aquests pesos?</strong>{" "}
+              <strong className="text-foreground">Per què pesos iguals?</strong>{" "}
               L&apos;objectiu de l&apos;algorisme és identificar entitats que concentren
               volums significatius de fons públics de manera recurrent i amb baixa competència
-              de mercat. El llindar mínim és de 25.000 EUR en fons públics. El volum (30%)
-              i la freqüència (25%) mesuren la relació estructural amb el sector públic.
-              La concurrència (20%) mesura la qualitat competitiva dels contractes — alineada
-              amb els indicadors de l&apos;<em>EC Single Market Scoreboard</em> de la Comissió Europea
-              i les <em>Red Flags</em> de l&apos;Open Contracting Partnership (OCP).
+              de mercat. El llindar mínim és de 25.000 EUR en fons públics. Els pesos iguals
+              segueixen els estàndards internacionals de composició d&apos;índexs (FMI,{" "}
+              <em>Fazekas/CRI Corruption Risk Index</em>) i eviten que una calibració
+              arbitrària determini el resultat final.
             </p>
             <p className="text-foreground-muted leading-relaxed mt-2">
               Quan un component opcional no aplica (concurrència sense prou contractes,
-              o comptes anuals per a entitats no obligades), els pesos es redistribueixen
-              proporcionalment entre els components actius, sense penalitzar l&apos;entitat.
+              o transparència comptable per a entitats no obligades i que no dipositen voluntàriament),
+              el pes es redistribueix proporcionalment entre els components actius, sense penalitzar l&apos;entitat.
             </p>
           </section>
 
           <section>
             <h3 className="font-heading text-lg font-bold text-foreground mb-2">
-              1. Volum (30%)
+              1. Volum
             </h3>
             <p className="text-foreground-muted leading-relaxed">
               <strong className="text-foreground">Què mesura:</strong> la posició relativa
@@ -315,7 +317,7 @@ export default function MethodologyPage() {
 
           <section>
             <h3 className="font-heading text-lg font-bold text-foreground mb-2">
-              2. Freqüència (25%)
+              2. Freqüència
             </h3>
             <p className="text-foreground-muted leading-relaxed">
               <strong className="text-foreground">Què mesura:</strong> la intensitat de la
@@ -332,7 +334,7 @@ export default function MethodologyPage() {
 
           <section>
             <h3 className="font-heading text-lg font-bold text-foreground mb-2">
-              3. Dominància (15%)
+              3. Dominància
             </h3>
             <p className="text-foreground-muted leading-relaxed">
               <strong className="text-foreground">Què mesura:</strong> la posició relativa
@@ -351,7 +353,7 @@ export default function MethodologyPage() {
 
           <section>
             <h3 className="font-heading text-lg font-bold text-foreground mb-2">
-              4. Concurrència (20%, opcional)
+              4. Concurrència (opcional)
             </h3>
             <p className="text-foreground-muted leading-relaxed">
               <strong className="text-foreground">Què mesura:</strong> el percentatge d&apos;import
@@ -384,14 +386,14 @@ export default function MethodologyPage() {
               <strong className="text-foreground">Component de fragmentació:</strong> per a entitats
               amb 5 o més contractes a la franja 12.000-15.000 EUR (just sota el llindar
               legal de contracte menor de la LCSP 9/2017), s&apos;aplica un component addicional
-              (30% del pes de concurrència) que detecta possibles patrons de fraccionament
+              (30% del component de concurrència) que detecta possibles patrons de fraccionament
               contractual.
             </p>
           </section>
 
           <section>
             <h3 className="font-heading text-lg font-bold text-foreground mb-2">
-              5. Transparència comptable (10%, opcional)
+              5. Transparència comptable (opcional)
             </h3>
             <p className="text-foreground-muted leading-relaxed">
               <strong className="text-foreground">Què mesura:</strong> el dipòsit de comptes
