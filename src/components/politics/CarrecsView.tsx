@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { toDisplayCase } from "@/lib/normalize";
 
 interface CarrecRow {
   politician_id: string;
@@ -200,9 +201,6 @@ export default function CarrecsView({ initialData, initialTotal, parties }: Prop
                 Posició
               </th>
               <th className="text-left text-xs uppercase tracking-[0.1em] text-foreground-subtle font-medium py-3 px-2">
-                Entitat
-              </th>
-              <th className="text-left text-xs uppercase tracking-[0.1em] text-foreground-subtle font-medium py-3 px-2">
                 Partit
               </th>
               <th className="text-right text-xs uppercase tracking-[0.1em] text-foreground-subtle font-medium py-3 px-2">
@@ -227,23 +225,11 @@ export default function CarrecsView({ initialData, initialTotal, parties }: Prop
                     href={`/politica/representant/${row.politician_id}`}
                     className="text-primary font-medium hover:text-primary/80 transition-colors"
                   >
-                    {row.person_name}
+                    {toDisplayCase(row.person_name)}
                   </Link>
                 </td>
                 <td className="py-3 px-2 text-sm text-foreground-muted truncate max-w-[200px]">
                   {row.position ?? "—"}
-                </td>
-                <td className="py-3 px-2 text-sm">
-                  {row.entity_slug ? (
-                    <Link
-                      href={`/entitat/${row.entity_slug}`}
-                      className="text-foreground hover:text-primary transition-colors truncate max-w-[200px] block"
-                    >
-                      {row.entity_name}
-                    </Link>
-                  ) : (
-                    <span className="text-foreground-muted">—</span>
-                  )}
                 </td>
                 <td className="py-3 px-2 text-sm">
                   {row.effective_party ? (
@@ -281,7 +267,7 @@ export default function CarrecsView({ initialData, initialTotal, parties }: Prop
                 href={`/politica/representant/${row.politician_id}`}
                 className="text-primary font-medium text-sm"
               >
-                {row.person_name}
+                {toDisplayCase(row.person_name)}
               </Link>
               <span className="text-xs text-foreground-subtle tabular-nums">
                 #{from + i}

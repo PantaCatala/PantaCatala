@@ -6,6 +6,7 @@ import { formatNumber } from "@/lib/utils";
 import { PartyChart } from "@/components/politics/PartyChart";
 import PartyRanking from "@/components/politics/PartyRanking";
 import { AppointeesTimeline } from "@/components/politics/AppointeesTimeline";
+import { AppointedByPartyDonut } from "@/components/politics/AppointedByPartyDonut";
 import CarrecsView from "@/components/politics/CarrecsView";
 import type { Metadata } from "next";
 
@@ -40,13 +41,14 @@ export default async function PoliticaPage({
   let partits = null;
   let partyScores = null;
   let appointees = null;
+  let appointedByParty = null;
   let carrecs = null;
   let carrecsTotal = 0;
   let partyNames: string[] = [];
 
   if (vista === "partits") {
     // Fetch party data
-    const [partitsRes, scoresRes, appointeesRes] = await Promise.all([
+    const [partitsRes, scoresRes, appointeesRes, appointedRes] = await Promise.all([
       supabase.rpc("get_politica_partits"),
       supabase
         .from("party_scores")
@@ -55,10 +57,12 @@ export default async function PoliticaPage({
         )
         .order("total_salary_mass", { ascending: false }),
       supabase.rpc("appointees_by_year_and_govern"),
+      supabase.rpc("get_politica_active_appointed_by_party"),
     ]);
     partits = partitsRes.data ?? [];
     partyScores = scoresRes.data ?? [];
     appointees = appointeesRes.data ?? [];
+    appointedByParty = appointedRes.data ?? [];
   } else {
     // Fetch carrecs data
     const [carrecsRes, partitsRes] = await Promise.all([
@@ -186,6 +190,20 @@ export default async function PoliticaPage({
               </p>
               <PartyRanking parties={partyScores} />
             </section>
+
+            {/* Appointed by party donut */}
+            {appointedByParty && appointedByParty.length > 0 && (
+              <section className="glass rounded-xl p-6 mb-8">
+                <h2 className="text-lg font-heading font-semibold mb-1">
+                  Nomenaments actius per partit
+                </h2>
+                <p className="text-xs text-foreground-subtle mb-4">
+                  Càrrecs de confiança, directius i alts càrrecs en actiu,
+                  agrupats pel partit que els va nomenar. Exclou electes.
+                </p>
+                <AppointedByPartyDonut data={appointedByParty} />
+              </section>
+            )}
 
             {/* Timeline */}
             <section className="glass rounded-xl p-6 mb-8">
