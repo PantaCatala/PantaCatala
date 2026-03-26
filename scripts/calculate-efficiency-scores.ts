@@ -11,7 +11,7 @@
 
 import { EFFICIENCY_METRICS } from "../src/lib/efficiency-data";
 import { SANKEY_FLOWS } from "../src/lib/budget-sankey-data";
-import { IPC_DEFLATORS, deflate } from "../src/lib/ipc-deflators";
+import { IPC_DEFLATORS, deflate, type DeflatorSector } from "../src/lib/ipc-deflators";
 import { CCMA_METRICS } from "../src/lib/ccma-metrics";
 
 const OUTPUT_FILE = "src/lib/efficiency-scores.ts";
@@ -64,6 +64,7 @@ function calculateDeptScore(
   budgets: Map<number, number>,
   metrics: { name: string; values: Map<number, number>; direction: "up_good" | "down_good" }[],
   forceBaseYear?: number,
+  sector: DeflatorSector = "general",
 ): DeptScore | null {
   // Find common year range
   const budgetYears = [...budgets.keys()].sort();
@@ -95,8 +96,8 @@ function calculateDeptScore(
 
   const costNomBase = budgets.get(yearBase)!;
   const costNomCurrent = budgets.get(yearCurrent)!;
-  const costRealBase = deflate(costNomBase, yearBase);
-  const costRealCurrent = deflate(costNomCurrent, yearCurrent);
+  const costRealBase = deflate(costNomBase, yearBase, sector);
+  const costRealCurrent = deflate(costNomCurrent, yearCurrent, sector);
   const costRatio = costRealCurrent / costRealBase;
 
   // Calculate metric ratios
@@ -195,7 +196,7 @@ function main() {
     },
   ];
   // Base year auto-selected: earliest year where ALL metrics + budget have data
-  const salutScore = calculateDeptScore("Salut", salutBudgets, salutMetrics);
+  const salutScore = calculateDeptScore("Salut", salutBudgets, salutMetrics, undefined, "sanitat");
   if (salutScore) scores.push(salutScore);
 
   // --- INTERIOR ---
@@ -290,15 +291,8 @@ function main() {
         .map(m => [m.year, m.metric_value])),
       direction: "up_good" as const,
     },
-    {
-      name: "Abandonament escolar (%)",
-      values: new Map(EFFICIENCY_METRICS
-        .filter(m => m.department === "Educació" && m.metric_name === "Abandonament escolar (%)")
-        .map(m => [m.year, m.metric_value])),
-      direction: "down_good" as const,
-    },
   ];
-  const educacioScore = calculateDeptScore("Educació", educacioBudgets, educacioMetrics);
+  const educacioScore = calculateDeptScore("Educació", educacioBudgets, educacioMetrics, undefined, "educacio");
   if (educacioScore) scores.push(educacioScore);
 
   // --- TERRITORI ---
@@ -394,6 +388,9 @@ export interface DeptEfficiencyScore {
   score: number;
   metrics: {
     name: string;
+    unit?: string;
+    source_label?: string;
+    source_url?: string;
     value_base: number;
     value_current: number;
     change_pct: number;
