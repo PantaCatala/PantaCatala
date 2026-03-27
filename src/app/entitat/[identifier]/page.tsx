@@ -22,6 +22,7 @@ import { GrantsSection } from "@/components/entity/GrantsSection";
 import { ContractsSection } from "@/components/entity/ContractsSection";
 import { CreditsSection } from "@/components/entity/CreditsSection";
 import { ConvenisSection } from "@/components/entity/ConvenisSection";
+import { LobbySection } from "@/components/entity/LobbySection";
 import { formatEuros, formatEurosExact } from "@/lib/utils";
 import { getBestEquivalence } from "@/lib/equivalences";
 import { isBudgetDominated } from "@/lib/constants";
@@ -196,6 +197,8 @@ async function getEntityData(
     { data: creditGrants },
     { data: conveniRows },
     { data: directorPositions },
+    { data: lobbyMeetings },
+    { count: lobbyMeetingCount },
   ] = await Promise.all([
     // Grant count: use exact count only when filters are active; otherwise use precomputed
     hasGrantFilters
@@ -291,6 +294,21 @@ async function getEntityData(
       .is("end_date", null)
       .order("start_date", { ascending: false, nullsFirst: false })
       .limit(10),
+    // Lobby meetings (only fetched if entity is a registered lobby)
+    entity.is_lobby
+      ? supabase
+          .from("lobby_meetings")
+          .select("id, meeting_date, official_name, official_role, department, meeting_type, interest_group, topic")
+          .eq("entity_id", entity.id)
+          .order("meeting_date", { ascending: false, nullsFirst: false })
+          .limit(20)
+      : Promise.resolve({ data: null }),
+    entity.is_lobby
+      ? supabase
+          .from("lobby_meetings")
+          .select("id", { count: "exact", head: true })
+          .eq("entity_id", entity.id)
+      : Promise.resolve({ count: 0 }),
   ]);
 
   // Resolve related entity names for connections
@@ -387,6 +405,17 @@ async function getEntityData(
         ? (p.politicians[0]?.name ? String(p.politicians[0].name) : null)
         : (p.politicians as { name: string } | null)?.name ?? null,
     })),
+    lobbyMeetings: (lobbyMeetings ?? []) as Array<{
+      id: string;
+      meeting_date: string | null;
+      official_name: string;
+      official_role: string | null;
+      department: string | null;
+      meeting_type: string | null;
+      interest_group: string | null;
+      topic: string | null;
+    }>,
+    lobbyMeetingCount: lobbyMeetingCount ?? 0,
   };
 }
 
@@ -489,7 +518,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
     notFound();
   }
 
-  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank, creditGrants, conveniRows, directorPositions } = data;
+  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank, creditGrants, conveniRows, directorPositions, lobbyMeetings, lobbyMeetingCount } = data;
   const totalGrantPages = Math.ceil(grantCount / GRANTS_PER_PAGE);
   const totalContractPages = Math.ceil(contractCount / CONTRACTS_PER_PAGE);
 
@@ -870,7 +899,16 @@ export default async function EntityPage({ params, searchParams }: Props) {
           </div>
         )}
 
-        {/* 17. Share Card */}
+        {/* 17. Lobby Register + Meetings */}
+        {entity.is_lobby && (
+          <LobbySection
+            entity={entity}
+            meetings={lobbyMeetings}
+            meetingCount={lobbyMeetingCount}
+          />
+        )}
+
+        {/* 18. Share Card */}
         <div className="glass-subtle p-8 glass-in">
           <div className="text-center space-y-6">
             <p className="text-lg font-heading">
