@@ -391,7 +391,7 @@ export default async function HomePage() {
 
             {/* CTAs */}
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Link href="/subvencions" className="inline-block bg-primary text-white text-xs uppercase tracking-[0.15em] font-semibold px-5 py-3 rounded-xl hover:bg-primary/90 transition-colors">
+              <Link href="/subvencions" className="inline-block bg-foreground text-white text-xs uppercase tracking-[0.15em] font-semibold px-5 py-3 rounded-xl hover:bg-primary transition-colors">
                 Veure subvencions →
               </Link>
               <Link href="/contractes" className="inline-block bg-foreground text-white text-xs uppercase tracking-[0.15em] font-semibold px-5 py-3 rounded-xl hover:bg-primary transition-colors">
