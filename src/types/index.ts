@@ -215,12 +215,6 @@ export interface Entity {
   ban_scope: string | null;
   is_public_sector: boolean;
   public_sector_type: string | null;
-  is_lobby: boolean;
-  lobby_category: string | null;
-  lobby_declared_funds: number | null;
-  lobby_declared_year: number | null;
-  lobby_source: string | null;
-  lobby_data: Record<string, unknown> | null;
   exec_pay_total: number | null;
   exec_pay_count: number;
   created_at: string;
