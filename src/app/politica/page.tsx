@@ -8,6 +8,7 @@ import PartyRanking from "@/components/politics/PartyRanking";
 import { AppointeesTimeline } from "@/components/politics/AppointeesTimeline";
 import { AppointedByPartyDonut } from "@/components/politics/AppointedByPartyDonut";
 import CarrecsView from "@/components/politics/CarrecsView";
+import { PersonalEventualSection } from "@/components/politics/PersonalEventualSection";
 import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
@@ -45,8 +46,19 @@ export default async function PoliticaPage({
   let carrecs = null;
   let carrecsTotal = 0;
   let partyNames: string[] = [];
+  let personalEventual: {
+    departament: string;
+    total_places: number;
+    places_amb_nom: number;
+    cost_estimat_eur: number;
+  }[] = [];
 
-  if (vista === "partits") {
+  if (vista === "eventual") {
+    const { data } = await supabase.rpc("get_personal_eventual_by_dept", {
+      p_year: null,
+    });
+    personalEventual = (data ?? []) as typeof personalEventual;
+  } else if (vista === "partits") {
     // Fetch party data
     const [partitsRes, scoresRes, appointeesRes, appointedRes] = await Promise.all([
       supabase.rpc("get_politica_partits"),
@@ -172,6 +184,16 @@ export default async function PoliticaPage({
           >
             Per càrrec
           </a>
+          <a
+            href="/politica?vista=eventual"
+            className={`px-4 py-2 text-sm font-medium rounded-full transition-colors ${
+              vista === "eventual"
+                ? "bg-primary text-white"
+                : "glass-pill text-foreground-muted hover:text-primary"
+            }`}
+          >
+            Personal eventual
+          </a>
         </div>
 
         {/* Tab content */}
@@ -232,6 +254,18 @@ export default async function PoliticaPage({
             initialTotal={carrecsTotal}
             parties={partyNames}
           />
+        ) : vista === "eventual" ? (
+          <section>
+            <h2 className="text-lg font-heading font-semibold mb-1">
+              Llocs de treball de personal eventual
+            </h2>
+            <p className="text-xs text-foreground-subtle mb-6">
+              Places de confiança política autoritzades per departament. No
+              inclou noms individuals. Art. 12 TREBEP — cessen amb el govern
+              que els nomena.
+            </p>
+            <PersonalEventualSection data={personalEventual} />
+          </section>
         ) : null}
 
         {/* Sources — guideline 2.14 */}
@@ -239,7 +273,8 @@ export default async function PoliticaPage({
           <p>
             Font: Parlament de Catalunya, Dades Obertes de Catalunya
             (Transparència), Gobierto (Direcció Pública), DOGC (Acords del
-            Govern), SODA (Electes locals nm3n-3vbj).
+            Govern), SODA (Electes locals nm3n-3vbj, Personal eventual
+            pgq8-2pgt).
           </p>
         </div>
       </main>
