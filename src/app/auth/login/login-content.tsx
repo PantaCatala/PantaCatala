@@ -9,6 +9,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   bot_not_started: "Primer obre el bot a Telegram, envia /start, i torna a intentar-ho.",
   replayed: "Aquest link ja ha estat usat. Torna a fer login.",
   csrf: "Error de seguretat. Torna a intentar-ho.",
+  server_error: "Error intern del servidor. Torna a intentar-ho.",
 };
 
 export default function LoginContent() {
