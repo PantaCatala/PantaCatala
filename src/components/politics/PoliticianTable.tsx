@@ -106,8 +106,12 @@ export default function PoliticianTable({
   const deduplicated = dedup(politicians);
 
   const sorted = [...deduplicated].sort((a, b) => {
-    const av = a[sortBy] ?? 0;
-    const bv = b[sortBy] ?? 0;
+    const av = sortBy === "years_in_office"
+      ? (a.accumulated_years ?? a.years_in_office ?? 0)
+      : (a[sortBy] ?? 0);
+    const bv = sortBy === "years_in_office"
+      ? (b.accumulated_years ?? b.years_in_office ?? 0)
+      : (b[sortBy] ?? 0);
     return (bv as number) - (av as number);
   });
 

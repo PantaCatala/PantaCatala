@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { formatEurosChart } from "@/lib/utils";
 
 interface PartyData {
@@ -48,6 +49,7 @@ interface DonutProps {
 }
 
 function DonutChart({ title, data, formatValue, total, totalLabel }: DonutProps) {
+  const [hovered, setHovered] = useState<string | null>(null);
   const size = 240;
   const cx = size / 2;
   const cy = size / 2;
@@ -113,9 +115,9 @@ function DonutChart({ title, data, formatValue, total, totalLabel }: DonutProps)
           role="img"
           aria-label={title}
         >
-          {segments.map((seg, i) => {
+          {segments.map((seg) => {
             if (seg.pct < 0.003) return null; // skip tiny slices
-            // Small gap between segments
+            const isHovered = hovered === seg.party;
             const gap = 0.008;
             const start = seg.startAngle + gap;
             const end = seg.endAngle - gap;
@@ -123,49 +125,62 @@ function DonutChart({ title, data, formatValue, total, totalLabel }: DonutProps)
             return (
               <path
                 key={seg.party}
-                d={arcPath(start, end, innerR, outerR)}
+                d={arcPath(start, end, innerR, isHovered ? outerR + 6 : outerR)}
                 fill={seg.color}
-                opacity={0.85}
-                style={{
-                  filter: i === 0 ? "brightness(1.05)" : undefined,
-                }}
-              >
-                <title>
-                  {seg.party}: {formatValue(seg.value)} ({(seg.pct * 100).toFixed(1)}%)
-                </title>
-              </path>
+                opacity={hovered && !isHovered ? 0.3 : 0.85}
+                className="transition-all duration-150 cursor-pointer"
+                onMouseEnter={() => setHovered(seg.party)}
+                onMouseLeave={() => setHovered(null)}
+              />
             );
           })}
-          {/* Center text */}
-          <text
-            x={cx}
-            y={cy - 6}
-            textAnchor="middle"
-            className="fill-foreground"
-            style={{ fontSize: "20px", fontWeight: 700, fontFamily: "var(--font-heading, serif)" }}
-          >
-            {total}
-          </text>
-          <text
-            x={cx}
-            y={cy + 12}
-            textAnchor="middle"
-            className="fill-foreground-muted"
-            style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.06em" }}
-          >
-            {totalLabel}
-          </text>
+          {/* Center text — shows hovered party or totals */}
+          {hovered ? (() => {
+            const seg = segments.find(s => s.party === hovered);
+            return seg ? (
+              <>
+                <text x={cx} y={cy - 8} textAnchor="middle" className="fill-foreground"
+                  style={{ fontSize: "13px", fontWeight: 700, fontFamily: "var(--font-heading, serif)" }}>
+                  {seg.party}
+                </text>
+                <text x={cx} y={cy + 10} textAnchor="middle" className="fill-foreground"
+                  style={{ fontSize: "14px", fontWeight: 700, fontFamily: "var(--font-heading, serif)" }}>
+                  {formatValue(seg.value)}
+                </text>
+                <text x={cx} y={cy + 24} textAnchor="middle" className="fill-foreground-muted"
+                  style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                  {(seg.pct * 100).toFixed(0)}%
+                </text>
+              </>
+            ) : null;
+          })() : (
+            <>
+              <text x={cx} y={cy - 6} textAnchor="middle" className="fill-foreground"
+                style={{ fontSize: "20px", fontWeight: 700, fontFamily: "var(--font-heading, serif)" }}>
+                {total}
+              </text>
+              <text x={cx} y={cy + 12} textAnchor="middle" className="fill-foreground-muted"
+                style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                {totalLabel}
+              </text>
+            </>
+          )}
         </svg>
 
         {/* Legend */}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-1 mt-4 w-full max-w-[260px]">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 mt-4 w-full max-w-[260px]">
           {legendItems.map((d) => (
-            <div key={d.party} className="flex items-center gap-1.5 min-w-0">
+            <div
+              key={d.party}
+              className={`flex items-center gap-1.5 min-w-0 px-1.5 py-1 rounded cursor-pointer transition-colors ${hovered === d.party ? "bg-foreground/[0.06]" : ""}`}
+              onMouseEnter={() => setHovered(d.party)}
+              onMouseLeave={() => setHovered(null)}
+            >
               <span
                 className="w-2.5 h-2.5 rounded-full shrink-0"
                 style={{ backgroundColor: PARTY_COLORS[d.party] || "#6B7280" }}
               />
-              <span className="text-[11px] text-foreground-subtle truncate">
+              <span className={`text-[11px] truncate transition-colors ${hovered === d.party ? "text-foreground font-medium" : "text-foreground-subtle"}`}>
                 {d.party}
               </span>
               <span className="text-[10px] text-foreground-muted ml-auto tabular-nums shrink-0">
