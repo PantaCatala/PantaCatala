@@ -23,6 +23,7 @@ const TYPE_LABELS: Record<string, string> = {
   "partits-sindicats": "Partits & Sindicats",
   administracions: "Administracions",
   persones: "Persones Fisiques",
+  "next-generation": "Next Generation EU",
 };
 
 const TYPE_DESCRIPTIONS: Record<string, string> = {
@@ -33,6 +34,7 @@ const TYPE_DESCRIPTIONS: Record<string, string> = {
   observatoris: "Subvencions públiques a observatoris a Catalunya.",
   fundacions: "Subvencions públiques a fundacions a Catalunya.",
   persones: "Subvencions públiques a persones físiques a Catalunya.",
+  "next-generation": "Entitats beneficiàries de fons Next Generation EU (PRTR) a Catalunya. Imports, evolució i detall per entitat.",
 };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
@@ -127,6 +129,8 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
     dbQuery = dbQuery.eq("is_partit_sindicat", true);
   } else if (type === "administracions") {
     dbQuery = dbQuery.eq("is_public_admin", true);
+  } else if (type === "next-generation") {
+    dbQuery = dbQuery.eq("is_next_generation", true);
   }
 
   // Search filter
@@ -284,6 +288,7 @@ const TYPE_TABS = [
   { key: "partits-sindicats", label: "Partits & Sindicats" },
   { key: "administracions", label: "Administracions" },
   { key: "persones", label: "Persones" },
+  { key: "next-generation", label: "Next Generation EU" },
 ];
 
 export default async function RankingPage({ searchParams }: Props) {
