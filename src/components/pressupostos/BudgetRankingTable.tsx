@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { formatEuros } from "@/lib/utils";
 import { IRPF_DECLARANTS } from "@/lib/constants";
+import { getAppointingParty } from "@/lib/political/govern-department-party-history";
+import { PARTY_COLORS } from "@/lib/political/party-colors";
 
 /** Convert ALL-CAPS names to Title Case, preserving acronyms and Catalan articles */
 function toTitleCase(name: string): string {
@@ -134,6 +136,9 @@ export function BudgetRankingTable({ entities, selectedYear, prevYear }: Props) 
     }
     setVisible(BATCH);
   };
+
+  // Reset visible count when dataset changes (year switch)
+  useEffect(() => { setVisible(BATCH); }, [entities]);
 
   const sorted = useMemo(() => {
     const arr = [...entities];
@@ -269,7 +274,25 @@ export function BudgetRankingTable({ entities, selectedYear, prevYear }: Props) 
                       )}
                     </div>
                   </td>
-                  <td className="py-3.5 pr-3 text-foreground-muted text-xs">{entity.department}</td>
+                  <td className="py-3.5 pr-3 text-foreground-muted text-xs">
+                    {(() => {
+                      const party = getAppointingParty(entity.department, `${selectedYear}-12-31`);
+                      return (
+                        <div className="flex flex-col gap-0.5">
+                          <span>{entity.department}</span>
+                          {party && (
+                            <span className="inline-flex items-center gap-1">
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: PARTY_COLORS[party] ?? "#6B7280" }}
+                              />
+                              <span className="text-[9px] text-foreground-subtle tracking-wide">{party}</span>
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </td>
                   <td className="py-3.5 pr-3 text-right tabular-nums font-semibold">{formatEuros(executed)}</td>
                   <td className="py-3.5 pr-3 text-right tabular-nums text-foreground-muted">{fmtPerCapita(perCapita)}</td>
                   <td className="py-3.5 pr-3 text-right tabular-nums text-xs">
@@ -326,7 +349,21 @@ export function BudgetRankingTable({ entities, selectedYear, prevYear }: Props) 
                 <span className="text-sm font-heading text-primary tabular-nums whitespace-nowrap">{formatEuros(executed)}</span>
               </div>
               <div className="flex items-center justify-between text-xs text-foreground-muted mt-1">
-                <span className="truncate">{entity.department}</span>
+                <span className="truncate flex items-center gap-1.5">
+                  <span>{entity.department}</span>
+                  {(() => {
+                    const party = getAppointingParty(entity.department, `${selectedYear}-12-31`);
+                    return party ? (
+                      <span className="inline-flex items-center gap-0.5 shrink-0">
+                        <span
+                          className="w-1.5 h-1.5 rounded-full"
+                          style={{ backgroundColor: PARTY_COLORS[party] ?? "#6B7280" }}
+                        />
+                        <span className="text-[9px] text-foreground-subtle">{party}</span>
+                      </span>
+                    ) : null;
+                  })()}
+                </span>
                 <span className="tabular-nums whitespace-nowrap ml-2">
                   {fmtPerCapita(executed / IRPF_DECLARANTS)}/contribuent
                   {execPct !== null && <span className="ml-2">{execPct}% exec.</span>}
