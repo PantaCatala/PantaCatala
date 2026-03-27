@@ -291,7 +291,6 @@ const TYPE_TABS = [
   { key: "premsa", label: "Premsa" },
   { key: "partits-sindicats", label: "Partits & Sindicats" },
   { key: "administracions", label: "Administracions" },
-  { key: "persones", label: "Persones" },
   { key: "next-generation", label: "Next Generation EU" },
   { key: "lobby", label: "Grups d'Interès" },
 ];
