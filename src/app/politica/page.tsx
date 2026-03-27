@@ -81,7 +81,7 @@ export default async function PoliticaPage({
         p_partit: partit,
         p_sort: sort,
         p_dept: dept,
-        p_only_active: true,
+        p_only_active: false,
       }),
       supabase.rpc("get_politica_partits"),
     ]);

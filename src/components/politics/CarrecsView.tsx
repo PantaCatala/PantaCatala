@@ -251,7 +251,7 @@ export default function CarrecsView({ initialData, initialTotal, parties }: Prop
             {data.map((row, i) => (
               <tr
                 key={row.politician_id}
-                className="border-t border-foreground/5 hover:bg-foreground/[0.02] transition-colors"
+                className={`border-t border-foreground/5 hover:bg-foreground/[0.02] transition-colors ${!row.is_active ? "opacity-60" : ""}`}
               >
                 <td className="text-center tabular-nums text-foreground-subtle py-3 px-2 text-sm">
                   {String(from + i).padStart(2, "0")}
@@ -259,10 +259,13 @@ export default function CarrecsView({ initialData, initialTotal, parties }: Prop
                 <td className="py-3 px-2 text-sm">
                   <Link
                     href={`/politica/representant/${row.politician_slug ?? row.politician_id}`}
-                    className="text-primary font-medium hover:text-primary/80 transition-colors"
+                    className={`font-medium hover:opacity-80 transition-colors ${row.is_active ? "text-primary" : "text-foreground-muted"}`}
                   >
                     {toDisplayCase(row.person_name)}
                   </Link>
+                  {!row.is_active && (
+                    <span className="ml-2 text-[10px] uppercase tracking-[0.1em] text-foreground-subtle">Antic</span>
+                  )}
                 </td>
                 <td className="py-3 px-2 text-sm text-foreground-muted truncate max-w-[200px]">
                   {row.position ?? "—"}
@@ -297,14 +300,19 @@ export default function CarrecsView({ initialData, initialTotal, parties }: Prop
       {/* Mobile cards — guideline 2.13 */}
       <div className={`sm:hidden space-y-3 ${loading ? "opacity-50" : ""}`}>
         {data.map((row, i) => (
-          <div key={row.politician_id} className="glass-subtle rounded-lg p-4">
+          <div key={row.politician_id} className={`glass-subtle rounded-lg p-4 ${!row.is_active ? "opacity-60" : ""}`}>
             <div className="flex justify-between items-baseline mb-1">
-              <Link
-                href={`/politica/representant/${row.politician_slug ?? row.politician_id}`}
-                className="text-primary font-medium text-sm"
-              >
-                {toDisplayCase(row.person_name)}
-              </Link>
+              <div className="flex items-baseline gap-2 min-w-0">
+                <Link
+                  href={`/politica/representant/${row.politician_slug ?? row.politician_id}`}
+                  className={`font-medium text-sm ${row.is_active ? "text-primary" : "text-foreground-muted"}`}
+                >
+                  {toDisplayCase(row.person_name)}
+                </Link>
+                {!row.is_active && (
+                  <span className="text-[10px] uppercase tracking-[0.1em] text-foreground-subtle shrink-0">Antic</span>
+                )}
+              </div>
               <span className="text-xs text-foreground-subtle tabular-nums">
                 #{from + i}
               </span>
