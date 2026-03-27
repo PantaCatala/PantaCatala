@@ -15,7 +15,7 @@ export function Tooltip({ label, description, warning }: { label: string; descri
         <circle cx="8" cy="8" r="7.5" fill="none" stroke="currentColor" strokeWidth="1" />
         <text x="8" y="12" textAnchor="middle" fontSize="10" fontWeight="600">i</text>
       </svg>
-      <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute bottom-full left-0 mb-2 w-56 glass-subtle p-2 text-xs text-foreground-muted z-50 shadow-lg tooltip-arrow">
+      <span className="hidden group-hover/tooltip:block group-focus-within/tooltip:block absolute top-full left-0 mt-2 w-56 glass-subtle p-2 text-xs text-foreground-muted z-50 shadow-lg tooltip-arrow-down">
         {description}
         {warning && (
           <span className="block mt-1 pt-1 border-t border-black/10 text-score-molt-alt font-medium">
