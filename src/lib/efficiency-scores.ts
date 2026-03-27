@@ -101,7 +101,7 @@ export const DEPT_SCORES: DeptEfficiencyScore[] = [
     summary: "Cada euro compra un 13% menys de servei que el 2014",
   },
   {
-    department: "Recerca",
+    department: "Recerca i Univ.",
     year_base: 2021, year_current: 2022,
     cost_nominal_base: 1428013006, cost_nominal_current: 1620974594,
     cost_real_base: 1278893969, cost_real_current: 1320980029,
