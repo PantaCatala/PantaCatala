@@ -31,8 +31,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
-const GRANTS_PER_PAGE = 50;
-const CONTRACTS_PER_PAGE = 50;
+const GRANTS_PER_PAGE = 20;
+const CONTRACTS_PER_PAGE = 20;
 
 export const revalidate = 60;
 
@@ -563,12 +563,6 @@ export default async function EntityPage({ params, searchParams }: Props) {
   const contractFirstYear = entity.first_contract_year ?? entity.first_grant_year ?? 2016;
   const contractLastYear = entity.last_contract_year ?? entity.last_grant_year ?? 2026;
 
-  // Flatten searchParams for ContractsSection
-  const spFlat: Record<string, string> = {};
-  for (const [k, v] of Object.entries(sp)) {
-    if (typeof v === "string") spFlat[k] = v;
-  }
-
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Organization",
@@ -763,12 +757,11 @@ export default async function EntityPage({ params, searchParams }: Props) {
           <GrantsSection
             grants={grants}
             grantCount={grantCount}
-            grantPage={grantPage}
             totalGrantPages={totalGrantPages}
             entityIdentifier={entityIdentifier}
             firstYear={entity.first_grant_year ?? 2016}
             lastYear={entity.last_grant_year ?? 2026}
-            searchParams={spFlat}
+            departments={departments.map(([dept]: [string, number]) => dept)}
           />
         )}
 
@@ -776,12 +769,11 @@ export default async function EntityPage({ params, searchParams }: Props) {
         <ContractsSection
           contracts={contracts}
           contractCount={contractCount}
-          contractPage={contractPage}
           totalContractPages={totalContractPages}
           entityIdentifier={entityIdentifier}
           firstYear={contractFirstYear}
           lastYear={contractLastYear}
-          searchParams={spFlat}
+          organs={organBreakdown.map((o) => o.organ)}
         />
 
 
