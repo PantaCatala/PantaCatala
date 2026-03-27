@@ -211,6 +211,14 @@ export interface Entity {
   slug_aliases: string[];
   created_at: string;
   updated_at: string;
+  // Lobby register (gwpn-de62)
+  is_lobby: boolean;
+  lobby_rgi_code: string | null;
+  lobby_category: string | null;
+  lobby_declared_funds: number | null;
+  lobby_declared_year: number | null;
+  lobby_source: string | null;
+  lobby_data: { subcategoria?: string | null; ambits_interes?: string[]; tipus_grup?: string | null } | null;
 }
 
 export interface Grant {
