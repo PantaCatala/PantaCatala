@@ -72,6 +72,25 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // Auth routes: relaxed CSP for Telegram Login Widget
+      // Must come BEFORE the catch-all block below
+      {
+        source: "/auth/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          {
+            key: "Content-Security-Policy",
+            value:
+              "default-src 'self'; " +
+              "script-src 'self' 'unsafe-inline' https://telegram.org https://va.vercel-scripts.com; " +
+              "frame-src https://oauth.telegram.org; " +
+              "connect-src 'self' https://va.vercel-scripts.com; " +
+              "img-src 'self' data: https://t.me https://*.telegram.org; " +
+              "style-src 'self' 'unsafe-inline'; " +
+              "base-uri 'self'; form-action 'self'",
+          },
+        ],
+      },
       {
         source: "/((?!api/).*)",
         headers: [
