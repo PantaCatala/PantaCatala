@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface ContractFiltersProps {
   entityIdentifier: string;
@@ -18,6 +18,12 @@ export function ContractFilters({ entityIdentifier, firstYear, lastYear }: Contr
   const currentType = searchParams.get("ct") || "";
   const currentSearch = searchParams.get("cq") || "";
   const currentSort = searchParams.get("cs") || "date_desc";
+  const [localSearch, setLocalSearch] = useState(currentSearch);
+
+  // Sync local state when URL param changes externally (e.g. Neteja clears it)
+  useEffect(() => {
+    setLocalSearch(currentSearch);
+  }, [currentSearch]);
 
   const updateParams = useCallback((updates: Record<string, string>) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -41,10 +47,11 @@ export function ContractFilters({ entityIdentifier, firstYear, lastYear }: Contr
   }, []);
 
   const handleSearch = useCallback((value: string) => {
+    setLocalSearch(value);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       updateParams({ cq: value });
-    }, 300);
+    }, 500);
   }, [updateParams]);
 
   const years = [];
@@ -90,10 +97,9 @@ export function ContractFilters({ entityIdentifier, firstYear, lastYear }: Contr
       </select>
 
       <input
-        key={currentSearch}
         type="text"
         placeholder="Cerca descripció o organ..."
-        defaultValue={currentSearch}
+        value={localSearch}
         onChange={(e) => handleSearch(e.target.value)}
         className="glass-pill px-3 py-1.5 text-xs bg-transparent text-foreground placeholder:text-foreground-subtle/50 min-w-40 flex-1 sm:flex-none sm:w-48"
       />
