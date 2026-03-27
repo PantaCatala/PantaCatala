@@ -339,11 +339,8 @@ function upsertFromGPT4o(
          ${sqlStr(department)},
          ${sqlStr(institution)}
        )
-       ON CONFLICT (name_normalized) DO UPDATE SET
-         source = EXCLUDED.source,
-         updated_at = NOW()
        RETURNING id`
-    )?.trim();
+    )?.split("\n")[0]?.trim();
     if (!newId) return;
     politicianId = newId;
     console.log(`  + New: ${appt.name} — ${appt.position}`);
@@ -431,12 +428,16 @@ async function runGPT4oEnrichment(records: AcordRecord[]): Promise<void> {
       continue;
     }
 
-    if (appointments.length === 0) {
+    // Filter out placeholder names GPT-4o returns when no real name exists
+    const PLACEHOLDER = /^(no especificat|desconegut|un membre|una persona|n\/a|unknown|membre independent|vocal|conseller|membre)$/i;
+    const real = appointments.filter((a) => !PLACEHOLDER.test(a.name.trim()));
+
+    if (real.length === 0) {
       console.log(`→ no names`);
       totalSkipped++;
     } else {
-      console.log(`→ ${appointments.length} person(s)`);
-      for (const appt of appointments) {
+      console.log(`→ ${real.length} person(s)`);
+      for (const appt of real) {
         upsertFromGPT4o(appt, r, sessionDate);
         totalNew++;
       }
