@@ -11,7 +11,7 @@ export function shortDeptName(name: string): string {
     .replace("Territori, Habitatge i Transició Ecol.", "Territori")
     .replace("Interior i Seguretat Pública", "Interior")
     .replace("Drets Socials i Inclusió", "Drets Socials")
-    .replace("Recerca i Universitats", "Recerca")
+    .replace("Recerca i Universitats", "Recerca i Univ.")
     .replace("Justícia i Qualitat Democràtica", "Justícia")
     .replace("Agricultura, Ramaderia, Pesca i Aliment.", "Agricultura")
     .replace("Unió Europea i Acció Exterior", "Exterior")
