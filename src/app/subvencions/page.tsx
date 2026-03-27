@@ -23,6 +23,7 @@ const TYPE_LABELS: Record<string, string> = {
   "partits-sindicats": "Partits & Sindicats",
   administracions: "Administracions",
   persones: "Persones Fisiques",
+  lobby: "Grups d'Interès",
 };
 
 const TYPE_DESCRIPTIONS: Record<string, string> = {
@@ -33,6 +34,7 @@ const TYPE_DESCRIPTIONS: Record<string, string> = {
   observatoris: "Subvencions públiques a observatoris a Catalunya.",
   fundacions: "Subvencions públiques a fundacions a Catalunya.",
   persones: "Subvencions públiques a persones físiques a Catalunya.",
+  lobby: "Entitats registrades al Registre de Grups d'Interès de Catalunya (Llei 19/2014). Subvencions i contractes rebuts en relació als fons declarats al registre.",
 };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
@@ -93,7 +95,7 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
   const type = params.type ?? "";
   const accountability = params.accountability === "1";
 
-  const RANKING_COLUMNS = "id, slug, name, cif, beneficiary_type, total_amount, total_grants, total_contracts, total_contract_amount, total_public_funds, menjometre_score, municipality, accountability_ratio, in_official_registry, files_accounts, grant_dependency_pct, first_grant_year, last_grant_year, is_tercer_sector, is_observatory, is_person, is_partit_sindicat, is_public_admin";
+  const RANKING_COLUMNS = "id, slug, name, cif, beneficiary_type, total_amount, total_grants, total_contracts, total_contract_amount, total_public_funds, menjometre_score, municipality, accountability_ratio, in_official_registry, files_accounts, grant_dependency_pct, first_grant_year, last_grant_year, is_tercer_sector, is_observatory, is_person, is_partit_sindicat, is_public_admin, is_lobby, lobby_declared_funds, lobby_declared_year";
 
   let dbQuery = supabase
     .from("entities")
@@ -127,6 +129,8 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
     dbQuery = dbQuery.eq("is_partit_sindicat", true);
   } else if (type === "administracions") {
     dbQuery = dbQuery.eq("is_public_admin", true);
+  } else if (type === "lobby") {
+    dbQuery = dbQuery.eq("is_lobby", true);
   }
 
   // Search filter
@@ -284,6 +288,7 @@ const TYPE_TABS = [
   { key: "partits-sindicats", label: "Partits & Sindicats" },
   { key: "administracions", label: "Administracions" },
   { key: "persones", label: "Persones" },
+  { key: "lobby", label: "Grups d'Interès" },
 ];
 
 export default async function RankingPage({ searchParams }: Props) {
