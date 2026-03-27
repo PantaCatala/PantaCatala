@@ -14,45 +14,22 @@ export async function GET(request: NextRequest) {
 
   const supabase = createServerClient();
 
-  const [entityResult, politicianResult] = await Promise.all([
-    supabase.rpc("search_all", { p_query: q }),
-    supabase
-      .from("politicians")
-      .select("id, slug, name, effective_party, peer_group, is_active, pctl_rank")
-      .ilike("name", `%${q}%`)
-      .order("pctl_rank", { ascending: false, nullsFirst: false })
-      .limit(5),
-  ]);
+  const { data, error } = await supabase.rpc("search_all", { p_query: q });
 
-  if (entityResult.error) {
-    console.error("search_all error:", entityResult.error);
+  if (error) {
+    console.error("search_all error:", error);
+    return NextResponse.json([]);
   }
 
-  const entities = (entityResult.data ?? []).map((r: Record<string, unknown>) => ({
-    type: r.result_type as string,
-    identifier: r.identifier as string,
-    name: r.display_name as string,
-    cif: r.cif as string | null,
-    total_amount: r.amount as number | null,
-    municipality: r.municipality as string | null,
-    entity_count: r.entity_count as number | null,
-    party: null,
-    role: null,
-    is_active: null,
-  }));
-
-  const politicians = (politicianResult.data ?? []).map((r) => ({
-    type: "politician",
-    identifier: (r.slug ?? r.id) as string,
-    name: r.name as string,
-    cif: null,
-    total_amount: null,
-    municipality: null,
-    entity_count: null,
-    party: r.effective_party as string | null,
-    role: r.peer_group as string | null,
-    is_active: r.is_active as boolean | null,
-  }));
-
-  return NextResponse.json([...entities, ...politicians]);
+  return NextResponse.json(
+    (data ?? []).map((r: Record<string, unknown>) => ({
+      type: r.result_type,
+      identifier: r.identifier,
+      name: r.display_name,
+      cif: r.cif,
+      total_amount: r.amount,
+      municipality: r.municipality,
+      entity_count: r.entity_count,
+    }))
+  );
 }

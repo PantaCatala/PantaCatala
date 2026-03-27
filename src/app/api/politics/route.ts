@@ -38,11 +38,11 @@ export async function GET(request: NextRequest) {
 
     let query = supabase
       .from("politicians")
-      .select("id, name, party, peer_group, position, department, salary_eur, score_total, years_in_office, accumulated_years, source, is_active, pctl_rank")
+      .select("id, name, party, effective_party, peer_group, position, department, salary_eur, score_total, years_in_office, accumulated_years, source, is_active, pctl_rank")
       .not("score_total", "is", null);
 
     if (party) {
-      query = query.eq("party", party);
+      query = query.eq("effective_party", party);
     }
 
     const validSorts = ["years_in_office", "salary_eur"];
