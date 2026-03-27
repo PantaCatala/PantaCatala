@@ -29,6 +29,8 @@ const FETCH_ONLY = args.includes("--fetch-only");
 const USE_GPT4O = args.includes("--gpt4o");
 const LIMIT_ARG = args.indexOf("--limit");
 const LIMIT = LIMIT_ARG !== -1 ? parseInt(args[LIMIT_ARG + 1], 10) : Infinity;
+const RESUME_ARG = args.indexOf("--resume-from");
+const RESUME_FROM = RESUME_ARG !== -1 ? parseInt(args[RESUME_ARG + 1], 10) : 1;
 
 const BASE_URL = "https://analisi.transparenciacatalunya.cat/resource/ub8p-uqwj.json";
 const PAGE_SIZE = 1000;
@@ -303,6 +305,10 @@ function upsertFromGPT4o(
   record: AcordRecord,
   sessionDate: string
 ): void {
+  if (!appt.name?.trim()) {
+    console.log(`  ! Skipping: null/empty name`);
+    return;
+  }
   const normalized = normalizeName(appt.name);
   const acordCode = appt.acord_code || record.titol?.match(/Acord\s+(GOV\/\d+\/\d+)/i)?.[1] || null;
   const acordUrl = record.document1?.url || null;
@@ -397,8 +403,10 @@ async function runGPT4oEnrichment(records: AcordRecord[]): Promise<void> {
     process.exit(1);
   }
 
-  const toProcess = records.slice(0, LIMIT === Infinity ? records.length : LIMIT);
-  console.log(`\nGPT-4o enrichment: processing ${toProcess.length} records...`);
+  const startIdx = RESUME_FROM - 1; // --resume-from is 1-based
+  const endIdx = LIMIT === Infinity ? records.length : startIdx + LIMIT;
+  const toProcess = records.slice(startIdx, endIdx);
+  console.log(`\nGPT-4o enrichment: processing ${toProcess.length} records (from #${RESUME_FROM})...`);
 
   let totalNew = 0;
   let totalUpdated = 0;
@@ -411,7 +419,7 @@ async function runGPT4oEnrichment(records: AcordRecord[]): Promise<void> {
     const docUrl = r.document1?.url ?? "";
     const isDirect = docUrl.includes("documents.dadesobertes") && docUrl.endsWith(".pdf");
 
-    process.stdout.write(`[${i + 1}/${toProcess.length}] ${r.titol?.slice(0, 70)}... `);
+    process.stdout.write(`[${startIdx + i + 1}/${records.length}] ${r.titol?.slice(0, 70)}... `);
 
     // Fetch document text if direct PDF
     let docText: string | null = null;
@@ -438,16 +446,20 @@ async function runGPT4oEnrichment(records: AcordRecord[]): Promise<void> {
     } else {
       console.log(`→ ${real.length} person(s)`);
       for (const appt of real) {
-        upsertFromGPT4o(appt, r, sessionDate);
-        totalNew++;
+        try {
+          upsertFromGPT4o(appt, r, sessionDate);
+          totalNew++;
+        } catch (e: any) {
+          console.log(`  ! DB error for "${appt.name}": ${e.message?.slice(0, 100)}`);
+        }
       }
     }
 
     // Rough cost tracking (~150 tokens/title, ~1500 tokens/PDF, ~100 tokens output)
     totalCost += (docText ? 1500 : 150) + 100;
 
-    // Gentle rate limiting: 100ms between calls
-    await new Promise((r) => setTimeout(r, 100));
+    // Rate limiting: 500ms between calls to stay within GPT-4o RPM limits
+    await new Promise((r) => setTimeout(r, 500));
   }
 
   console.log(`\nGPT-4o enrichment complete:`);
