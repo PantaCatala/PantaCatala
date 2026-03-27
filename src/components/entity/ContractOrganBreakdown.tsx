@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { formatEurosExact } from "@/lib/utils";
 import type { ContractOrganBreakdown as OrganData } from "@/types";
 
@@ -127,7 +128,11 @@ export function ContractOrganBreakdown({ organs, totalContractAmount, totalContr
           return (
             <div key={i} className={`flex justify-between items-baseline gap-2 py-1.5 border-b border-white/20 last:border-0 ${pct > 30 ? "bg-primary/5 px-2 -mx-2 rounded" : ""}`}>
               <span className="text-xs text-foreground-muted truncate min-w-0 flex-1">
-                {o.organ}
+                {o.organ_slug ? (
+                  <Link href={`/contractes/organ/${o.organ_slug}`} className="hover:text-primary transition-colors">
+                    {o.organ}
+                  </Link>
+                ) : o.organ}
               </span>
               <span className="text-xs tabular-nums whitespace-nowrap">
                 {formatEurosExact(Number(o.total_amount))} <span className="text-foreground-subtle">({pct.toFixed(0)}%)</span>
@@ -157,7 +162,11 @@ export function ContractOrganBreakdown({ organs, totalContractAmount, totalContr
                   className={`border-b border-white/20 last:border-0 ${pct > 30 ? "bg-primary/5" : ""}`}
                 >
                   <td className="py-2 pr-4 text-foreground-muted truncate max-w-xs">
-                    {o.organ}
+                    {o.organ_slug ? (
+                      <Link href={`/contractes/organ/${o.organ_slug}`} className="hover:text-primary transition-colors">
+                        {o.organ}
+                      </Link>
+                    ) : o.organ}
                   </td>
                   <td className="py-2 pr-4 text-right tabular-nums whitespace-nowrap">
                     {formatEurosExact(Number(o.total_amount))}

@@ -19,8 +19,9 @@ export interface GovernDeptMapping {
   startDate: string;
   /** End date (null = current) */
   endDate: string | null;
-  /** Keywords in department name → party. Checked in order, first match wins. */
-  rules: Array<{ keywords: string[]; party: string }>;
+  /** Keywords in department name → party. Checked in order, first match wins.
+   * party: null = institutional/independent body, no party attribution. */
+  rules: Array<{ keywords: string[]; party: string | null }>;
   /** Default party if no rule matches (majority coalition partner) */
   defaultParty: string;
 }
@@ -36,6 +37,16 @@ const ILLA: GovernDeptMapping = {
   startDate: '2024-08-10', // Illa sworn in 10 Aug, government formally constituted 12 Aug
   endDate: null,
   rules: [
+    // Institutional/independent bodies — no party attribution
+    // ATM: multi-admin body (Generalitat + diputacions + AMB), not a department
+    { keywords: ['AUTORITAT DEL TRANSPORT', ' ATM'], party: null },
+    // Parliamentary oversight bodies
+    { keywords: ['SINDICATURA DE COMPTES'], party: null },
+    { keywords: ['PROTECCIO DE DADES', 'ACPD'], party: null },
+    { keywords: ['MEMORIAL DEMOCRATIC'], party: null },
+    // CCMA: board appointed by Parliament (supermajority), not by the government
+    { keywords: ['CCMA', 'CORPORACIO CATALANA DE MITJANS'], party: null },
+    // Comuns departments
     { keywords: ['DRETS SOCIALS', 'INCLUSIO'], party: 'Comuns' },
     { keywords: ['IGUALTAT', 'FEMINISM'], party: 'Comuns' },
   ],
@@ -202,11 +213,11 @@ export function getAppointingParty(
     .replace(/[\u0300-\u036f]/g, '') // strip diacritics
     .replace(/[^A-Z\s]/g, ' ');
 
-  // Try rules in order
+  // Try rules in order; party: null means institutional/non-attributed body
   for (const rule of govern.rules) {
     for (const kw of rule.keywords) {
       if (upper.includes(kw)) {
-        return rule.party;
+        return rule.party; // may be null for institutional bodies
       }
     }
   }

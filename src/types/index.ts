@@ -464,6 +464,7 @@ export interface BormeAdminSpan {
 
 export interface ContractOrganBreakdown {
   organ: string;
+  organ_slug: string | null;
   total_amount: number;
   contract_count: number;
   pct: number;

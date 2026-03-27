@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PARTY_COLORS } from "@/lib/political/party-colors";
 
 interface AppointedData {
   party: string;
@@ -12,21 +13,6 @@ interface Props {
   data: AppointedData[];
 }
 
-const PARTY_COLORS: Record<string, string> = {
-  PSC: "#E30613",
-  ERC: "#FFB81C",
-  Junts: "#00B4AA",
-  PP: "#1D4F91",
-  VOX: "#63BE21",
-  Comuns: "#8B2F8B",
-  CUP: "#FFD700",
-  Cs: "#EB6109",
-  CiU: "#002E6D",
-  CDC: "#002E6D",
-  JxCat: "#00A6B6",
-  JxSí: "#FFB81C",
-  PDeCAT: "#00496E",
-};
 
 function formatPct(n: number): string {
   if (n >= 10) return `${Math.round(n)}%`;

@@ -1,5 +1,6 @@
 "use client";
 
+import React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Sparkline } from "@/components/shared/Sparkline";
@@ -9,6 +10,7 @@ import { formatEuros } from "@/lib/utils";
 
 export interface OrganRow {
   organ: string;
+  organ_slug: string | null;
   total_contracts: number;
   total_amount: number;
   entity_count: number;
@@ -111,8 +113,17 @@ export function OrganRankingTable({ organs, totalCount, currentPage, totalPages,
                 <td className="px-3 py-2.5">
                   <ECSemaphore value={o.ec_semaphore} />
                 </td>
-                <td className="px-3 py-2.5 font-medium text-foreground max-w-[250px] truncate">
-                  {o.organ}
+                <td className="px-3 py-2.5 font-medium max-w-[250px] truncate">
+                  {o.organ_slug ? (
+                    <Link
+                      href={`/contractes/organ/${o.organ_slug}`}
+                      className="text-primary hover:text-primary-light"
+                    >
+                      {o.organ}
+                    </Link>
+                  ) : (
+                    <span className="text-foreground">{o.organ}</span>
+                  )}
                 </td>
                 <td className="px-3 py-2.5 text-right tabular-nums">
                   {formatEuros(o.total_amount)}
@@ -172,8 +183,18 @@ export function OrganRankingTable({ organs, totalCount, currentPage, totalPages,
 
       {/* Mobile Cards — matches ContractsRankingTable mobile pattern */}
       <div className="sm:hidden space-y-2">
-        {organs.map((o, i) => (
-          <div key={o.organ} className="glass p-3 space-y-1.5">
+        {organs.map((o, i) => {
+          const CardWrapper = o.organ_slug
+            ? ({ children }: { children: React.ReactNode }) => (
+                <Link href={`/contractes/organ/${o.organ_slug}`} className="glass p-3 space-y-1.5 block">
+                  {children}
+                </Link>
+              )
+            : ({ children }: { children: React.ReactNode }) => (
+                <div className="glass p-3 space-y-1.5">{children}</div>
+              );
+          return (
+          <CardWrapper key={o.organ}>
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-foreground-subtle text-xs tabular-nums">{startRank + i + 1}</span>
@@ -196,8 +217,9 @@ export function OrganRankingTable({ organs, totalCount, currentPage, totalPages,
                 <Sparkline data={o.yearly_data} width={48} height={18} />
               )}
             </div>
-          </div>
-        ))}
+          </CardWrapper>
+          );
+        })}
       </div>
 
       {/* Pagination */}

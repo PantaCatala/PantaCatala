@@ -158,7 +158,7 @@ export function EntityHeader({ entity, latestBudgetYear, budgetTotalYear }: Enti
       </div>
 
       {/* Stats row */}
-      <div className={`grid grid-cols-2 ${budgetDominated ? "sm:grid-cols-3" : entity.total_contracts > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
+      <div className={`grid grid-cols-2 ${budgetDominated ? "sm:grid-cols-3" : entity.total_contracts > 0 ? (entity.total_credit_amount > 0 ? "sm:grid-cols-6" : "sm:grid-cols-5") : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
         {(budgetDominated ? [
           { value: formatEuros(latestBudgetYear?.amount || entity.total_budget_transfers || 0), label: latestBudgetYear ? `Pressupost ${latestBudgetYear.year}` : "Pressupostos", source: latestBudgetYear?.department ? `Dept. ${latestBudgetYear.department}` : "Transferències directes de la Generalitat" },
           { value: `${Math.round(budgetPerCapita).toLocaleString("ca-ES")} \u20AC/any`, label: "Per contribuent", source: `${annualBudgetPerCapita ? formatDeclarants(annualBudgetPerCapita.avgDeclarants) : "4,05M"} declarants IRPF (mitjana 2023\u20132025)` },
@@ -174,6 +174,9 @@ export function EntityHeader({ entity, latestBudgetYear, budgetTotalYear }: Enti
           { value: formatEuros(entity.total_amount), label: entity.total_contracts > 0 ? "Subvencions" : "Total rebut", source: null as string | null },
           ...(entity.total_contracts > 0
             ? [{ value: formatEuros(entity.total_contract_amount), label: "Contractes", source: null as string | null }]
+            : []),
+          ...(entity.total_credit_amount > 0
+            ? [{ value: formatEuros(entity.total_credit_amount), label: "Préstecs ICF", source: null as string | null }]
             : []),
           { value: entity.total_grants > 0 && entity.total_contracts > 0
             ? `${formatNumber(entity.total_grants)} + ${formatNumber(entity.total_contracts)}`

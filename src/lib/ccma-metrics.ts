@@ -1,10 +1,13 @@
 /**
  * CCMA (TV3 + Catalunya Ràdio) — dades verificades.
- * Share audiència: Idescat (indicadors/?id=aec&n=15752), font original Kantar Media
+ * Share audiència TV3: CAC "Informe sobre l'audiovisual a Catalunya" (anual, cac.cat),
+ *   font original Kantar Media (proveïdor oficial mesura audiències a Espanya).
+ *   Idescat (indicadors/?id=aec&n=15752) publica el valor de l'any en curs com a resum,
+ *   però no ofereix sèrie temporal via API. Per actualitzar: consultar l'informe CAC de l'any.
  * Pressupost: SODA API ajns-4mi7, transferències a "Corporació Catalana de Mitjans Audiovisuals"
  *   Query: aplicaci LIKE '%corporaci%catalana%', entitat_codi='1000', mes='12 Desembre'
  *
- * Verificat: 2026-03-25
+ * Verificat: 2026-03-27 (tots els valors 2014-2024 contrastats amb informes CAC originals)
  */
 
 export interface CcmaYearData {

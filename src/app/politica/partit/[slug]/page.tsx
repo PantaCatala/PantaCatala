@@ -13,6 +13,9 @@ import { POLITICA_SOURCES } from "@/lib/political/sources";
 import { employerCost } from "@/lib/political/score-display";
 import { PartyShareCard } from "@/components/sharing/PartyShareCard";
 import { ShareButtons } from "@/components/sharing/ShareButtons";
+import { SANKEY_FLOWS } from "@/lib/budget-sankey-data";
+import { getAppointingParty } from "@/lib/political/govern-department-party-history";
+import { PARTY_COLORS } from "@/lib/political/party-colors";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -22,6 +25,12 @@ function formatEuros(amount: number): string {
   if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(1)}M €`;
   if (amount >= 1_000) return `${(amount / 1_000).toFixed(0)}K €`;
   return `${Math.round(amount)} €`;
+}
+
+function fmtBudget(amount: number): string {
+  if (amount >= 1_000_000_000) return `${(amount / 1_000_000_000).toFixed(1)}B €`;
+  if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(0)}M €`;
+  return `${(amount / 1_000).toFixed(0)}K €`;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -106,6 +115,26 @@ export default async function PartyDetailPage({ params }: Props) {
   const roleDistribution = roleDistributionUnsorted.sort((a, b) => b.salaryMass - a.salaryMass);
   const totalRoles = politicians.length;
   const totalSalaryFromRoles = roleDistribution.reduce((s, r) => s + r.salaryMass, 0);
+
+  // Budget attributed to this party from SANKEY_FLOWS (full Generalitat budget, by year)
+  const partyColor = PARTY_COLORS[partyName] ?? "#6B7280";
+  const sankeyYears = [...new Set(SANKEY_FLOWS.map(f => f.year))].sort((a, b) => b - a);
+  const partyBudgetYears: { year: number; total: number; departments: { name: string; total: number }[] }[] = [];
+  for (const year of sankeyYears) {
+    const flows = SANKEY_FLOWS.filter(f => f.year === year);
+    const deptTotals = new Map<string, number>();
+    for (const f of flows) {
+      const attrParty = getAppointingParty(f.department, `${year}-12-31`);
+      if (attrParty === partyName) {
+        deptTotals.set(f.department, (deptTotals.get(f.department) ?? 0) + f.total);
+      }
+    }
+    if (deptTotals.size > 0) {
+      const total = [...deptTotals.values()].reduce((s, v) => s + v, 0);
+      const departments = [...deptTotals.entries()].sort((a, b) => b[1] - a[1]).map(([name, t]) => ({ name, total: t }));
+      partyBudgetYears.push({ year, total, departments });
+    }
+  }
 
   return (
     <>
@@ -261,6 +290,50 @@ export default async function PartyDetailPage({ params }: Props) {
               </p>
               <p className="text-[10px] text-foreground-subtle/70 mt-1.5 leading-relaxed">
                 Fonts: Parlament de Catalunya, Portal de Transparència (retribucions, activitats, directius sector públic, històric consellers), Gobierto Direcció Pública, DOGC.
+              </p>
+            </section>
+          )}
+
+          {/* === PRESSUPOST GESTIONAT === */}
+          {partyBudgetYears.length > 0 && (
+            <section className="glass-subtle p-5 sm:p-6 mb-6 fade-up fade-up-delay-1">
+              <h2 className="font-heading text-lg sm:text-xl font-semibold mb-1">
+                Pressupost gestionat
+              </h2>
+              <p className="text-xs text-foreground-muted mb-4">
+                Import del pressupost executat de la Generalitat atribuït a departaments controlats per {partyName}, per any.
+              </p>
+              <div className="space-y-3">
+                {partyBudgetYears.slice(0, 5).map(({ year, total, departments }) => {
+                  const allYearTotal = SANKEY_FLOWS.filter(f => f.year === year).reduce((s, f) => s + f.total, 0);
+                  const pct = allYearTotal > 0 ? (total / allYearTotal) * 100 : 0;
+                  return (
+                    <div key={year}>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-sm font-medium">{year}</span>
+                        <span className="tabular-nums text-sm font-heading font-semibold">{fmtBudget(total)}</span>
+                      </div>
+                      <div className="w-full h-2 bg-black/[0.06] rounded-full overflow-hidden mb-1">
+                        <div
+                          className="h-full rounded-full"
+                          style={{ width: `${Math.max(pct, 0.5)}%`, backgroundColor: partyColor }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-foreground-subtle">
+                        <span>{departments.slice(0, 3).map(d => d.name).join(" · ")}{departments.length > 3 ? ` +${departments.length - 3}` : ""}</span>
+                        <span className="tabular-nums">{pct.toFixed(0)}% del pressupost</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {partyBudgetYears.length > 5 && (
+                <p className="text-[10px] text-foreground-subtle mt-3">
+                  Mostrant 5 dels {partyBudgetYears.length} anys amb dades
+                </p>
+              )}
+              <p className="text-[10px] text-foreground-subtle/70 mt-3 leading-relaxed">
+                Font: Execució pressupostària de la Generalitat (SODA ajns-4mi7). Atribució per departament segons govern vigent.
               </p>
             </section>
           )}
