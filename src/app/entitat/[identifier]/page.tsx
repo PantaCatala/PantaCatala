@@ -618,7 +618,14 @@ export default async function EntityPage({ params, searchParams }: Props) {
                   Aquesta entitat no té Score
                 </p>
                 <p className="text-xs text-foreground-muted leading-relaxed">
-                  Ha rebut {formatEuros(totalFunds)} en fons públics — una quantitat molt petita que no compleix el llindar mínim (25.000&nbsp;€) per calcular la puntuació Menjòmetre. La seva fitxa apareix per transparència, però el volum rebut no és significant en termes estadístics.
+                  {(() => {
+                    const grantsAndContracts = entity.total_amount + (entity.total_contract_amount || 0);
+                    const hasCredits = (entity.total_credit_amount || 0) > 0;
+                    if (hasCredits && grantsAndContracts < 25000) {
+                      return <>Ha rebut {formatEuros(grantsAndContracts)} en subvencions i contractes — per sota del llindar mínim (25.000&nbsp;€) necessari per calcular la puntuació Menjòmetre. Els préstecs reemborsables ({formatEuros(entity.total_credit_amount)}) no computen per al score perquè es retornen al sector públic.</>;
+                    }
+                    return <>Ha rebut {formatEuros(grantsAndContracts)} en subvencions i contractes — per sota del llindar mínim (25.000&nbsp;€) per calcular la puntuació Menjòmetre. La seva fitxa apareix per transparència, però el volum rebut no és significant en termes estadístics.</>;
+                  })()}
                 </p>
               </div>
             </div>
