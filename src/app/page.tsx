@@ -20,6 +20,7 @@ async function getStats() {
     { data: topSoleSource },
     { data: lastSync },
     { data: yearlyTotals },
+    { data: partySalaries },
   ] = await Promise.all([
     supabase.rpc("get_homepage_stats").single<{
       total_amount: number; entity_count: number; grant_count: number;
@@ -69,7 +70,11 @@ async function getStats() {
       .order("completed_at", { ascending: false })
       .limit(1),
     supabase.rpc("get_yearly_totals"),
+    supabase.from("party_scores").select("total_salary_mass").not("total_salary_mass", "is", null),
   ]);
+
+  const politicsSalaryTotal = (partySalaries ?? [])
+    .reduce((s: number, r: { total_salary_mass: number }) => s + (r.total_salary_mass ?? 0), 0);
 
   return {
     entityCount: Number(homepageStats?.entity_count ?? 0),
@@ -95,6 +100,7 @@ async function getStats() {
       contractAmount: Number(r.contract_amount),
     })).filter((d) => d.year >= 2016 && d.year <= new Date().getFullYear()),
     lastUpdated: lastSync?.[0]?.completed_at ?? null,
+    politicsSalaryTotal,
   };
 }
 
@@ -175,7 +181,7 @@ function ContractEntityRow({ entity, index, showFragmentation }: { entity: Entit
 export default async function HomePage() {
   const stats = await getStats();
 
-  const totalPublicFunds = stats.totalAmount + stats.contractAmount + (stats.budgetTransferAmount || 0);
+  const totalPublicFunds = stats.totalAmount + stats.contractAmount + (stats.budgetTransferAmount || 0) + (stats.politicsSalaryTotal || 0);
 
   const jsonLd = [
     {
@@ -263,7 +269,7 @@ export default async function HomePage() {
               </div>
               <div className="text-center">
                 <p className="text-xl sm:text-2xl font-heading text-foreground tabular-nums">
-                  2016–2026
+                  2014–2026
                 </p>
                 <p className="text-[10px] uppercase tracking-[0.2em] text-foreground-subtle">
                   Cobertura temporal
@@ -379,19 +385,19 @@ export default async function HomePage() {
               </div>
             </div>
 
-            {/* Two CTAs */}
-            <div className="mt-8 flex flex-wrap justify-center gap-4">
-              <Link
-                href="/subvencions"
-                className="inline-block bg-foreground text-white text-xs uppercase tracking-[0.15em] font-semibold px-6 py-3 rounded-xl hover:bg-primary transition-colors"
-              >
+            {/* CTAs */}
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <Link href="/subvencions" className="inline-block bg-primary text-white text-xs uppercase tracking-[0.15em] font-semibold px-5 py-3 rounded-xl hover:bg-primary/90 transition-colors">
                 Veure subvencions →
               </Link>
-              <Link
-                href="/contractes"
-                className="inline-block bg-foreground text-white text-xs uppercase tracking-[0.15em] font-semibold px-6 py-3 rounded-xl hover:bg-primary transition-colors"
-              >
+              <Link href="/contractes" className="inline-block bg-foreground text-white text-xs uppercase tracking-[0.15em] font-semibold px-5 py-3 rounded-xl hover:bg-primary transition-colors">
                 Veure contractes →
+              </Link>
+              <Link href="/pressupostos" className="inline-block bg-foreground text-white text-xs uppercase tracking-[0.15em] font-semibold px-5 py-3 rounded-xl hover:bg-primary transition-colors">
+                Veure pressupostos →
+              </Link>
+              <Link href="/politica" className="inline-block bg-foreground text-white text-xs uppercase tracking-[0.15em] font-semibold px-5 py-3 rounded-xl hover:bg-primary transition-colors">
+                Veure política →
               </Link>
             </div>
           </div>
