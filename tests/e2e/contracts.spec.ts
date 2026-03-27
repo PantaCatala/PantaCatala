@@ -111,4 +111,66 @@ test.describe("Contracts integration", () => {
     await expect(page.locator('a[href="/subvencions"]').first()).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('a[href="/contractes"]').first()).toBeVisible();
   });
+
+  test("organ fitxa page loads for known organ slug", async ({ page }) => {
+    await page.goto("/contractes/organ/AJUNTAMENT-DE-BARCELONA");
+    await expect(page.locator("h1")).toContainText("Ajuntament de Barcelona", { timeout: 10_000 });
+
+    // Breadcrumb should be present
+    const breadcrumb = page.locator('nav[aria-label="Breadcrumb"]');
+    await expect(breadcrumb).toBeVisible();
+    await expect(breadcrumb.locator('a[href="/"]')).toBeVisible();
+    await expect(breadcrumb.locator('a[href="/contractes?vista=atorgants"]')).toBeVisible();
+
+    // EC score ring should be visible (SVG)
+    await expect(page.locator("svg circle").first()).toBeVisible();
+
+    // Stats should show amounts and EC score
+    await expect(page.locator("text=Total adjudicat")).toBeVisible();
+    await expect(page.locator("text=risc EC")).toBeVisible();
+  });
+
+  test("organ fitxa returns 404 for unknown slug", async ({ page }) => {
+    const response = await page.goto("/contractes/organ/NON-EXISTENT-ORGAN-SLUG-XYZ");
+    expect(response?.status()).toBe(404);
+  });
+
+  test("organ ranking table has clickable organ links", async ({ page }) => {
+    await page.goto("/contractes?vista=atorgants");
+    await expect(page.locator("h1")).toContainText("Contractes", { timeout: 10_000 });
+
+    // Organ ranking links should exist
+    const organLink = page.locator('a[href^="/contractes/organ/"]').first();
+    await expect(organLink).toBeVisible({ timeout: 5_000 });
+
+    // Click should navigate to fitxa
+    await organLink.click();
+    await page.waitForURL("**/contractes/organ/**", { timeout: 10_000 });
+    expect(page.url()).toContain("/contractes/organ/");
+  });
+
+  test("organ fitxa top beneficiaris table shows entities with links", async ({ page }) => {
+    await page.goto("/contractes/organ/AJUNTAMENT-DE-BARCELONA");
+    await expect(page.locator("h1")).toContainText("Ajuntament de Barcelona", { timeout: 10_000 });
+
+    const beneficiarisSection = page.locator("h2", { hasText: "Principals adjudicataris" });
+    await beneficiarisSection.scrollIntoViewIfNeeded();
+    await expect(beneficiarisSection).toBeVisible();
+
+    // Should have entity links
+    const entityLink = page.locator('a[href^="/entitat/"]').first();
+    await expect(entityLink).toBeVisible({ timeout: 5_000 });
+  });
+
+  test("organ fitxa yearly chart renders", async ({ page }) => {
+    await page.goto("/contractes/organ/AJUNTAMENT-DE-BARCELONA");
+    await expect(page.locator("h1")).toContainText("Ajuntament de Barcelona", { timeout: 10_000 });
+
+    const chartSection = page.locator("h2", { hasText: "Evolució anual" });
+    await chartSection.scrollIntoViewIfNeeded();
+    await expect(chartSection).toBeVisible();
+
+    // Chart SVG should exist with bars
+    await expect(page.locator("svg rect").first()).toBeVisible({ timeout: 5_000 });
+  });
 });
