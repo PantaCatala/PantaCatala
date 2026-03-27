@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
 
   // Sanitize inputs
   const cleanDescription = sanitize(description);
-  const titlePreview = cleanDescription.slice(0, 80);
+  const titlePreview = cleanDescription.replace(/[[\]`*_#]/g, "").slice(0, 80);
   const title = `[Feedback: ${category}] ${titlePreview}${cleanDescription.length > 80 ? "..." : ""}`;
 
   const categoryLabels: Record<string, string> = {
@@ -76,7 +76,9 @@ export async function POST(request: NextRequest) {
     `**Categoria:** ${categoryLabels[category]}`,
     "",
     "**Descripció:**",
-    cleanDescription,
+    "```",
+    cleanDescription.replace(/`/g, "'"),
+    "```",
   ];
 
   // Create GitLab Issue
