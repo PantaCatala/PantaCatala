@@ -621,6 +621,9 @@ export default async function EntityPage({ params, searchParams }: Props) {
                   {(() => {
                     const grantsAndContracts = entity.total_amount + (entity.total_contract_amount || 0);
                     const hasCredits = (entity.total_credit_amount || 0) > 0;
+                    if (isBudgetDominated(entity)) {
+                      return <>El score Menjòmetre mesura la concentració de subvencions i contractes rebuts com a entitat beneficiària externa — no el pressupost que gestiona l&apos;ens. En ens públics com aquest, el finançament principal prové de transferències pressupostàries directes (visibles a la secció Pressupostos), no de convocatòries competitives.</>;
+                    }
                     if (hasCredits && grantsAndContracts < 25000) {
                       return <>Ha rebut {formatEuros(grantsAndContracts)} en subvencions i contractes — per sota del llindar mínim (25.000&nbsp;€) necessari per calcular la puntuació Menjòmetre. Els préstecs reemborsables ({formatEuros(entity.total_credit_amount)}) no computen per al score perquè es retornen al sector públic.</>;
                     }
