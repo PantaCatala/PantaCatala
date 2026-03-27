@@ -176,12 +176,9 @@ export function BudgetSankey({ flows, sparklines, selectedYear, efficiencyScores
           })}
         </svg>
         {efficiencyScores.length > 0 && (
-          <div className="flex items-center gap-4 mt-2 text-[10px] text-foreground-subtle">
-            <span>Rendiment:</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: "#059669" }} /> Millora</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: "#D97706" }} /> Estable</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: "#E8342E" }} /> Empitjora</span>
-          </div>
+          <p className="mt-2 text-[10px] text-foreground-subtle">
+            ● Els punts de color al costat de cada departament indiquen el rendiment de l&apos;euro públic (veure secció inferior).
+          </p>
         )}
       </div>
       {/* Mobile */}
