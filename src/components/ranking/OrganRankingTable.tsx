@@ -32,7 +32,7 @@ const SORTABLE_COLUMNS = [
   { key: "total_amount",     label: "Import",        sub: "2015–2025",              hideOnMobile: false },
   { key: "total_contracts",  label: "Contractes",    sub: "total adjudicats",       hideOnMobile: true  },
   { key: "pct_menor",        label: "Adj. directa",  sub: "% del valor adjudicat",  hideOnMobile: false },
-  { key: "pct_sole_bidder",  label: "Sol licitador", sub: "% licitades amb 1 oferta",    hideOnMobile: true  },
+  { key: "pct_sole_bidder",  label: "Sol·licitador Únic", sub: "% licitades amb 1 oferta", hideOnMobile: true  },
   { key: "pct_competitive",  label: "Competitiu",    sub: "% licitades obertes 2+", hideOnMobile: true  },
   { key: "pct_top5",         label: "Concentració",  sub: "% top-5 beneficiaris",   hideOnMobile: true  },
 ];
@@ -210,7 +210,7 @@ export function OrganRankingTable({ organs, totalCount, currentPage, totalPages,
             <p className="font-medium text-foreground mb-1">Columnes</p>
             <ul className="space-y-0.5">
               <li><strong className="text-foreground">Adj. directa</strong> &mdash; % del <em>valor</em> total adjudicat sense licitaci&oacute; (contracte menor o adj. directa). Indicador EC per valor.</li>
-              <li><strong className="text-foreground">Sol licitador</strong> &mdash; % dels procediments licitars amb una &uacute;nica oferta presentada (compet&egrave;ncia formal, sense rivals reals)</li>
+              <li><strong className="text-foreground">Sol·licitador &Uacute;nic</strong> &mdash; % dels procediments licitades amb una &uacute;nica oferta presentada (compet&egrave;ncia formal, sense rivals reals)</li>
               <li><strong className="text-foreground">Competitiu</strong> &mdash; % dels procediments licitars amb proc. obert i 2 o m&eacute;s licitadors (compet&egrave;ncia real de mercat)</li>
               <li><strong className="text-foreground">Concentraci&oacute;</strong> &mdash; % del volum total adjudicat als 5 principals beneficiaris de l&apos;organisme</li>
             </ul>
