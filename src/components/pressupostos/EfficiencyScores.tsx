@@ -10,12 +10,11 @@ interface Props {
   metricTimeSeries?: Record<string, { year: number; value: number; name: string }[]>;
 }
 
-/** Compute trend: compares cost growth vs service growth. Positive gap = cost grows faster = worse. */
-function computeTrend(costPct: number, servicePct: number): { label: string; arrow: string; color: string } {
-  // costPct and servicePct are % changes (e.g. 41 and 7)
-  const gap = costPct - servicePct;
-  if (servicePct > costPct) return { label: "millora", arrow: "↘", color: "#059669" };
-  if (gap > 15) return { label: "empitjora", arrow: "↗", color: "#E8342E" };
+/** Compute trend: compares annualized cost growth vs service growth (pp/year). Positive gap = cost grows faster = worse. */
+function computeTrend(costAnnual: number, serviceAnnual: number): { label: string; arrow: string; color: string } {
+  const gap = costAnnual - serviceAnnual;
+  if (gap < 0) return { label: "millora", arrow: "↘", color: "#059669" };
+  if (gap > 2) return { label: "empitjora", arrow: "↗", color: "#E8342E" };
   return { label: "estable", arrow: "→", color: "#D97706" };
 }
 
@@ -59,8 +58,8 @@ export function EfficiencyScores({ scores, costTimeSeries, metricTimeSeries }: P
           </div>
           <div className="text-base sm:text-lg text-foreground mt-3 font-medium leading-snug max-w-md mx-auto">
             {isOverallLoss
-              ? <>Cada any, cada euro públic compra un <strong>{headlinePct.toFixed(1).replace(".", ",")}%</strong> menys de servei</>
-              : <>Cada any, cada euro públic compra un <strong>{headlinePct.toFixed(1).replace(".", ",")}%</strong> més de servei</>
+              ? <>Cada any, cada euro nou de despesa pública ofereix un <strong>{headlinePct.toFixed(1).replace(".", ",")}%</strong> menys de servei</>
+              : <>Cada any, cada euro nou de despesa pública ofereix un <strong>{headlinePct.toFixed(1).replace(".", ",")}%</strong> més de servei</>
             }
           </div>
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 mt-4 text-sm text-foreground-muted">
@@ -78,15 +77,14 @@ export function EfficiencyScores({ scores, costTimeSeries, metricTimeSeries }: P
           </summary>
           <div className="glass-subtle p-4 rounded-lg mt-2 text-[13px] text-foreground-muted leading-relaxed space-y-1.5">
             <p>
-              Comparem l&apos;evolució del <strong className="text-foreground">cost real</strong> de cada departament (descomptant la inflació mitjançant l&apos;<a href="https://www.ine.es/jaxiT3/Tabla.htm?t=22350" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">IPC Catalunya de l&apos;INE</a>) amb els <strong className="text-foreground">indicadors de servei que publica la pròpia Generalitat</strong> al <a href="https://analisi.transparenciacatalunya.cat" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">Portal de dades obertes de Catalunya</a>.
+              Comparem l&apos;evolució del <strong className="text-foreground">cost real</strong> de cada departament amb els <strong className="text-foreground">indicadors de servei que publica la pròpia Generalitat</strong> al <a href="https://analisi.transparenciacatalunya.cat" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">Portal de dades obertes de Catalunya</a>.
             </p>
             <p className="text-foreground-subtle">
-              Si el cost puja però el servei no millora proporcionalment, cada euro públic compra menys servei. Les causes poden ser múltiples: canvis de model de gestió, inflació sectorial, variacions demogràfiques, o ineficiències. Aquesta anàlisi no determina la causa — exposa la dada.
+              Si el cost puja però el servei no millora proporcionalment, el sistema necessita més pressupost per mantenir el mateix nivell de servei. Les causes poden ser múltiples: canvis de model de gestió, inflació sectorial, variacions demogràfiques, o ineficiències. Aquesta anàlisi no determina la causa — exposa la dada.
             </p>
             <p className="text-[11px] text-foreground-subtle">
-              Cost deflactat per IPC Catalunya (INE). La inflació sectorial (sanitat, seguretat) pot diferir de l&apos;IPC general.
-              Cada departament es compara amb si mateix en el temps — les comparacions entre departaments no són vàlides perquè els períodes i indicadors difereixen.
-              Metodologia: agregació de mètriques normalitzades (<a href="https://www.oecd.org/en/publications/handbook-on-constructing-composite-indicators-methodology-and-user-guide_9789264043466-en.html" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">OECD Handbook on Composite Indicators, 2008</a>).
+              Deflactors: Salut i Educació usen l&apos;<strong>IPC sectorial de Catalunya</strong> (grups 06 i 10 de l&apos;<a href="https://www.ine.es/jaxiT3/Tabla.htm?t=22352" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">INE</a>) per capturar la inflació real d&apos;aquests sectors; la resta usa l&apos;IPC general. Els factors externs (demografia, renda, canvis normatius) no estan controlats — aquesta mètrica mesura eficiència de cost agregada, no causalitat.
+              Cada departament es compara amb si mateix en el temps. Metodologia: mitjana geomètrica d&apos;indicadors normalitzats (<a href="https://www.oecd.org/en/publications/handbook-on-constructing-composite-indicators-methodology-and-user-guide_9789264043466-en.html" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">OECD Handbook on Composite Indicators, 2008</a>; <a href="https://www.ecb.europa.eu/pub/pdf/scpwps/ecbwp242.pdf" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">Afonso, Schuknecht & Tanzi, 2005</a>).
             </p>
           </div>
         </details>
@@ -107,7 +105,7 @@ export function EfficiencyScores({ scores, costTimeSeries, metricTimeSeries }: P
         const costAnnualFmt = costAnnual >= 0 ? `+${costAnnual.toFixed(1)}` : costAnnual.toFixed(1);
         const improvAnnualFmt = improvAnnual >= 0 ? `+${improvAnnual.toFixed(1)}` : improvAnnual.toFixed(1);
 
-        const trend = computeTrend(costPct, improvPct);
+        const trend = computeTrend(costAnnual, improvAnnual);
 
         return (
           <button
@@ -205,7 +203,14 @@ export function EfficiencyScores({ scores, costTimeSeries, metricTimeSeries }: P
                         </div>
                         <div className="text-[10px] text-foreground-subtle mt-0.5">
                           {fmtMetricValue(m.name, m.value_base)} → {fmtMetricValue(m.name, m.value_current)}
-                          {m.direction === "down_good" && " (menys = millor)"}
+                          {m.unit && <span className="text-foreground-subtle/70"> {m.unit}</span>}
+                          {m.direction === "down_good" && " · menys = millor"}
+                          {m.source_label && (
+                            <> · Font: {m.source_url
+                              ? <a href={m.source_url} target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">{m.source_label}</a>
+                              : m.source_label
+                            }</>
+                          )}
                         </div>
                       </div>
                     );
