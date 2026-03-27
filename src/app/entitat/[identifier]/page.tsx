@@ -25,6 +25,7 @@ import { ConvenisSection } from "@/components/entity/ConvenisSection";
 import { formatEuros, formatEurosExact } from "@/lib/utils";
 import { getBestEquivalence } from "@/lib/equivalences";
 import { isBudgetDominated } from "@/lib/constants";
+import { PARTY_COLORS } from "@/lib/political/party-colors";
 import type { Entity, Grant, Contract, Conveni, EntityYearlyStats, EntityFinancialYearly, ExecutiveCompensation, BormeAdminSpan, ContractOrganBreakdown as ContractOrganBreakdownType, EntityRank } from "@/types";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -194,6 +195,7 @@ async function getEntityData(
     { data: contractStatsData },
     { data: creditGrants },
     { data: conveniRows },
+    { data: directorPositions },
   ] = await Promise.all([
     // Grant count: use exact count only when filters are active; otherwise use precomputed
     hasGrantFilters
@@ -281,6 +283,14 @@ async function getEntityData(
       .eq("entity_id", entity.id)
       .order("amount_total", { ascending: false, nullsFirst: false })
       .limit(50),
+    // Director positions (càrrecs responsables)
+    supabase
+      .from("politician_positions")
+      .select("id, position, department, start_date, end_date, appointing_party, politicians(name)")
+      .eq("entity_id", entity.id)
+      .is("end_date", null)
+      .order("start_date", { ascending: false, nullsFirst: false })
+      .limit(10),
   ]);
 
   // Resolve related entity names for connections
@@ -366,6 +376,17 @@ async function getEntityData(
     entityRank,
     creditGrants: (creditGrants ?? []) as Grant[],
     conveniRows: (conveniRows ?? []) as Conveni[],
+    directorPositions: (directorPositions ?? []).map((p) => ({
+      id: String(p.id),
+      position: String(p.position),
+      department: p.department ? String(p.department) : null,
+      start_date: p.start_date ? String(p.start_date) : null,
+      end_date: p.end_date ? String(p.end_date) : null,
+      appointing_party: p.appointing_party ? String(p.appointing_party) : null,
+      politician_name: Array.isArray(p.politicians)
+        ? (p.politicians[0]?.name ? String(p.politicians[0].name) : null)
+        : (p.politicians as { name: string } | null)?.name ?? null,
+    })),
   };
 }
 
@@ -468,7 +489,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
     notFound();
   }
 
-  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank, creditGrants, conveniRows } = data;
+  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank, creditGrants, conveniRows, directorPositions } = data;
   const totalGrantPages = Math.ceil(grantCount / GRANTS_PER_PAGE);
   const totalContractPages = Math.ceil(contractCount / CONTRACTS_PER_PAGE);
 
@@ -674,6 +695,42 @@ export default async function EntityPage({ params, searchParams }: Props) {
 
         {/* 10. BORME Governance */}
         <BormeGovernance admins={bormeAdmins} entityIdentifier={entityIdentifier} />
+
+        {/* 10b. Director positions (càrrecs responsables nomenats per govern) */}
+        {directorPositions.length > 0 && (
+          <div className="glass-subtle p-6 glass-in">
+            <h3 className="text-lg font-heading mb-4">Càrrecs responsables</h3>
+            <div className="space-y-3">
+              {directorPositions.map((pos) => {
+                const partyColor = pos.appointing_party ? (PARTY_COLORS[pos.appointing_party] ?? "#6B7280") : "#6B7280";
+                return (
+                  <div key={pos.id} className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground leading-snug">
+                        {pos.politician_name ?? "—"}
+                      </p>
+                      <p className="text-xs text-foreground-muted mt-0.5">{pos.position}</p>
+                      {pos.start_date && (
+                        <p className="text-xs text-foreground-subtle mt-0.5">
+                          Des de {new Date(pos.start_date).toLocaleDateString("ca-ES", { year: "numeric", month: "long" })}
+                        </p>
+                      )}
+                    </div>
+                    {pos.appointing_party && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: partyColor }}
+                        />
+                        <span className="text-xs text-foreground-muted">{pos.appointing_party}</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* 11. Decision Makers */}
         <DecisionMakers entity={entity} compensations={compensations} connectedPersonNames={connectedPersonNames} />
