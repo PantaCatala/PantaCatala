@@ -293,6 +293,8 @@ export interface EntityYearlyStats {
   purposes: string[];
   contract_count: number;
   contract_amount: number;
+  credit_count: number;
+  credit_amount: number;
 }
 
 export interface Conveni {
