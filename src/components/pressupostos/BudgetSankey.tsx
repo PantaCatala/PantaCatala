@@ -175,11 +175,6 @@ export function BudgetSankey({ flows, sparklines, selectedYear, efficiencyScores
             );
           })}
         </svg>
-        {efficiencyScores.length > 0 && (
-          <p className="mt-2 text-[10px] text-foreground-subtle">
-            ● Els punts de color al costat de cada departament indiquen el rendiment de l&apos;euro públic (veure secció inferior).
-          </p>
-        )}
       </div>
       {/* Mobile */}
       <div className="sm:hidden">
