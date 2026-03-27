@@ -23,11 +23,14 @@
 
 import { execSync } from "child_process";
 import { PARTY_ENTITY_SLUG } from "../src/lib/political/party-entity-mapping";
+import { POLITICA_SOURCES } from "../src/lib/political/sources";
 
 const args = process.argv.slice(2);
 const DRY_RUN = args.includes("--dry-run");
 
 const PSQL = "docker exec supabase_db_Menjometre psql -U postgres -t -A -F '|'";
+
+const SOURCES_SQL = `ARRAY[${POLITICA_SOURCES.map(s => `'${s}'`).join(",")}]`;
 
 function runSQL(sql: string): string {
   return execSync(
@@ -36,17 +39,18 @@ function runSQL(sql: string): string {
   ).trim();
 }
 
+/** Execute multi-statement SQL in a single psql session (transaction-safe) */
+function runSQLBatch(sql: string): string {
+  return execSync(
+    `docker exec -i supabase_db_Menjometre psql -U postgres -t -A`,
+    { encoding: "utf-8", timeout: 60_000, input: sql }
+  ).trim();
+}
+
 function rows(sql: string): string[][] {
   const raw = runSQL(sql);
   if (!raw) return [];
   return raw.split("\n").filter(Boolean).map((l) => l.split("|"));
-}
-
-function median(values: number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 function average(values: number[]): number {
@@ -90,7 +94,7 @@ interface PartyMetrics {
 function loadPoliticiansByParty(): Map<string, PoliticianRow[]> {
   const byParty = new Map<string, PoliticianRow[]>();
   for (const r of rows(
-    `SELECT id, COALESCE(party, 'NA'), COALESCE(accumulated_years, years_in_office), salary_eur, is_active FROM politicians WHERE party IS NOT NULL AND party != 'NA' AND score_total IS NOT NULL AND source NOT IN ('diputacio_bcn', 'congreso') ORDER BY party`
+    `SELECT id, effective_party, COALESCE(accumulated_years, years_in_office), salary_eur, is_active FROM politicians WHERE effective_party IS NOT NULL AND source = ANY(${SOURCES_SQL}) ORDER BY effective_party`
   )) {
     const p: PoliticianRow = {
       id: r[0],
@@ -110,7 +114,7 @@ function loadPoliticiansByParty(): Map<string, PoliticianRow[]> {
 function loadActiveDiputatsByParty(): Map<string, DiputatRow[]> {
   const byParty = new Map<string, DiputatRow[]>();
   for (const r of rows(
-    `SELECT party, total_public_years FROM politicians WHERE party IS NOT NULL AND party != 'NA' AND peer_group = 'Diputat' AND is_active = true AND total_public_years IS NOT NULL AND source NOT IN ('diputacio_bcn', 'congreso') ORDER BY party`
+    `SELECT effective_party, total_public_years FROM politicians WHERE effective_party IS NOT NULL AND peer_group = 'Diputat' AND is_active = true AND total_public_years IS NOT NULL AND source = ANY(${SOURCES_SQL}) ORDER BY effective_party`
   )) {
     const d: DiputatRow = {
       party: r[0],
@@ -158,12 +162,17 @@ function computePartyMetrics(
 
     const entityRef = lookupEntityId(party);
 
-    const salaries = members.map(m => m.salary_eur).filter((v): v is number => v != null);
-    const activeCount = members.filter(m => m.is_active).length;
+    // Only active members for salary stats (user request: no historical)
+    const activeMembers = members.filter(m => m.is_active);
+    const activeCount = activeMembers.length;
+    const salaries = activeMembers.map(m => m.salary_eur).filter((v): v is number => v != null);
 
     // avg_years_in_office: from active diputats' total_public_years
     const diputatYears = diputats.map(d => d.total_public_years);
     const avgYears = average(diputatYears);
+
+    // Use mean (promig) instead of median — more intuitive for users
+    const avgSalary = salaries.length > 0 ? salaries.reduce((s, v) => s + v, 0) / salaries.length : 0;
 
     results.push({
       party,
@@ -172,7 +181,7 @@ function computePartyMetrics(
       politician_count: members.length,
       avg_years_in_office: Math.round(avgYears * 100) / 100,
       diputat_count: diputats.length,
-      median_salary: Math.round(median(salaries) * 100) / 100,
+      median_salary: Math.round(avgSalary * 100) / 100, // now stores mean, not median
       total_salary_mass: Math.round(salaries.reduce((s, v) => s + v, 0) * 100) / 100,
       active_count: activeCount,
     });
@@ -201,21 +210,21 @@ function main() {
   const metrics = computePartyMetrics(byParty, diputatsByParty);
   console.log(`\nParties with metrics: ${metrics.length}\n`);
 
-  // Write to DB (wrapped in transaction to avoid partial state)
+  // Write to DB in a single psql session (transaction-safe)
   if (!DRY_RUN && metrics.length > 0) {
     const esc = (s: string) => s.replace(/'/g, "''");
-    runSQL("BEGIN");
-    runSQL("DELETE FROM party_scores");
+    const statements: string[] = ["BEGIN", "DELETE FROM party_scores"];
 
     for (const m of metrics) {
       const entityIdSql = m.entity_id ? `'${m.entity_id}'` : "NULL";
       const entitySlugSql = m.entity_slug ? `'${esc(m.entity_slug)}'` : "NULL";
 
-      runSQL(
+      statements.push(
         `INSERT INTO party_scores (party, entity_id, entity_slug, politician_count, avg_years_in_office, median_salary, total_salary_mass, active_count) VALUES ('${esc(m.party)}', ${entityIdSql}, ${entitySlugSql}, ${m.politician_count}, ${m.avg_years_in_office}, ${m.median_salary}, ${m.total_salary_mass}, ${m.active_count})`
       );
     }
-    runSQL("COMMIT");
+    statements.push("COMMIT");
+    runSQLBatch(statements.join(";\n"));
     console.log(`  Written ${metrics.length} party metrics to DB.`);
   } else if (DRY_RUN) {
     console.log("  [DRY-RUN] Would write party metrics.");

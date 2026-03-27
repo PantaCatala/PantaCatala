@@ -31,6 +31,27 @@ const nextConfig: NextConfig = {
         destination: "/denuncia/seguiment",
         permanent: true,
       },
+      // Politica hub: merge /carrecs + /politics → /politica
+      {
+        source: "/carrecs",
+        destination: "/politica?vista=carrecs",
+        permanent: true,
+      },
+      {
+        source: "/politics",
+        destination: "/politica",
+        permanent: true,
+      },
+      {
+        source: "/politics/partit/:slug",
+        destination: "/politica/partit/:slug",
+        permanent: true,
+      },
+      {
+        source: "/politics/representant/:id",
+        destination: "/politica/representant/:id",
+        permanent: true,
+      },
     ];
   },
   async headers() {

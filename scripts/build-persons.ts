@@ -3,6 +3,7 @@
  *   Pass 1: entities.decision_makers (~5,687 entities)
  *   Pass 2: executive_compensations (~131 named records)
  *   Pass 3: borme_admin_spans (~36K records, ~31K unique persons)
+ *   Pass 4 (post-write): Link politicians → persons identity hub
  *
  * Usage:
  *   npx tsx scripts/build-persons.ts
@@ -11,6 +12,7 @@
  */
 
 import { createClient } from "@supabase/supabase-js";
+import { execSync } from "child_process";
 import { config } from "dotenv";
 import { normalizeName } from "./lib/normalize";
 
@@ -346,6 +348,18 @@ async function main() {
 
   if (!noTruncate && !isDryRun) {
     console.log("Clearing existing person_entity_roles and persons...");
+
+    // Clear politicians.person_id FK before deleting persons (no CASCADE)
+    try {
+      execSync(
+        `docker exec supabase_db_Menjometre psql -U postgres -c "UPDATE politicians SET person_id = NULL WHERE person_id IS NOT NULL;"`,
+        { encoding: "utf-8", timeout: 30000 }
+      );
+      console.log("  Cleared politicians.person_id FKs");
+    } catch {
+      // Column may not exist yet (pre-migration) — ignore
+    }
+
     // Delete roles first (FK constraint), then persons
     const { error: delRoles } = await supabase
       .from("person_entity_roles")
@@ -391,6 +405,58 @@ async function main() {
   console.log(`  Multi-source persons: ${multiSource}`);
 
   await writeToDatabase(isDryRun);
+
+  // Pass 4: Re-link politicians to persons
+  if (!isDryRun) {
+    console.log("\n--- Pass 4: Link politicians → persons ---");
+    try {
+      const result = execSync(
+        `docker exec supabase_db_Menjometre psql -U postgres -t -A -c "
+          -- Link politicians to existing persons
+          WITH linked AS (
+            UPDATE politicians pol SET person_id = p.id, updated_at = NOW()
+            FROM persons p WHERE pol.name_normalized = p.name_normalized AND pol.person_id IS NULL
+            RETURNING pol.id
+          ),
+          -- Create persons for unmatched politicians
+          created AS (
+            INSERT INTO persons (name_normalized, name_display)
+            SELECT DISTINCT ON (pol.name_normalized) pol.name_normalized, pol.name
+            FROM politicians pol
+            WHERE pol.person_id IS NULL
+              AND NOT EXISTS (SELECT 1 FROM persons p WHERE p.name_normalized = pol.name_normalized)
+            ON CONFLICT (name_normalized) DO NOTHING
+            RETURNING id
+          ),
+          -- Link newly created
+          relinked AS (
+            UPDATE politicians pol SET person_id = p.id, updated_at = NOW()
+            FROM persons p WHERE pol.name_normalized = p.name_normalized AND pol.person_id IS NULL
+            RETURNING pol.id
+          )
+          SELECT
+            (SELECT COUNT(*) FROM linked) AS linked,
+            (SELECT COUNT(*) FROM created) AS created,
+            (SELECT COUNT(*) FROM relinked) AS relinked;
+        "`,
+        { encoding: "utf-8", timeout: 30000 }
+      );
+      console.log(`  Result: ${result.trim()}`);
+
+      const unlinked = execSync(
+        `docker exec supabase_db_Menjometre psql -U postgres -t -A -c "SELECT COUNT(*) FROM politicians WHERE person_id IS NULL;"`,
+        { encoding: "utf-8", timeout: 10000 }
+      ).trim();
+      if (unlinked !== "0") {
+        console.warn(`  WARNING: ${unlinked} politicians still unlinked`);
+      } else {
+        console.log("  All politicians linked to persons.");
+      }
+    } catch (err) {
+      // politicians table may not have person_id column yet (pre-migration)
+      console.log("  Skipped (person_id column not available yet)");
+    }
+  }
 
   console.log("\nDone.");
 }

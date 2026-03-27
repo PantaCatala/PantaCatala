@@ -1075,9 +1075,61 @@ function main(): void {
   if (!ONLY_STEP || ONLY_STEP === 2) step2_importDeclarations();
   if (!ONLY_STEP || ONLY_STEP === 3) step3_importConflicts();
   if (!ONLY_STEP || ONLY_STEP === 4) step4_computeEfecteCarrec();
+  if (!ONLY_STEP || ONLY_STEP === 5) step5_linkPersons();
 
   const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
   console.log(`\n=== Done in ${elapsed}s ===`);
+}
+
+// ---------------------------------------------------------------------------
+// Step 5: Link politicians to persons identity hub
+// ---------------------------------------------------------------------------
+function step5_linkPersons(): void {
+  console.log("\n=== Step 5: Link Politicians → Persons ===\n");
+
+  // Step 5a: Link politicians to existing persons
+  const linked = runSQL(`
+    UPDATE politicians pol
+    SET person_id = p.id, updated_at = NOW()
+    FROM persons p
+    WHERE pol.name_normalized = p.name_normalized
+      AND pol.person_id IS NULL;
+  `);
+  const linkedCount = linked.match(/UPDATE (\d+)/)?.[1] ?? "?";
+  console.log(`  Linked to existing persons: ${linkedCount}`);
+
+  // Step 5b: Create persons rows for unmatched politicians
+  const created = runSQL(`
+    INSERT INTO persons (name_normalized, name_display)
+    SELECT DISTINCT ON (pol.name_normalized) pol.name_normalized, pol.name
+    FROM politicians pol
+    WHERE pol.person_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM persons p WHERE p.name_normalized = pol.name_normalized)
+    ON CONFLICT (name_normalized) DO NOTHING;
+  `);
+  const createdCount = created.match(/INSERT 0 (\d+)/)?.[1] ?? "0";
+  console.log(`  Created new persons: ${createdCount}`);
+
+  // Step 5c: Link newly created persons
+  const relinked = runSQL(`
+    UPDATE politicians pol
+    SET person_id = p.id, updated_at = NOW()
+    FROM persons p
+    WHERE pol.name_normalized = p.name_normalized
+      AND pol.person_id IS NULL;
+  `);
+  const relinkedCount = relinked.match(/UPDATE (\d+)/)?.[1] ?? "0";
+  console.log(`  Linked newly created: ${relinkedCount}`);
+
+  // Verify
+  const total = runSQL(
+    "SELECT COUNT(*) FROM politicians WHERE person_id IS NULL;"
+  ).trim();
+  if (total !== "0") {
+    console.warn(`  WARNING: ${total} politicians still unlinked!`);
+  } else {
+    console.log("  All politicians linked to persons.");
+  }
 }
 
 main();

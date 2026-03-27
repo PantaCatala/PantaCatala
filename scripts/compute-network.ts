@@ -368,6 +368,30 @@ async function main() {
     }
   }
 
+  // --- Pass 5: Mark institutional connections ---
+  // Match by sorted tokens to handle BORME surname-first order
+  // (e.g. "ALOY GUARDIA MARC" matches politician "MARC ALOY GUARDIA")
+  console.log("\nPass 5: Marking institutional connections...");
+  try {
+    const { execSync: exec5 } = await import("child_process");
+    const result = exec5(
+      `docker exec supabase_db_Menjometre psql -U postgres -t -c "
+        UPDATE entity_connections ec
+        SET is_institutional = TRUE
+        WHERE ec.connection_type IN ('shared_person', 'borme_shared_admin')
+        AND EXISTS (
+          SELECT 1 FROM politicians p
+          WHERE array(SELECT unnest(string_to_array(p.name_normalized, ' ')) ORDER BY 1)
+              = array(SELECT unnest(string_to_array(ec.detail, ' ')) ORDER BY 1)
+        );
+      "`
+    ).toString().trim();
+    const m = result.match(/UPDATE\s+(\d+)/);
+    console.log(`  Marked ${m ? m[1] : result} connections as institutional`);
+  } catch (err) {
+    console.error("  Failed to mark institutional:", (err as Error).message);
+  }
+
   console.log(`\nDone. Inserted ${inserted} connections.`);
 }
 

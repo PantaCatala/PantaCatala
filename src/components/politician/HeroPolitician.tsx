@@ -144,6 +144,9 @@ export default function HeroPolitician(props: Props) {
             <p className="text-xs uppercase tracking-[0.15em] mt-1.5" style={{ color: "#7A7A85" }}>
               Anys-Càrrec
             </p>
+            <p className="text-[10px] mt-1" style={{ color: "#5A5A65" }}>
+              Temps acumulat en càrrecs públics retribuïts
+            </p>
             {percentile != null && percentile > 0 && (
               <p className="text-sm font-medium mt-1" style={{ color: "#E8342E" }}>
                 Més que el {percentile}% dels càrrecs

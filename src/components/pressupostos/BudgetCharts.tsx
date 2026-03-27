@@ -88,7 +88,7 @@ export function BudgetCharts({ years, topList, selectedYear, baseParams, yearTot
           <p className="text-xs text-foreground-muted mt-0.5">
             {view === "evolucio"
               ? "Import executat per exercici"
-              : `${formatEuros(donutTotal)} entre els ${topList.length} principals ens`}
+              : `${formatEuros(donutTotal)} entre ${entityCount ?? topList.length} ens receptors`}
           </p>
         </div>
         <div className="flex gap-1">
