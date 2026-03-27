@@ -5,7 +5,11 @@ import { Footer } from "@/components/layout/Footer";
 import { SearchAutocomplete } from "@/components/SearchAutocomplete";
 import { AggregateYearlyChart } from "@/components/charts/AggregateYearlyChart";
 import { formatEuros, formatNumber, formatDate } from "@/lib/utils";
+import { SANKEY_FLOWS } from "@/lib/budget-sankey-data";
 import type { Entity } from "@/types";
+
+// Full Generalitat budget execution across all tracked years (2014–2025)
+const PRESSUPOSTOS_TOTAL = SANKEY_FLOWS.reduce((s, r) => s + r.total, 0);
 
 export const revalidate = 60; // Cache homepage for 1 minute (self-heal from failed renders)
 
@@ -181,7 +185,7 @@ function ContractEntityRow({ entity, index, showFragmentation }: { entity: Entit
 export default async function HomePage() {
   const stats = await getStats();
 
-  const totalPublicFunds = stats.totalAmount + stats.contractAmount + (stats.budgetTransferAmount || 0) + (stats.politicsSalaryTotal || 0);
+  const totalPublicFunds = stats.totalAmount + stats.contractAmount + PRESSUPOSTOS_TOTAL + (stats.politicsSalaryTotal || 0);
 
   const jsonLd = [
     {
