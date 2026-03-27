@@ -50,7 +50,7 @@ export function OrganFitxaHeader({ organ }: OrganFitxaHeaderProps) {
     <div className="glass p-4 sm:p-6 md:p-8 glass-in overflow-hidden max-w-full">
       <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-stretch md:items-start w-full">
         {/* EC score ring */}
-        <div className="flex-shrink-0 self-center md:self-start">
+        <div className="flex-shrink-0 self-center md:self-start flex flex-col items-center gap-1">
           <div className="relative w-28 h-28">
             <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
               <circle
@@ -80,6 +80,9 @@ export function OrganFitxaHeader({ organ }: OrganFitxaHeaderProps) {
               </span>
             </div>
           </div>
+          <p className="text-[9px] text-foreground-subtle text-center leading-tight max-w-[7rem]">
+            EC Single Market<br />Scoreboard (0–100)
+          </p>
         </div>
 
         {/* Organ info */}

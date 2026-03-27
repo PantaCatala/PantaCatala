@@ -56,7 +56,15 @@ export function OrganYearlyChart({ data, ecSemaphore }: OrganYearlyChartProps) {
     <div className="glass p-4 sm:p-6">
       <h2 className="text-lg font-heading font-semibold">Evolució anual</h2>
       <p className="text-xs text-foreground-subtle mb-4">
-        Import adjudicat per any · color per % adjudicació directa (EC Single Market Scoreboard)
+        Import adjudicat per any · color per % d&apos;adjudicació directa segons l&apos;
+        <a
+          href="https://single-market-scoreboard.ec.europa.eu/business-framework-conditions/public-procurement_en"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2 hover:opacity-80"
+        >
+          EC Single Market Scoreboard
+        </a>
       </p>
 
       <div className="w-full overflow-x-auto">
@@ -95,6 +103,9 @@ export function OrganYearlyChart({ data, ecSemaphore }: OrganYearlyChartProps) {
             const y = paddingTop + chartHeight - barH;
             const color = barColor(d.pct_menor);
 
+            // Show value label if bar is tall enough (>15% of chart height)
+            const showLabel = barH > chartHeight * 0.15;
+
             return (
               <g key={d.year}>
                 <rect
@@ -108,6 +119,19 @@ export function OrganYearlyChart({ data, ecSemaphore }: OrganYearlyChartProps) {
                     {d.year}: {formatEurosChart(d.total_amount)} · {d.pct_menor.toFixed(1)}% adj. directa
                   </title>
                 </rect>
+                {/* Value label rotated above bar */}
+                {showLabel && (
+                  <text
+                    x={x + barWidth / 2}
+                    y={y - 3}
+                    textAnchor="middle"
+                    fontSize="8"
+                    fill="rgba(0,0,0,0.55)"
+                    transform={`rotate(-45, ${x + barWidth / 2}, ${y - 3})`}
+                  >
+                    {formatEurosChart(d.total_amount)}
+                  </text>
+                )}
                 {/* Year label */}
                 <text
                   x={x + barWidth / 2}
