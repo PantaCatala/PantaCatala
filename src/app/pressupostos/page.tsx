@@ -190,7 +190,13 @@ export default async function PressupostosPage({ searchParams }: Props) {
           <section className="max-w-7xl mx-auto px-4 pb-6">
             <div className="glass p-5 sm:p-6">
               <h2 className="text-base font-heading mb-1">Distribució del pressupost</h2>
-              <p className="text-xs text-foreground-muted mb-4">Capítols de despesa (esquerra) → Departaments (dreta) · {formatEuros(budgetGrandTotal)}</p>
+              <p className="text-xs text-foreground-muted mb-1">Capítols de despesa (esquerra) → Departaments (dreta) · {formatEuros(budgetGrandTotal)} total obligacions reconegudes</p>
+              {(interestTotal > 0 || debtTotal > 0) && (
+                <p className="text-xs text-foreground-subtle mb-4">
+                  Inclou {formatEuros(interestTotal + debtTotal)} de servei del deute ({formatEuros(debtTotal)} amortització de préstecs + {formatEuros(interestTotal)} interessos).{" "}
+                  Despesa en serveis públics: {formatEuros(budgetGrandTotal - interestTotal - debtTotal)}.
+                </p>
+              )}
               <BudgetSankey flows={sankeyFlows} sparklines={deptSparklines} selectedYear={selectedYear} efficiencyScores={DEPT_SCORES} />
             </div>
 
