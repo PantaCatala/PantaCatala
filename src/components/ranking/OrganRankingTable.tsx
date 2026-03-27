@@ -66,7 +66,7 @@ export function OrganRankingTable({ organs, totalCount, currentPage, totalPages,
   return (
     <div>
       {/* Desktop Table — matches ContractsRankingTable glass styling */}
-      <div className="hidden sm:block glass overflow-hidden">
+      <div className="hidden sm:block glass overflow-visible">
         <table className="w-full text-xs">
           <thead className="glass-subtle">
             <tr>
