@@ -16,6 +16,8 @@ import { DEPT_SCORES } from "@/lib/efficiency-scores";
 import { EFFICIENCY_METRICS } from "@/lib/efficiency-data";
 import { CCMA_METRICS } from "@/lib/ccma-metrics";
 import { shortDeptName, DEPT_COLORS } from "@/lib/budget-utils";
+import { getAppointingParty } from "@/lib/political/govern-department-party-history";
+import { PARTY_COLORS } from "@/lib/political/party-colors";
 import { IPC_DEFLATORS } from "@/lib/ipc-deflators";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -86,6 +88,17 @@ export default async function PressupostosPage({ searchParams }: Props) {
   if (sliceTotal < 100 && budgetGrandTotal > 0) {
     deptSlices.push({ name: "Altres", amount: budgetGrandTotal - deptSlices.reduce((s, d) => s + d.amount, 0), per100: 100 - sliceTotal, color: "#9CA3AF" });
   }
+
+  // Party attribution bar (from SANKEY_FLOWS — no extra RPC needed)
+  const partyAgg = new Map<string, number>();
+  for (const f of sankeyFlows) {
+    const party = getAppointingParty(f.department, `${selectedYear}-12-31`);
+    if (party) partyAgg.set(party, (partyAgg.get(party) ?? 0) + f.total);
+  }
+  const partySlices = budgetGrandTotal > 0
+    ? [...partyAgg.entries()].sort((a, b) => b[1] - a[1])
+        .map(([party, amount]) => ({ party, amount, pct: (amount / budgetGrandTotal) * 100, color: PARTY_COLORS[party] ?? "#6B7280" }))
+    : [];
 
   // Pre-compute sparklines server-side (avoids shipping 150KB allFlows to client)
   const deptSparklines: Record<string, number[]> = {};
@@ -179,6 +192,7 @@ export default async function PressupostosPage({ searchParams }: Props) {
               <BudgetHero
                 deptSlices={deptSlices} grandTotal={budgetGrandTotal} selectedYear={selectedYear}
                 yearEntityCount={yearEntityCount} yearExecuted={yearExecuted} yoyChange={budgetYoY}
+                partySlices={partySlices}
               />
             )}
 

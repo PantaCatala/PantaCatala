@@ -10,6 +10,13 @@ interface DeptSlice {
   color: string;
 }
 
+interface PartySlice {
+  party: string;
+  amount: number;
+  pct: number;
+  color: string;
+}
+
 interface Props {
   deptSlices: DeptSlice[];
   grandTotal: number;
@@ -17,10 +24,11 @@ interface Props {
   yearEntityCount: number;
   yearExecuted: number;
   yoyChange: number | null;
+  partySlices?: PartySlice[];
 }
 
 export function BudgetHero({
-  deptSlices, grandTotal, selectedYear, yearEntityCount, yearExecuted, yoyChange,
+  deptSlices, grandTotal, selectedYear, yearEntityCount, yearExecuted, yoyChange, partySlices,
 }: Props) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
@@ -97,6 +105,32 @@ export function BudgetHero({
           </div>
         ))}
       </div>
+
+      {/* Party attribution bar */}
+      {partySlices && partySlices.length > 0 && (
+        <div className="pt-1">
+          <p className="text-[10px] uppercase tracking-[0.08em] text-foreground-muted mb-2">Per coalició de govern</p>
+          <div className="flex h-4 gap-[2px] rounded overflow-hidden" role="img" aria-label="Distribució del pressupost per coalició de govern">
+            {partySlices.map(s => (
+              <div
+                key={s.party}
+                className="h-full"
+                style={{ width: `${s.pct}%`, backgroundColor: s.color, minWidth: s.pct >= 1 ? undefined : "2px" }}
+                title={`${s.party}: ${s.pct.toFixed(1)}%`}
+              />
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2">
+            {partySlices.map(s => (
+              <div key={s.party} className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
+                <span className="text-[11px] text-foreground-muted">{s.party}</span>
+                <span className="text-[11px] text-foreground-subtle tabular-nums">{s.pct.toFixed(0)}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Key stats */}
       <div className="flex flex-wrap gap-x-8 gap-y-2 pt-1">
