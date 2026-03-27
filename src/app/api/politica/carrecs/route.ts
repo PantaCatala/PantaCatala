@@ -9,6 +9,7 @@ export async function GET(request: NextRequest) {
   const tipus = searchParams.get("tipus") || null;
   const partit = searchParams.get("partit") || null;
   const sort = searchParams.get("sort") || "salary";
+  const dept = searchParams.get("dept") || null;
 
   const supabase = createServerClient();
   const { data, error } = await supabase.rpc("get_politica_carrecs", {
@@ -18,6 +19,8 @@ export async function GET(request: NextRequest) {
     p_tipus: tipus,
     p_partit: partit,
     p_sort: sort,
+    p_dept: dept,
+    p_only_active: true,
   });
 
   if (error) {

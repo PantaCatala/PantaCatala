@@ -64,15 +64,24 @@ export default async function PoliticaPage({
     appointees = appointeesRes.data ?? [];
     appointedByParty = appointedRes.data ?? [];
   } else {
-    // Fetch carrecs data
+    // Fetch carrecs data — respect SSR filters from URL params
+    const q = (params.q as string) || null;
+    const tipus = (params.tipus as string) || null;
+    const partit = (params.partit as string) || null;
+    const sort = (params.sort as string) || "salary";
+    const dept = (params.dept as string) || null;
+    const page = Math.max(1, parseInt(String(params.page ?? "1"), 10));
+
     const [carrecsRes, partitsRes] = await Promise.all([
       supabase.rpc("get_politica_carrecs", {
         p_limit: 50,
-        p_offset: 0,
-        p_search: null,
-        p_tipus: null,
-        p_partit: null,
-        p_sort: "salary",
+        p_offset: (page - 1) * 50,
+        p_search: q,
+        p_tipus: tipus,
+        p_partit: partit,
+        p_sort: sort,
+        p_dept: dept,
+        p_only_active: true,
       }),
       supabase.rpc("get_politica_partits"),
     ]);

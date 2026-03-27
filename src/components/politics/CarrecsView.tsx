@@ -22,6 +22,25 @@ interface CarrecRow {
   total_count: number;
 }
 
+const DEPARTMENTS = [
+  { code: "PRE", label: "Presidència" },
+  { code: "ECF", label: "Economia i Finances" },
+  { code: "EDF", label: "Educació i FP" },
+  { code: "EMT", label: "Empresa i Treball" },
+  { code: "TER", label: "Territori i Habitatge" },
+  { code: "SLT", label: "Salut" },
+  { code: "DSI", label: "Drets Socials" },
+  { code: "REU", label: "Recerca i Universitats" },
+  { code: "CLT", label: "Cultura" },
+  { code: "ISP", label: "Interior" },
+  { code: "JUS", label: "Justícia" },
+  { code: "ARP", label: "Agricultura" },
+  { code: "IFE", label: "Igualtat i Feminisme" },
+  { code: "ESP", label: "Esports" },
+  { code: "UEX", label: "Acció Exterior" },
+  { code: "PLG", label: "Política Lingüística" },
+];
+
 interface Props {
   initialData: CarrecRow[];
   initialTotal: number;
@@ -47,6 +66,7 @@ export default function CarrecsView({ initialData, initialTotal, parties }: Prop
   const tipus = searchParams.get("tipus") ?? "";
   const partit = searchParams.get("partit") ?? "";
   const sort = searchParams.get("sort") ?? "salary";
+  const dept = searchParams.get("dept") ?? "";
 
   const [data, setData] = useState<CarrecRow[]>(initialData);
   const [total, setTotal] = useState(initialTotal);
@@ -78,6 +98,7 @@ export default function CarrecsView({ initialData, initialTotal, parties }: Prop
           ...(search ? { q: search } : {}),
           ...(tipus ? { tipus } : {}),
           ...(partit ? { partit } : {}),
+          ...(dept ? { dept } : {}),
           sort,
         })}`,
       );
@@ -89,13 +110,13 @@ export default function CarrecsView({ initialData, initialTotal, parties }: Prop
     } finally {
       setLoading(false);
     }
-  }, [page, search, tipus, partit, sort]);
+  }, [page, search, tipus, partit, sort, dept]);
 
   useEffect(() => {
     // Skip initial fetch (we have SSR data)
-    if (page === 1 && !search && !tipus && !partit && sort === "salary") return;
+    if (page === 1 && !search && !tipus && !partit && !dept && sort === "salary") return;
     fetchData();
-  }, [page, search, tipus, partit, sort, fetchData]);
+  }, [page, search, tipus, partit, sort, dept, fetchData]);
 
   const perPage = 50;
   const totalPages = Math.ceil(total / perPage);
@@ -160,6 +181,20 @@ export default function CarrecsView({ initialData, initialTotal, parties }: Prop
           ))}
         </select>
 
+        {/* Departament filter */}
+        <select
+          value={dept}
+          onChange={(e) => setParam({ dept: e.target.value || null })}
+          className="glass-pill px-3 py-2 text-sm"
+        >
+          <option value="">Tots els departaments</option>
+          {DEPARTMENTS.map((d) => (
+            <option key={d.code} value={d.code}>
+              {d.label}
+            </option>
+          ))}
+        </select>
+
         {/* Sort */}
         <select
           value={sort}
@@ -173,7 +208,7 @@ export default function CarrecsView({ initialData, initialTotal, parties }: Prop
         </select>
 
         {/* Clear filters */}
-        {(search || tipus || partit || sort !== "salary") && (
+        {(search || tipus || partit || dept || sort !== "salary") && (
           <button
             onClick={() => {
               router.push("/politica?vista=carrecs", { scroll: false });
