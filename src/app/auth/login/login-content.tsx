@@ -48,26 +48,21 @@ export default function LoginContent() {
     : null;
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-neutral-200 p-8 max-w-sm w-full mx-4 text-center space-y-6">
+    <div className="bg-white rounded-2xl shadow-sm border border-neutral-200 p-8 w-full text-center space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold text-neutral-900">
-          Accés preview
-        </h1>
-        <p className="mt-2 text-sm text-neutral-500">
+        <p className="text-sm font-medium text-neutral-700">Accés preview</p>
+        <p className="mt-1 text-xs text-neutral-400">
           Exclusiu per a membres del canal de Telegram.
         </p>
       </div>
 
       {error && (
-        <p
-          role="alert"
-          className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2"
-        >
+        <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">
           {ERROR_MESSAGES[error] ?? "Error desconegut. Torna a intentar-ho."}
         </p>
       )}
 
-      <div ref={containerRef} className="flex justify-center" />
+      <div ref={containerRef} className="flex justify-center min-h-[40px]" />
 
       {channelUrl && (
         <p className="text-xs text-neutral-400">
@@ -76,7 +71,7 @@ export default function LoginContent() {
             href={channelUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#E8342E] underline"
+            className="text-[#E8342E] underline underline-offset-2"
           >
             Uneix-te al canal →
           </a>
