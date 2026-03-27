@@ -121,8 +121,8 @@ export default async function XarxaPage() {
                 <p className="text-[11px] text-foreground-subtle leading-relaxed mt-1.5 max-w-md">
                   Noms procedents dels portals de transparència de la Generalitat (alts càrrecs,
                   directors generals, eventuals) i del BORME (òrgans de govern d&apos;entitats).
-                  Algunes persones figuren vinculades a una entitat per raó del seu càrrec electe
-                  o institucional — no per una relació personal directa. Quan hi ha coincidència
+                  Algunes persones poden figurar vinculades a una entitat per raó del seu càrrec electe
+                  o institucional — no necessàriament per una relació personal directa. Quan hi ha coincidència
                   amb un càrrec públic documentat, s&apos;indica l&apos;etiqueta de partit.
                   La posició al llistat reflecteix l&apos;import públic associat a les entitats vinculades
                   — no implica cap valoració ni irregularitat. La llista no és exhaustiva.
