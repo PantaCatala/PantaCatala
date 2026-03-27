@@ -24,6 +24,7 @@ import { CreditsSection } from "@/components/entity/CreditsSection";
 import { ConvenisSection } from "@/components/entity/ConvenisSection";
 import { formatEuros, formatEurosExact } from "@/lib/utils";
 import { getBestEquivalence } from "@/lib/equivalences";
+import { isBudgetDominated } from "@/lib/constants";
 import type { Entity, Grant, Contract, Conveni, EntityYearlyStats, EntityFinancialYearly, ExecutiveCompensation, BormeAdminSpan, ContractOrganBreakdown as ContractOrganBreakdownType, EntityRank } from "@/types";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -471,6 +472,25 @@ export default async function EntityPage({ params, searchParams }: Props) {
   const totalGrantPages = Math.ceil(grantCount / GRANTS_PER_PAGE);
   const totalContractPages = Math.ceil(contractCount / CONTRACTS_PER_PAGE);
 
+  // Fetch latest budget year for budget-dominated entities
+  let latestBudgetYear: { year: number; amount: number; department?: string } | undefined;
+  if (isBudgetDominated(entity)) {
+    const supabase = createServerClient();
+    const { data: btRows } = await supabase
+      .from("budget_transfers")
+      .select("fiscal_year, executed_amount, department")
+      .eq("entity_id", entity.id)
+      .order("fiscal_year", { ascending: false })
+      .limit(100);
+    if (btRows && btRows.length > 0) {
+      const latestYear = btRows[0].fiscal_year;
+      const yearRows = btRows.filter((r) => r.fiscal_year === latestYear);
+      const total = yearRows.reduce((s, r) => s + (r.executed_amount || 0), 0);
+      const dept = yearRows[0]?.department;
+      latestBudgetYear = { year: latestYear, amount: total, department: dept };
+    }
+  }
+
   // Build set of person names that have valid persona pages (appear in connections or compensations across entities)
   const connectedPersonNames = new Set<string>();
   const normalize = (s: string) => s.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9]/g, "");
@@ -552,7 +572,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
         ]} />
 
         {/* 1. Entity Header */}
-        <EntityHeader entity={entity} />
+        <EntityHeader entity={entity} latestBudgetYear={latestBudgetYear} />
 
         {/* 2a. BanAlert — procurement ban (shown before other alerts, highest urgency) */}
         <BanAlert entity={entity} />
