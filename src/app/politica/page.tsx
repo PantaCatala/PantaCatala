@@ -153,7 +153,7 @@ export default async function PoliticaPage({
             </div>
             <div>
               <span className="text-2xl sm:text-3xl font-heading tabular-nums text-foreground">
-                {stats.anys_mitja}
+                {Number(stats.anys_mitja).toFixed(1)}
               </span>
               <span className="block text-xs uppercase tracking-[0.12em] text-foreground-subtle mt-0.5">
                 Anys-càrrec (mitjana)

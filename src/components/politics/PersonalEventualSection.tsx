@@ -135,9 +135,9 @@ export function PersonalEventualSection({
       </div>
 
       <p className="text-xs text-foreground-subtle mt-4">
-        Cost estimat basat en assimilació retributiva (grup + complement
-        específic). Font: Portal de Transparència de Catalunya (pgq8-2pgt,
-        desembre 2025).
+        Retribucions bàsiques estimades (sou de grup + complement específic).
+        No inclou complement de destinació ni cotitzacions socials (~30% addicional).
+        Font: Portal de Transparència de Catalunya (pgq8-2pgt, desembre 2025).
       </p>
     </div>
   );
