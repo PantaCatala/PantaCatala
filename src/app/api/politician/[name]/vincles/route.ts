@@ -68,9 +68,7 @@ export async function GET(
     );
   }
 
-  // Filter company_nif: only expose if it matches company CIF pattern (A-W prefix).
-  // Personal DNIs (0-9/X/Y/Z prefix) are never returned.
-  const companyCifPattern = /^[A-W]/i;
+  const companyCifPattern = /^[A-W]/;
   const filtered = (data ?? []).map((row) => ({
     ...row,
     company_nif: typeof row.company_nif === "string" && companyCifPattern.test(row.company_nif)
