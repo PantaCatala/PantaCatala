@@ -94,7 +94,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/((?!api/).*)",
+        source: "/((?!api/|auth/).*)",
         headers: [
           {
             key: "Content-Security-Policy",
