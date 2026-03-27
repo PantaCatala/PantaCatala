@@ -5,7 +5,7 @@ import { useState } from "react";
 interface AppointedData {
   party: string;
   count: number;
-  total_salary: number;
+  total_salary: number | null;
 }
 
 interface Props {
@@ -140,7 +140,7 @@ export function AppointedByPartyDonut({ data }: Props) {
             style={{ fontSize: "11px", fontFamily: "var(--font-mono, monospace)" }}
           >
             {hoveredData
-              ? formatSalary(hoveredData.total_salary)
+              ? (hoveredData.total_salary ? formatSalary(hoveredData.total_salary) : "—")
               : formatSalary(totalSalary)}
           </text>
           <text
@@ -181,7 +181,7 @@ export function AppointedByPartyDonut({ data }: Props) {
                   ({formatPct(arc.pct * 100)})
                 </span>
               </span>
-              {arc.total_salary > 0 && (
+              {arc.total_salary != null && arc.total_salary > 0 && (
                 <span className="text-xs tabular-nums text-foreground-subtle whitespace-nowrap ml-2">
                   {formatSalary(arc.total_salary)}
                 </span>
