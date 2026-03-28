@@ -224,6 +224,7 @@ export function ExplorerClient({
   }
 
   function handleTabChange(newTab: "subvencions" | "contractes") {
+    setTab(newTab);
     // Reset filters that only apply to the other tab to avoid stale state
     const newFilters = newTab === "subvencions"
       ? { ...filters, organ: "", cpv: "", procedure: "", type: "" }
