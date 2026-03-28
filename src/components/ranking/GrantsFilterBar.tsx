@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
 interface FilterOption {
@@ -167,13 +168,21 @@ export function GrantsFilterBar({ finalitats, departments, typeOptions }: Grants
             </button>
           )}
           {activeDepartment && (
-            <button
-              onClick={() => clearFilter("department")}
-              className="glass-pill px-2.5 py-1 text-xs text-primary inline-flex items-center gap-1.5 hover:bg-white/60 transition-colors"
-            >
-              {activeDepartment}
-              <span className="text-foreground-subtle hover:text-foreground">&times;</span>
-            </button>
+            <span className="inline-flex items-center gap-1">
+              <button
+                onClick={() => clearFilter("department")}
+                className="glass-pill px-2.5 py-1 text-xs text-primary inline-flex items-center gap-1.5 hover:bg-white/60 transition-colors"
+              >
+                {activeDepartment}
+                <span className="text-foreground-subtle hover:text-foreground">&times;</span>
+              </button>
+              <Link
+                href={`/subvencions/departament/${activeDepartment.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`}
+                className="text-[10px] text-foreground-subtle hover:text-primary transition-colors"
+              >
+                Pàgina dept. →
+              </Link>
+            </span>
           )}
           {showAccountability && (
             <button

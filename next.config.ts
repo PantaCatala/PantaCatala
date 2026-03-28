@@ -1,10 +1,9 @@
 import type { NextConfig } from "next";
+import path from "path";
 
 const nextConfig: NextConfig = {
   turbopack: {
-    root: process.cwd().includes(".worktrees")
-      ? require("path").resolve(process.cwd(), "../../..")
-      : process.cwd(),
+    root: __dirname,
   },
   async redirects() {
     return [

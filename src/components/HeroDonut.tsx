@@ -59,7 +59,7 @@ export function HeroDonut({ totalAmount, segments }: HeroDonutProps) {
         <span className="text-2xl sm:text-3xl font-heading font-bold text-foreground leading-none">
           {totalAmount}
         </span>
-        <span className="text-[9px] uppercase tracking-[0.2em] text-foreground-subtle mt-1">
+        <span className="text-[10px] uppercase tracking-[0.2em] text-foreground-subtle mt-1">
           Subvencions
         </span>
       </div>

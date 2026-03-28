@@ -49,6 +49,7 @@ interface Props {
     type?: string;
     organ?: string;
     procedure?: string;
+    cpv?: string;
     vista?: string;
     semaphore?: string;
   }>;
@@ -125,6 +126,7 @@ async function getFilteredContractsRankingData(params: Awaited<Props["searchPara
   const { data, error } = await supabase.rpc("search_contracts_entities", {
     p_organ: params.organ || null,
     p_procedure: params.procedure || null,
+    p_cpv: params.cpv || null,
     p_sort: rpcSort,
     p_ascending: ascending,
     p_limit: PAGE_SIZE,
@@ -161,9 +163,10 @@ async function getFilteredContractsRankingData(params: Awaited<Props["searchPara
 async function getContractsFilterOptions() {
   const supabase = createServerClient();
 
-  const [{ data: organs }, { data: procedures }] = await Promise.all([
+  const [{ data: organs }, { data: procedures }, { data: cpvs }] = await Promise.all([
     supabase.rpc("get_contract_organ_options"),
     supabase.rpc("get_contract_procedure_options"),
+    supabase.rpc("get_cpv_options"),
   ]);
 
   return {
@@ -176,6 +179,11 @@ async function getContractsFilterOptions() {
       value: p.procedure_type,
       label: p.procedure_type,
       count: Number(p.contract_count),
+    })),
+    cpvOptions: (cpvs ?? []).map((c: { cpv_code: string; cpv_description: string | null; contract_count: number }) => ({
+      cpv_code: c.cpv_code,
+      cpv_description: c.cpv_description,
+      contract_count: Number(c.contract_count),
     })),
   };
 }
@@ -216,7 +224,7 @@ export default async function ContractesPage({ searchParams }: Props) {
   const params = await searchParams;
   const vista = params.vista ?? "beneficiaris";
   const activeType = params.type ?? "";
-  const hasKeywordFilter = !!(params.organ || params.procedure);
+  const hasKeywordFilter = !!(params.organ || params.procedure || params.cpv);
   const supabase = createServerClient();
 
   // Map tab key to DB contract_type value
@@ -286,23 +294,32 @@ export default async function ContractesPage({ searchParams }: Props) {
           <AggregateYearlyChart data={contractYearlyData} mode="contracts-only" />
         )}
 
-        {/* Cross-link to grants */}
-        <div className="glass-subtle p-4 mb-6 flex items-center justify-between glass-in">
+        {/* Cross-links: grants + individual records explorer */}
+        <div className="glass-subtle p-4 mb-6 flex flex-wrap items-center justify-between gap-3 glass-in">
           <p className="text-xs text-foreground-muted">
             Vols veure les subvencions?
           </p>
-          <Link
-            href="/subvencions"
-            className="text-xs uppercase tracking-[0.12em] text-primary hover:text-primary-light font-semibold transition-colors"
-          >
-            Subvencions →
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/subvencions"
+              className="text-xs uppercase tracking-[0.12em] text-primary hover:text-primary-light font-semibold transition-colors"
+            >
+              Subvencions →
+            </Link>
+            <Link
+              href="/explorer?tab=contractes"
+              className="glass-pill px-3 py-1.5 text-xs text-primary hover:bg-white/60 transition-colors"
+            >
+              Cerca contractes individuals →
+            </Link>
+          </div>
         </div>
 
         {/* Unified filter bar with vista toggle */}
         <ContractsFilterBar
           organs={contractsFilters.organs}
           procedures={contractsFilters.procedures}
+          cpvOptions={contractsFilters.cpvOptions ?? []}
           typeOptions={CONTRACT_TYPE_TABS}
           vista={vista}
         />
