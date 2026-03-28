@@ -801,12 +801,13 @@ export default async function EntityPage({ params, searchParams }: Props) {
           <GrantsSection
             grants={grants}
             grantCount={grantCount}
+            grantPage={grantPage}
             totalGrantPages={totalGrantPages}
             entityIdentifier={entityIdentifier}
             entityCif={entity.cif}
             firstYear={entity.first_grant_year ?? 2016}
             lastYear={entity.last_grant_year ?? 2026}
-            departments={departments.map(([dept]: [string, number]) => dept)}
+            searchParams={Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, String(v ?? "")]))}
           />
         )}
 
@@ -814,12 +815,13 @@ export default async function EntityPage({ params, searchParams }: Props) {
         <ContractsSection
           contracts={contracts}
           contractCount={contractCount}
+          contractPage={contractPage}
           totalContractPages={totalContractPages}
           entityIdentifier={entityIdentifier}
           entityCif={entity.cif}
           firstYear={contractFirstYear}
           lastYear={contractLastYear}
-          organs={organBreakdown.map((o) => o.organ)}
+          searchParams={Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, String(v ?? "")]))}
         />
 
 
