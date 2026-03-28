@@ -54,7 +54,7 @@ export const metadata: Metadata = {
   },
 };
 
-const IS_PREVIEW = process.env.NEXT_PUBLIC_APP_URL?.includes("preview");
+const IS_PREVIEW = process.env.NEXT_PUBLIC_IS_PREVIEW === "true";
 
 export default function RootLayout({
   children,

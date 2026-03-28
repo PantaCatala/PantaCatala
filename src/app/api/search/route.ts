@@ -12,16 +12,21 @@ export async function GET(request: NextRequest) {
     return NextResponse.json([]);
   }
 
+  const host = request.headers.get("host") ?? "";
+  const isProd = host === "menjometre.cat";
+
   const supabase = createServerClient();
 
   const [entityResult, politicianResult] = await Promise.all([
     supabase.rpc("search_all", { p_query: q }),
-    supabase
-      .from("politicians")
-      .select("id, slug, name, effective_party, peer_group, is_active, pctl_rank")
-      .ilike("name", `%${q}%`)
-      .order("pctl_rank", { ascending: false, nullsFirst: false })
-      .limit(5),
+    isProd
+      ? Promise.resolve({ data: [], error: null })
+      : supabase
+          .from("politicians")
+          .select("id, slug, name, effective_party, peer_group, is_active, pctl_rank")
+          .ilike("name", `%${q}%`)
+          .order("pctl_rank", { ascending: false, nullsFirst: false })
+          .limit(5),
   ]);
 
   if (entityResult.error) {
