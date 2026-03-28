@@ -397,12 +397,6 @@ export default async function HomePage() {
               <Link href="/contractes" className="inline-block bg-foreground text-white text-xs uppercase tracking-[0.15em] font-semibold px-5 py-3 rounded-xl hover:bg-primary transition-colors">
                 Veure contractes →
               </Link>
-              <Link href="/pressupostos" className="inline-block bg-foreground text-white text-xs uppercase tracking-[0.15em] font-semibold px-5 py-3 rounded-xl hover:bg-primary transition-colors">
-                Veure pressupostos →
-              </Link>
-              <Link href="/politica" className="inline-block bg-foreground text-white text-xs uppercase tracking-[0.15em] font-semibold px-5 py-3 rounded-xl hover:bg-primary transition-colors">
-                Veure política →
-              </Link>
             </div>
           </div>
         </section>

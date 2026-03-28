@@ -24,8 +24,6 @@ export function Footer() {
             <ul className="space-y-1.5 text-foreground-muted">
               <li><Link href="/subvencions" className="hover:text-primary transition-colors">Subvencions</Link></li>
               <li><Link href="/contractes" className="hover:text-primary transition-colors">Contractes</Link></li>
-              <li><Link href="/pressupostos" className="hover:text-primary transition-colors">Pressupostos</Link></li>
-              <li><Link href="/politica" className="hover:text-primary transition-colors">Política</Link></li>
               <li><Link href="/xarxa" className="hover:text-primary transition-colors">Xarxa</Link></li>
               <li><Link href="/metodologia" className="hover:text-primary transition-colors">Metodologia</Link></li>
               <li><Link href="/suggeriments" className="hover:text-primary transition-colors">Suggeriments</Link></li>
