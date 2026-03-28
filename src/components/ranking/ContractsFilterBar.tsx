@@ -8,6 +8,12 @@ interface FilterOption {
   count: number;
 }
 
+interface CpvOption {
+  cpv_code: string;
+  cpv_description: string | null;
+  contract_count: number;
+}
+
 interface TypeOption {
   key: string;
   label: string;
@@ -16,11 +22,12 @@ interface TypeOption {
 interface ContractsFilterBarProps {
   organs: FilterOption[];
   procedures: FilterOption[];
+  cpvOptions: CpvOption[];
   typeOptions: TypeOption[];
   vista?: string;
 }
 
-export function ContractsFilterBar({ organs, procedures, typeOptions, vista }: ContractsFilterBarProps) {
+export function ContractsFilterBar({ organs, procedures, cpvOptions, typeOptions, vista }: ContractsFilterBarProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -28,7 +35,8 @@ export function ContractsFilterBar({ organs, procedures, typeOptions, vista }: C
   const activeType = searchParams.get("type") ?? "";
   const activeOrgan = searchParams.get("organ") ?? "";
   const activeProcedure = searchParams.get("procedure") ?? "";
-  const hasKeywordFilters = !!(activeOrgan || activeProcedure);
+  const activeCpv = searchParams.get("cpv") ?? "";
+  const hasKeywordFilters = !!(activeOrgan || activeProcedure || activeCpv);
   const hasFilters = !!(activeType || hasKeywordFilters);
 
   function setParams(updates: Record<string, string | null>) {
@@ -159,6 +167,28 @@ export function ContractsFilterBar({ organs, procedures, typeOptions, vista }: C
             ))}
           </select>
         </div>
+
+        {/* CPV dropdown — description label, code as title tooltip */}
+        {cpvOptions.length > 0 && (
+          <div className="flex items-center gap-2">
+            <label htmlFor="filter-cpv" className="text-xs uppercase tracking-[0.1em] text-foreground-subtle whitespace-nowrap">
+              CPV
+            </label>
+            <select
+              id="filter-cpv"
+              value={activeCpv}
+              onChange={(e) => handleKeywordChange("cpv", e.target.value)}
+              className="glass-pill px-3 py-1.5 text-xs bg-transparent cursor-pointer max-w-[200px] sm:max-w-[300px] truncate"
+            >
+              <option value="">Tots</option>
+              {cpvOptions.map((c) => (
+                <option key={c.cpv_code} value={c.cpv_code} title={c.cpv_code}>
+                  {c.cpv_description ?? c.cpv_code} ({c.contract_count.toLocaleString("ca-ES")})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         </>)}
 
         {/* Atorgants-specific filters */}
@@ -210,6 +240,15 @@ export function ContractsFilterBar({ organs, procedures, typeOptions, vista }: C
               className="glass-pill px-2.5 py-1 text-xs text-primary inline-flex items-center gap-1.5 hover:bg-white/60 transition-colors"
             >
               {activeProcedure}
+              <span className="text-foreground-subtle hover:text-foreground">&times;</span>
+            </button>
+          )}
+          {activeCpv && (
+            <button
+              onClick={() => clearFilter("cpv")}
+              className="glass-pill px-2.5 py-1 text-xs text-primary inline-flex items-center gap-1.5 hover:bg-white/60 transition-colors"
+            >
+              CPV: {cpvOptions.find((c) => c.cpv_code === activeCpv)?.cpv_description ?? activeCpv}
               <span className="text-foreground-subtle hover:text-foreground">&times;</span>
             </button>
           )}
