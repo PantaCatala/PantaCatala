@@ -303,10 +303,12 @@ export function ExplorerClient({
   return (
     <div>
       {/* Tab toggle */}
-      <div className="flex gap-0.5 p-0.5 bg-black/5 rounded-lg w-fit mb-6">
+      <div role="tablist" aria-label="Tipus de registres" className="flex gap-0.5 p-0.5 bg-black/5 rounded-lg w-fit mb-6">
         {(["subvencions", "contractes"] as const).map((t) => (
           <button
             key={t}
+            role="tab"
+            aria-selected={tab === t}
             onClick={() => handleTabChange(t)}
             className={`px-4 py-2 text-sm rounded-md transition-colors cursor-pointer ${
               tab === t

@@ -1,6 +1,14 @@
 import type { NextConfig } from "next";
-import path from "path";
 
+// In local dev/preview, Supabase runs on localhost — add it to connect-src so
+// the browser doesn't block RPC calls. In production NEXT_PUBLIC_SUPABASE_URL
+// is https://*.supabase.co which is already covered by the wildcard.
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const localSupabaseOrigin =
+  supabaseUrl.startsWith("http://127.0.0.1") ||
+  supabaseUrl.startsWith("http://localhost")
+    ? supabaseUrl
+    : null;
 const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
@@ -97,8 +105,23 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Content-Security-Policy",
-            value:
-              "default-src 'self'; script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://va.vercel-scripts.com https://*.supabase.co https://*.supabase.in; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com",
+              "style-src 'self' 'unsafe-inline'",
+              "img-src 'self' data: blob: https:",
+              "font-src 'self' data:",
+              [
+                "connect-src 'self'",
+                "https://va.vercel-scripts.com",
+                "https://*.supabase.co",
+                "https://*.supabase.in",
+                ...(localSupabaseOrigin ? [localSupabaseOrigin] : []),
+              ].join(" "),
+              "frame-ancestors 'none'",
+              "base-uri 'self'",
+              "form-action 'self'",
+            ].join("; "),
           },
         ],
       },

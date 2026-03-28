@@ -353,3 +353,63 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.get_department_options TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_finalitat_options TO anon, authenticated;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 8. Matviews for contract organ/procedure options
+--    (get_contract_organ_options was doing a 3.2s live scan of 1.5M rows)
+-- ─────────────────────────────────────────────────────────────────────────────
+CREATE MATERIALIZED VIEW IF NOT EXISTS public.mv_contract_organ_options AS
+SELECT
+  organ,
+  COUNT(*)    AS contract_count,
+  SUM(amount) AS total_amount
+FROM public.contracts
+WHERE superseded IS NOT TRUE
+  AND organ IS NOT NULL
+GROUP BY organ
+ORDER BY SUM(amount) DESC;
+
+CREATE UNIQUE INDEX IF NOT EXISTS mv_contract_organ_options_idx ON public.mv_contract_organ_options (organ);
+GRANT SELECT ON public.mv_contract_organ_options TO anon, authenticated;
+
+CREATE MATERIALIZED VIEW IF NOT EXISTS public.mv_contract_procedure_options AS
+SELECT
+  procedure_type,
+  COUNT(*)    AS contract_count,
+  SUM(amount) AS total_amount
+FROM public.contracts
+WHERE superseded IS NOT TRUE
+  AND procedure_type IS NOT NULL
+GROUP BY procedure_type
+ORDER BY SUM(amount) DESC;
+
+CREATE UNIQUE INDEX IF NOT EXISTS mv_contract_procedure_options_idx ON public.mv_contract_procedure_options (procedure_type);
+GRANT SELECT ON public.mv_contract_procedure_options TO anon, authenticated;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 9. Fix get_contract_organ_options + get_contract_procedure_options to use matviews
+-- ─────────────────────────────────────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.get_contract_organ_options()
+RETURNS TABLE(organ text, contract_count bigint, total_amount numeric)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET statement_timeout = '5s'
+SET search_path = ''
+AS $$
+  SELECT organ, contract_count, total_amount
+  FROM public.mv_contract_organ_options
+  ORDER BY total_amount DESC;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_contract_procedure_options()
+RETURNS TABLE(procedure_type text, contract_count bigint, total_amount numeric)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET statement_timeout = '5s'
+SET search_path = ''
+AS $$
+  SELECT procedure_type, contract_count, total_amount
+  FROM public.mv_contract_procedure_options
+  ORDER BY total_amount DESC;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_contract_organ_options TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_contract_procedure_options TO anon, authenticated;
