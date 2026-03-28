@@ -9,15 +9,20 @@
  *   v2 (2026-03): Weighted (40/30/20/10), accountability with 6 signals incl. grant dependency
  *   v3 (2026-03-26): Accountability redesigned — hybrid model, 5 transparency signals,
  *                     scope narrowed to G-prefix obligated + voluntary filers
- *   v4 (pending): Concurrència scoring component
+ *   v4 (2026-03-27): Concurrència scoring component added
+ *   v5 (2026-03-28): Equal weights across all active components (volume + frequency + dominance
+ *                     + concurrència? + accountability?) / number_of_active_components
+ *                     Formula: (V + F + D + COALESCE(C,0) + COALESCE(A,0)) / (3 + has_C + has_A)
+ *                     Implemented in calculate-scores-sql.ts step 5. MAIN_WEIGHTS below are
+ *                     kept for documentation/reference only — the SQL script does not use them.
  */
 
 // ============================================================
 // Version
 // ============================================================
 
-export const SCORING_VERSION = "v3";
-export const SCORING_DATE = "2026-03-26";
+export const SCORING_VERSION = "v5";
+export const SCORING_DATE = "2026-03-28";
 
 // ============================================================
 // Final Score Composition (menjometre_score)

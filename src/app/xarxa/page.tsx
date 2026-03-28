@@ -125,7 +125,7 @@ export default async function XarxaPage() {
                   o institucional — no necessàriament per una relació personal directa. Quan hi ha coincidència
                   amb un càrrec públic documentat, s&apos;indica l&apos;etiqueta de partit.
                   La posició al llistat reflecteix l&apos;import públic associat a les entitats vinculades
-                  — no implica cap valoració ni irregularitat. La llista no és exhaustiva.
+                  — no implica cap valoració. La llista no és exhaustiva.
                 </p>
               </details>
             </div>
