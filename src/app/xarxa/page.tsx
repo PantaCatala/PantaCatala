@@ -22,14 +22,27 @@ interface ContactRow {
   total_amount: number;
   entity_slugs: string[];
   entity_names: string[];
+  party: string | null;
+  is_politician: boolean;
+}
+
+async function getComarques(): Promise<string[]> {
+  const supabase = createServerClient();
+  const { data } = await supabase.rpc("get_xarxa_comarques");
+  return (data ?? []).map((r: { comarca: string }) => r.comarca);
 }
 
 async function getInitialContacts() {
   const supabase = createServerClient();
-  const { data, error } = await supabase.rpc("get_top_contacts_v3", {
+  const { data, error } = await supabase.rpc("get_top_contacts_v4", {
     lim: 50,
     p_offset: 0,
     p_search: null,
+    p_is_politician: null,
+    p_party: null,
+    p_source: null,
+    p_min_entities: 2,
+    p_comarca: null,
   });
 
   if (error) {
@@ -49,6 +62,8 @@ async function getInitialContacts() {
       total_amount: Number(r.total_amount),
       entity_slugs: r.entity_slugs,
       entity_names: r.entity_names,
+      party: r.party || null,
+      is_politician: Boolean(r.is_politician),
     })),
     totalCount,
   };
@@ -72,9 +87,10 @@ async function getXarxaStats() {
 }
 
 export default async function XarxaPage() {
-  const [{ contacts, totalCount }, stats] = await Promise.all([
+  const [{ contacts, totalCount }, stats, comarques] = await Promise.all([
     getInitialContacts(),
     getXarxaStats(),
+    getComarques(),
   ]);
 
   const maxEntities = contacts.length > 0 ? contacts[0].entity_count : 0;
@@ -103,10 +119,13 @@ export default async function XarxaPage() {
                   Sobre aquestes dades ↓
                 </summary>
                 <p className="text-[11px] text-foreground-subtle leading-relaxed mt-1.5 max-w-md">
-                  Noms procedents dels portals de transparència de la Generalitat i del BORME.
-                  La posició al llistat reflecteix el nombre de relacions identificades — no
-                  implica cap valoració ni irregularitat. La llista no és representativa
-                  de l&apos;univers total de relacions.
+                  Noms procedents dels portals de transparència de la Generalitat (alts càrrecs,
+                  directors generals, eventuals) i del BORME (òrgans de govern d&apos;entitats).
+                  Algunes persones poden figurar vinculades a una entitat per raó del seu càrrec electe
+                  o institucional — no necessàriament per una relació personal directa. Quan hi ha coincidència
+                  amb un càrrec públic documentat, s&apos;indica l&apos;etiqueta de partit.
+                  La posició al llistat reflecteix l&apos;import públic associat a les entitats vinculades
+                  — no implica cap valoració. La llista no és exhaustiva.
                 </p>
               </details>
             </div>
@@ -140,7 +159,7 @@ export default async function XarxaPage() {
         {contacts.length > 0 ? (
           <section className="pb-12 px-4">
             <div className="max-w-5xl mx-auto">
-              <XarxaTable initialContacts={contacts} totalCount={totalCount} maxEntities={maxEntities} />
+              <XarxaTable initialContacts={contacts} totalCount={totalCount} maxEntities={maxEntities} comarques={comarques} />
             </div>
           </section>
         ) : (

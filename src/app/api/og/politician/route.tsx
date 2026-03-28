@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase/server";
 import { scoreHexColor, scoreLabel as scoreLabelFn } from "@/lib/political/score-display";
+import { resolveParty } from "@/lib/political/sources";
 
 export const runtime = "edge";
 
@@ -34,7 +35,7 @@ export async function GET(request: Request) {
     const supabase = createServerClient();
     const { data: politician } = await supabase
       .from("politicians")
-      .select("id, name, party, position, peer_group, source, years_in_office, salary_eur, score_total, score_acumulacio, score_efecte_carrec, score_xarxa_control, score_opacitat, score_retribucio, score_components")
+      .select("id, name, party, effective_party, position, peer_group, source, years_in_office, salary_eur, score_total, score_acumulacio, score_xarxa_control, score_opacitat, score_retribucio, score_components")
       .eq("id", id)
       .single();
 
@@ -54,18 +55,12 @@ export async function GET(request: Request) {
       ? "Diputat/da al Parlament de Catalunya"
       : politician.position || politician.peer_group;
 
-    const partyLabel = politician.party && politician.party !== "NA"
-      ? politician.party
-      : "";
+    const partyLabel = resolveParty(politician.effective_party, politician.party) ?? "";
 
-    // Score component bars (2 scored components)
-    const isDiputat = politician.source === 'parlament' || politician.source === '3cat' || politician.peer_group === 'Diputat';
+    // Single score component: Anys-Càrrec
     const components: { label: string; value: number | null }[] = [
-      { label: "Trajectòria", value: politician.score_acumulacio },
+      { label: "Anys-Càrrec", value: politician.score_acumulacio },
     ];
-    if (isDiputat) {
-      components.push({ label: "Var.Patrim.", value: politician.score_efecte_carrec });
-    }
 
     return new ImageResponse(
       (

@@ -4,6 +4,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { EntityHeader } from "@/components/entity/EntityHeader";
 import { HighlightStrip } from "@/components/entity/HighlightStrip";
+import { BanAlert } from "@/components/entity/BanAlert";
 import { Menjometriques } from "@/components/entity/Menjometriques";
 import { ContractHighlights } from "@/components/entity/ContractHighlights";
 import { ContractOrganBreakdown } from "@/components/entity/ContractOrganBreakdown";
@@ -21,15 +22,18 @@ import { GrantsSection } from "@/components/entity/GrantsSection";
 import { ContractsSection } from "@/components/entity/ContractsSection";
 import { CreditsSection } from "@/components/entity/CreditsSection";
 import { ConvenisSection } from "@/components/entity/ConvenisSection";
+import { LobbySection } from "@/components/entity/LobbySection";
 import { formatEuros, formatEurosExact } from "@/lib/utils";
 import { getBestEquivalence } from "@/lib/equivalences";
+import { isBudgetDominated } from "@/lib/constants";
+import { PARTY_COLORS } from "@/lib/political/party-colors";
 import type { Entity, Grant, Contract, Conveni, EntityYearlyStats, EntityFinancialYearly, ExecutiveCompensation, BormeAdminSpan, ContractOrganBreakdown as ContractOrganBreakdownType, EntityRank } from "@/types";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
-const GRANTS_PER_PAGE = 50;
-const CONTRACTS_PER_PAGE = 50;
+const GRANTS_PER_PAGE = 20;
+const CONTRACTS_PER_PAGE = 20;
 
 export const revalidate = 60;
 
@@ -110,9 +114,13 @@ interface ContractFilterParams {
   cs?: string; // sort
 }
 
-/** Sanitize search input for PostgREST .or() filters — strip commas and dots that could break filter syntax */
+/** Sanitize search input for PostgREST ILIKE filters — strip syntax-breaking chars, escape wildcards */
 function sanitizeSearch(input: string): string {
-  return input.replace(/[,.)(\n\r.]/g, "").slice(0, 100);
+  return input
+    .replace(/[,.)(\n\r]/g, "")
+    .replace(/%/g, "\\%")
+    .replace(/_/g, "\\_")
+    .slice(0, 100);
 }
 
 async function getEntityData(
@@ -192,6 +200,9 @@ async function getEntityData(
     { data: contractStatsData },
     { data: creditGrants },
     { data: conveniRows },
+    { data: directorPositions },
+    { data: lobbyMeetings },
+    { count: lobbyMeetingCount },
   ] = await Promise.all([
     // Grant count: use exact count only when filters are active; otherwise use precomputed
     hasGrantFilters
@@ -279,6 +290,29 @@ async function getEntityData(
       .eq("entity_id", entity.id)
       .order("amount_total", { ascending: false, nullsFirst: false })
       .limit(50),
+    // Director positions (càrrecs responsables)
+    supabase
+      .from("politician_positions")
+      .select("id, position, department, start_date, end_date, appointing_party, politicians(name)")
+      .eq("entity_id", entity.id)
+      .is("end_date", null)
+      .order("start_date", { ascending: false, nullsFirst: false })
+      .limit(10),
+    // Lobby meetings (only fetched if entity is a registered lobby)
+    entity.is_lobby
+      ? supabase
+          .from("lobby_meetings")
+          .select("id, meeting_date, official_name, official_role, department, meeting_type, interest_group, topic")
+          .eq("entity_id", entity.id)
+          .order("meeting_date", { ascending: false, nullsFirst: false })
+          .limit(20)
+      : Promise.resolve({ data: null }),
+    entity.is_lobby
+      ? supabase
+          .from("lobby_meetings")
+          .select("id", { count: "exact", head: true })
+          .eq("entity_id", entity.id)
+      : Promise.resolve({ count: 0 }),
   ]);
 
   // Resolve related entity names for connections
@@ -364,6 +398,28 @@ async function getEntityData(
     entityRank,
     creditGrants: (creditGrants ?? []) as Grant[],
     conveniRows: (conveniRows ?? []) as Conveni[],
+    directorPositions: (directorPositions ?? []).map((p) => ({
+      id: String(p.id),
+      position: String(p.position),
+      department: p.department ? String(p.department) : null,
+      start_date: p.start_date ? String(p.start_date) : null,
+      end_date: p.end_date ? String(p.end_date) : null,
+      appointing_party: p.appointing_party ? String(p.appointing_party) : null,
+      politician_name: Array.isArray(p.politicians)
+        ? (p.politicians[0]?.name ? String(p.politicians[0].name) : null)
+        : (p.politicians as { name: string } | null)?.name ?? null,
+    })),
+    lobbyMeetings: (lobbyMeetings ?? []) as Array<{
+      id: string;
+      meeting_date: string | null;
+      official_name: string;
+      official_role: string | null;
+      department: string | null;
+      meeting_type: string | null;
+      interest_group: string | null;
+      topic: string | null;
+    }>,
+    lobbyMeetingCount: lobbyMeetingCount ?? 0,
   };
 }
 
@@ -466,9 +522,28 @@ export default async function EntityPage({ params, searchParams }: Props) {
     notFound();
   }
 
-  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank, creditGrants, conveniRows } = data;
+  const { entity, entityIdentifier, grants, grantCount, contracts, contractCount, yearlyStats, connections, departments, financials, compensations, bormeAdmins, organBreakdown, entityRank, creditGrants, conveniRows, directorPositions, lobbyMeetings, lobbyMeetingCount } = data;
   const totalGrantPages = Math.ceil(grantCount / GRANTS_PER_PAGE);
   const totalContractPages = Math.ceil(contractCount / CONTRACTS_PER_PAGE);
+
+  // Fetch latest budget year for budget-dominated entities
+  let latestBudgetYear: { year: number; amount: number; department?: string } | undefined;
+  if (isBudgetDominated(entity)) {
+    const supabase = createServerClient();
+    const { data: btRows } = await supabase
+      .from("budget_transfers")
+      .select("fiscal_year, executed_amount, department")
+      .eq("entity_id", entity.id)
+      .order("fiscal_year", { ascending: false })
+      .limit(100);
+    if (btRows && btRows.length > 0) {
+      const latestYear = btRows[0].fiscal_year;
+      const yearRows = btRows.filter((r) => r.fiscal_year === latestYear);
+      const total = yearRows.reduce((s, r) => s + (r.executed_amount || 0), 0);
+      const dept = yearRows[0]?.department;
+      latestBudgetYear = { year: latestYear, amount: total, department: dept };
+    }
+  }
 
   // Build set of person names that have valid persona pages (appear in connections or compensations across entities)
   const connectedPersonNames = new Set<string>();
@@ -521,12 +596,6 @@ export default async function EntityPage({ params, searchParams }: Props) {
   const contractFirstYear = entity.first_contract_year ?? entity.first_grant_year ?? 2016;
   const contractLastYear = entity.last_contract_year ?? entity.last_grant_year ?? 2026;
 
-  // Flatten searchParams for ContractsSection
-  const spFlat: Record<string, string> = {};
-  for (const [k, v] of Object.entries(sp)) {
-    if (typeof v === "string") spFlat[k] = v;
-  }
-
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Organization",
@@ -551,9 +620,12 @@ export default async function EntityPage({ params, searchParams }: Props) {
         ]} />
 
         {/* 1. Entity Header */}
-        <EntityHeader entity={entity} />
+        <EntityHeader entity={entity} latestBudgetYear={latestBudgetYear} />
 
-        {/* 2. HighlightStrip — sole-source alert (only for scored entities) */}
+        {/* 2a. BanAlert — procurement ban (shown before other alerts, highest urgency) */}
+        <BanAlert entity={entity} />
+
+        {/* 2b. HighlightStrip — sole-source alert (only for scored entities) */}
         {entity.menjometre_score > 0 && <HighlightStrip entity={entity} />}
 
         {/* 3. Menjometriques (equivalencies) or no-score disclaimer */}
@@ -573,7 +645,17 @@ export default async function EntityPage({ params, searchParams }: Props) {
                   Aquesta entitat no té Score
                 </p>
                 <p className="text-xs text-foreground-muted leading-relaxed">
-                  Ha rebut {formatEuros(totalFunds)} en fons públics — una quantitat molt petita que no compleix el llindar mínim (25.000&nbsp;€) per calcular la puntuació Menjòmetre. La seva fitxa apareix per transparència, però el volum rebut no és significant en termes estadístics.
+                  {(() => {
+                    const grantsAndContracts = entity.total_amount + (entity.total_contract_amount || 0);
+                    const hasCredits = (entity.total_credit_amount || 0) > 0;
+                    if (isBudgetDominated(entity)) {
+                      return <>El score Menjòmetre mesura la concentració de subvencions i contractes rebuts com a entitat beneficiària externa — no el pressupost que gestiona l&apos;ens. En ens públics com aquest, el finançament principal prové de transferències pressupostàries directes (visibles a la secció Pressupostos), no de convocatòries competitives.</>;
+                    }
+                    if (hasCredits && grantsAndContracts < 25000) {
+                      return <>Ha rebut {formatEuros(grantsAndContracts)} en subvencions i contractes — per sota del llindar mínim (25.000&nbsp;€) necessari per calcular la puntuació Menjòmetre. Els préstecs reemborsables ({formatEuros(entity.total_credit_amount)}) no computen per al score perquè es retornen al sector públic.</>;
+                    }
+                    return <>Ha rebut {formatEuros(grantsAndContracts)} en subvencions i contractes — per sota del llindar mínim (25.000&nbsp;€) per calcular la puntuació Menjòmetre. La seva fitxa apareix per transparència, però el volum rebut no és significant en termes estadístics.</>;
+                  })()}
                 </p>
               </div>
             </div>
@@ -651,6 +733,42 @@ export default async function EntityPage({ params, searchParams }: Props) {
         {/* 10. BORME Governance */}
         <BormeGovernance admins={bormeAdmins} entityIdentifier={entityIdentifier} />
 
+        {/* 10b. Director positions (càrrecs responsables nomenats per govern) */}
+        {directorPositions.length > 0 && (
+          <div className="glass-subtle p-6 glass-in">
+            <h3 className="text-lg font-heading mb-4">Càrrecs responsables</h3>
+            <div className="space-y-3">
+              {directorPositions.map((pos) => {
+                const partyColor = pos.appointing_party ? (PARTY_COLORS[pos.appointing_party] ?? "#6B7280") : "#6B7280";
+                return (
+                  <div key={pos.id} className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground leading-snug">
+                        {pos.politician_name ?? "—"}
+                      </p>
+                      <p className="text-xs text-foreground-muted mt-0.5">{pos.position}</p>
+                      {pos.start_date && (
+                        <p className="text-xs text-foreground-subtle mt-0.5">
+                          Des de {new Date(pos.start_date).toLocaleDateString("ca-ES", { year: "numeric", month: "long" })}
+                        </p>
+                      )}
+                    </div>
+                    {pos.appointing_party && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: partyColor }}
+                        />
+                        <span className="text-xs text-foreground-muted">{pos.appointing_party}</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* 11. Decision Makers */}
         <DecisionMakers entity={entity} compensations={compensations} connectedPersonNames={connectedPersonNames} />
 
@@ -672,12 +790,11 @@ export default async function EntityPage({ params, searchParams }: Props) {
           <GrantsSection
             grants={grants}
             grantCount={grantCount}
-            grantPage={grantPage}
             totalGrantPages={totalGrantPages}
             entityIdentifier={entityIdentifier}
             firstYear={entity.first_grant_year ?? 2016}
             lastYear={entity.last_grant_year ?? 2026}
-            searchParams={spFlat}
+            departments={departments.map(([dept]: [string, number]) => dept)}
           />
         )}
 
@@ -685,12 +802,11 @@ export default async function EntityPage({ params, searchParams }: Props) {
         <ContractsSection
           contracts={contracts}
           contractCount={contractCount}
-          contractPage={contractPage}
           totalContractPages={totalContractPages}
           entityIdentifier={entityIdentifier}
           firstYear={contractFirstYear}
           lastYear={contractLastYear}
-          searchParams={spFlat}
+          organs={organBreakdown.map((o) => o.organ)}
         />
 
 
@@ -787,7 +903,16 @@ export default async function EntityPage({ params, searchParams }: Props) {
           </div>
         )}
 
-        {/* 17. Share Card */}
+        {/* 17. Lobby Register + Meetings */}
+        {entity.is_lobby && (
+          <LobbySection
+            entity={entity}
+            meetings={lobbyMeetings}
+            meetingCount={lobbyMeetingCount}
+          />
+        )}
+
+        {/* 18. Share Card */}
         <div className="glass-subtle p-8 glass-in">
           <div className="text-center space-y-6">
             <p className="text-lg font-heading">

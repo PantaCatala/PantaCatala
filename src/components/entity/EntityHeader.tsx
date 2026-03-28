@@ -44,7 +44,7 @@ export function EntityHeader({ entity, latestBudgetYear, budgetTotalYear }: Enti
         {/* Score gauge OR budget hero metric */}
         {budgetDominated ? (
           <div className="flex-shrink-0 self-center md:self-start">
-            <div className="relative w-32 h-32">
+            <div className="relative w-36 h-36">
               <svg viewBox="0 0 100 100" className="w-full h-full">
                 <circle
                   cx="50" cy="50" r={radius}
@@ -76,7 +76,7 @@ export function EntityHeader({ entity, latestBudgetYear, budgetTotalYear }: Enti
           </div>
         ) : score > 0 ? (
           <div className="flex-shrink-0 self-center md:self-start">
-            <div className="relative w-28 h-28">
+            <div className="relative w-32 h-32">
               <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
                 <circle
                   cx="50" cy="50" r={radius}
@@ -97,10 +97,10 @@ export function EntityHeader({ entity, latestBudgetYear, budgetTotalYear }: Enti
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className={`text-2xl font-heading tabular-nums font-semibold ${scoreClasses.split(" ")[0]}`}>
+                <span className={`text-3xl font-heading tabular-nums font-semibold ${scoreClasses.split(" ")[0]}`}>
                   {score.toFixed(1)}
                 </span>
-                <span className="text-xs uppercase tracking-[0.1em] text-foreground-subtle">
+                <span className="text-[11px] uppercase tracking-[0.1em] text-foreground-subtle">
                   {category.labelCa}
                 </span>
               </div>
@@ -140,6 +140,12 @@ export function EntityHeader({ entity, latestBudgetYear, budgetTotalYear }: Enti
             {entity.is_public_admin && (
               <span> &middot; Administració pública</span>
             )}
+            {entity.is_public_sector && !entity.is_public_admin && (
+              <span> &middot; {entity.public_sector_type ?? "Sector públic"}</span>
+            )}
+            {entity.is_lobby && (
+              <span> &middot; Grup d&apos;interès registrat</span>
+            )}
           </p>
         </div>
 
@@ -152,7 +158,7 @@ export function EntityHeader({ entity, latestBudgetYear, budgetTotalYear }: Enti
       </div>
 
       {/* Stats row */}
-      <div className={`grid grid-cols-2 ${budgetDominated ? "sm:grid-cols-3" : entity.total_contracts > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
+      <div className={`grid grid-cols-2 ${budgetDominated ? "sm:grid-cols-3" : entity.total_contracts > 0 ? (entity.total_credit_amount > 0 ? "sm:grid-cols-6" : "sm:grid-cols-5") : "sm:grid-cols-4"} gap-3 mt-6 pt-6 border-t border-white/30`}>
         {(budgetDominated ? [
           { value: formatEuros(latestBudgetYear?.amount || entity.total_budget_transfers || 0), label: latestBudgetYear ? `Pressupost ${latestBudgetYear.year}` : "Pressupostos", source: latestBudgetYear?.department ? `Dept. ${latestBudgetYear.department}` : "Transferències directes de la Generalitat" },
           { value: `${Math.round(budgetPerCapita).toLocaleString("ca-ES")} \u20AC/any`, label: "Per contribuent", source: `${annualBudgetPerCapita ? formatDeclarants(annualBudgetPerCapita.avgDeclarants) : "4,05M"} declarants IRPF (mitjana 2023\u20132025)` },
@@ -169,6 +175,9 @@ export function EntityHeader({ entity, latestBudgetYear, budgetTotalYear }: Enti
           ...(entity.total_contracts > 0
             ? [{ value: formatEuros(entity.total_contract_amount), label: "Contractes", source: null as string | null }]
             : []),
+          ...(entity.total_credit_amount > 0
+            ? [{ value: formatEuros(entity.total_credit_amount), label: "Préstecs ICF", source: null as string | null }]
+            : []),
           { value: entity.total_grants > 0 && entity.total_contracts > 0
             ? `${formatNumber(entity.total_grants)} + ${formatNumber(entity.total_contracts)}`
             : entity.total_contracts > 0
@@ -183,10 +192,10 @@ export function EntityHeader({ entity, latestBudgetYear, budgetTotalYear }: Enti
           })(),
         ]).map((stat) => (
           <div key={stat.label} className="glass-subtle p-2 sm:p-3 text-center overflow-hidden">
-            <p className="text-base sm:text-lg tabular-nums font-heading truncate">
+            <p className="text-lg sm:text-xl tabular-nums font-heading truncate">
               {stat.value}
             </p>
-            <p className="text-[10px] sm:text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 leading-tight">{stat.label}</p>
+            <p className="text-[11px] sm:text-xs uppercase tracking-[0.15em] text-foreground-subtle mt-0.5 leading-tight">{stat.label}</p>
             {stat.source && (
               <p className="text-[9px] text-foreground-subtle/60 mt-0.5">{stat.source}</p>
             )}

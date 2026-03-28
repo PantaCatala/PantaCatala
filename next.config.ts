@@ -2,7 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   turbopack: {
-    root: __dirname,
+    root: process.cwd().includes(".worktrees")
+      ? require("path").resolve(process.cwd(), "../../..")
+      : process.cwd(),
   },
   async redirects() {
     return [
@@ -31,6 +33,27 @@ const nextConfig: NextConfig = {
         destination: "/denuncia/seguiment",
         permanent: true,
       },
+      // Politica hub: merge /carrecs + /politics → /politica
+      {
+        source: "/carrecs",
+        destination: "/politica?vista=carrecs",
+        permanent: true,
+      },
+      {
+        source: "/politics",
+        destination: "/politica",
+        permanent: true,
+      },
+      {
+        source: "/politics/partit/:slug",
+        destination: "/politica/partit/:slug",
+        permanent: true,
+      },
+      {
+        source: "/politics/representant/:id",
+        destination: "/politica/representant/:id",
+        permanent: true,
+      },
     ];
   },
   async headers() {
@@ -51,8 +74,27 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // Auth routes: relaxed CSP for Telegram Login Widget
+      // Must come BEFORE the catch-all block below
       {
-        source: "/((?!api/).*)",
+        source: "/auth/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          {
+            key: "Content-Security-Policy",
+            value:
+              "default-src 'self'; " +
+              "script-src 'self' 'unsafe-inline' https://telegram.org https://va.vercel-scripts.com; " +
+              "frame-src https://oauth.telegram.org; " +
+              "connect-src 'self' https://va.vercel-scripts.com; " +
+              "img-src 'self' data: https://t.me https://*.telegram.org; " +
+              "style-src 'self' 'unsafe-inline'; " +
+              "base-uri 'self'; form-action 'self'",
+          },
+        ],
+      },
+      {
+        source: "/((?!api/|auth/).*)",
         headers: [
           {
             key: "Content-Security-Policy",

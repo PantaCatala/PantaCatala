@@ -209,8 +209,24 @@ export interface Entity {
   has_borme_data: boolean;
   borme_admin_count: number;
   slug_aliases: string[];
+  // Open data integrity fields (Phase 1-4)
+  has_active_ban: boolean;
+  ban_severity: string | null;
+  ban_scope: string | null;
+  is_public_sector: boolean;
+  public_sector_type: string | null;
+  exec_pay_total: number | null;
+  exec_pay_count: number;
   created_at: string;
   updated_at: string;
+  // Lobby register (gwpn-de62)
+  is_lobby: boolean;
+  lobby_rgi_code: string | null;
+  lobby_category: string | null;
+  lobby_declared_funds: number | null;
+  lobby_declared_year: number | null;
+  lobby_source: string | null;
+  lobby_data: { subcategoria?: string | null; ambits_interes?: string[]; tipus_grup?: string | null } | null;
 }
 
 export interface Grant {
@@ -271,6 +287,8 @@ export interface EntityYearlyStats {
   purposes: string[];
   contract_count: number;
   contract_amount: number;
+  credit_count: number;
+  credit_amount: number;
 }
 
 export interface Conveni {
@@ -380,6 +398,37 @@ export interface DataSyncLog {
   status: 'running' | 'completed' | 'failed';
   error_message: string | null;
 }
+export interface EntityBan {
+  id: number;
+  entity_id: string | null;
+  entity_slug: string;
+  source_name: string;
+  causa_legal: string | null;
+  ambit: string | null;
+  data_inici: string | null;
+  data_fi: string | null;
+  data_resolucio: string | null;
+  matched_by: string;
+  match_confidence: string | null;
+  verified: boolean;
+  verified_at: string | null;
+  is_currently_active: boolean;
+  created_at: string;
+}
+
+export interface EntityExecPay {
+  id: number;
+  entity_id: string;
+  entity_slug: string;
+  source_name: string;
+  position: string | null;
+  annual_salary: number | null;
+  grant_purpose: string | null;
+  granting_unit: string | null;
+  matched_by: string;
+  created_at: string;
+}
+
 export interface ExecutiveCompensation {
   position: string;
   annual_compensation: number;
@@ -419,6 +468,7 @@ export interface BormeAdminSpan {
 
 export interface ContractOrganBreakdown {
   organ: string;
+  organ_slug: string | null;
   total_amount: number;
   contract_count: number;
   pct: number;

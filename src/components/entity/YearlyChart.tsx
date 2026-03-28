@@ -9,6 +9,7 @@ export function YearlyChart({ yearlyStats }: YearlyChartProps) {
   if (yearlyStats.length === 0) return null;
 
   const hasContracts = yearlyStats.some((s) => s.contract_amount > 0);
+  const hasCredits = yearlyStats.some((s) => (s.credit_amount || 0) > 0);
   const maxAmount = Math.max(
     ...yearlyStats.map((s) => s.total_amount + (s.contract_amount || 0))
   );
@@ -33,16 +34,24 @@ export function YearlyChart({ yearlyStats }: YearlyChartProps) {
       <h3 className="text-lg font-heading mb-4">
         Evolució anual
       </h3>
-      {hasContracts && (
+      {(hasContracts || hasCredits) && (
         <div className="flex items-center gap-4 mb-3 text-xs text-foreground-muted">
           <span className="flex items-center gap-1.5">
             <span className="inline-block w-3 h-3 rounded-sm" style={{ background: "var(--color-primary)", opacity: 0.6 }} />
             Subvencions
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block w-3 h-3 rounded-sm" style={{ background: "#4A90D9", opacity: 0.6 }} />
-            Contractes
-          </span>
+          {hasContracts && (
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block w-3 h-3 rounded-sm" style={{ background: "#4A90D9", opacity: 0.6 }} />
+              Contractes
+            </span>
+          )}
+          {hasCredits && (
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block w-3 h-3 rounded-sm" style={{ background: "#D97706", opacity: 0.7 }} />
+              Préstecs
+            </span>
+          )}
         </div>
       )}
       <svg
@@ -60,18 +69,26 @@ export function YearlyChart({ yearlyStats }: YearlyChartProps) {
             <stop offset="0%" stopColor="#4A90D9" stopOpacity="0.2" />
             <stop offset="100%" stopColor="#4A90D9" stopOpacity="0.7" />
           </linearGradient>
+          <linearGradient id="creditGradient" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stopColor="#D97706" stopOpacity="0.2" />
+            <stop offset="100%" stopColor="#D97706" stopOpacity="0.8" />
+          </linearGradient>
         </defs>
 
         {/* Bars */}
         {yearlyStats.map((ys, i) => {
-          const grantAmount = ys.total_amount;
+          const creditAmount = ys.credit_amount || 0;
+          const grantAmount = ys.total_amount - creditAmount;
           const contractAmount = ys.contract_amount || 0;
-          const totalAmount = grantAmount + contractAmount;
+          const totalAmount = ys.total_amount + contractAmount;
           const totalBarHeight = maxAmount > 0
             ? (totalAmount / maxAmount) * chartHeight
             : 0;
           const grantBarHeight = maxAmount > 0
             ? (grantAmount / maxAmount) * chartHeight
+            : 0;
+          const creditBarHeight = maxAmount > 0
+            ? (creditAmount / maxAmount) * chartHeight
             : 0;
           const contractBarHeight = maxAmount > 0
             ? (contractAmount / maxAmount) * chartHeight
@@ -88,13 +105,24 @@ export function YearlyChart({ yearlyStats }: YearlyChartProps) {
                 width={barWidth}
                 height={Math.max(grantBarHeight, 1)}
                 fill="url(#barGradient)"
-                rx={hasContracts && contractAmount > 0 ? 0 : 3}
+                rx={creditAmount > 0 || contractAmount > 0 ? 0 : 3}
               />
+              {/* Credit bar (stacked on grants) */}
+              {creditBarHeight > 0 && (
+                <rect
+                  x={x}
+                  y={yBase - grantBarHeight - creditBarHeight}
+                  width={barWidth}
+                  height={creditBarHeight}
+                  fill="url(#creditGradient)"
+                  rx={contractAmount > 0 ? 0 : 3}
+                />
+              )}
               {/* Contract bar (stacked on top) */}
               {contractBarHeight > 0 && (
                 <rect
                   x={x}
-                  y={yBase - grantBarHeight - contractBarHeight}
+                  y={yBase - grantBarHeight - creditBarHeight - contractBarHeight}
                   width={barWidth}
                   height={contractBarHeight}
                   fill="url(#contractGradient)"

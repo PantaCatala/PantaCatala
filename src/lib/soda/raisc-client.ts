@@ -108,21 +108,24 @@ export async function fetchWithRetry(url: string, retries = MAX_RETRIES): Promis
 
 export async function fetchRaiscBatch(
   offset: number,
-  batchSize = 50_000
+  batchSize = 50_000,
+  where?: string
 ): Promise<RaiscSodaRecord[]> {
   const url = buildUrl({
     limit: batchSize,
     offset,
     order: ":id",
+    where,
   });
 
   const res = await fetchWithRetry(url);
   return res.json();
 }
 
-export async function fetchRaiscCount(): Promise<number> {
+export async function fetchRaiscCount(where?: string): Promise<number> {
   const url = buildUrl({
     select: "count(*) as total",
+    where,
   });
 
   const res = await fetchWithRetry(url);

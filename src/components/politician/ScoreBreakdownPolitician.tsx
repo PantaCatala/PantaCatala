@@ -54,16 +54,8 @@ const COMPONENTS = [
   {
     key: "acumulacio" as const,
     label: "Anys-Càrrec",
-    weight: "60%",
-    weightNonDiputat: "100%",
-    info: "Suma dels anys en cada càrrec públic ocupat. No és seqüencial: un any en dos càrrecs compta com a dos. Percentil respecte de tots els càrrecs amb dades. Fonts: Parlament, Gobierto, Portal de Transparència.",
-  },
-  {
-    key: "efecteCarrec" as const,
-    label: "Variació Patrimonial",
-    weight: "40%",
-    weightNonDiputat: null,
-    info: "Variació del patrimoni net declarat entre la primera i última legislatura. Font: declaracions patrimonials del Parlament de Catalunya. Només disponible per a diputats amb 2+ declaracions de legislatures diferents.",
+    weight: "100%",
+    info: "Suma dels anys en cada càrrec públic ocupat. No és seqüencial: un any en dos càrrecs simultanis compta com a dos. Percentil respecte de tots els càrrecs documentats a Catalunya. Fonts: Parlament, Gobierto, Portal de Transparència.",
   },
 ];
 
@@ -139,17 +131,9 @@ export default function ScoreBreakdownPolitician({
   declarationCategories,
   politicianName,
 }: Props) {
-  const scores: Record<string, number | null> = {
-    acumulacio,
-    efecteCarrec,
-    xarxaControl,
-    opacitat,
-  };
+  const scores: Record<string, number | null> = { acumulacio };
 
   const issueTitle = encodeURIComponent(`Correcció dades: ${politicianName}`);
-
-  const hasEfecteDataAvailable = efecteData != null && efecteData.changeEur != null;
-  const hasTwoComponents = isDiputat || hasEfecteDataAvailable;
   const yearsText = yearsInOffice != null ? `${yearsInOffice.toFixed(1)} anys` : null;
 
   return (
@@ -171,25 +155,18 @@ export default function ScoreBreakdownPolitician({
 
       {/* Plain language explanation */}
       <p className="text-sm text-foreground-muted leading-relaxed mb-4">
-        {hasTwoComponents ? (
-          <>
-            Aquesta persona acumula {yearsText ?? "temps"} en càrrecs públics
-            i disposa de declaracions patrimonials de {efecteData?.earliestLegislature ? `${(efecteData.latestLegislature ?? 0) - (efecteData.earliestLegislature ?? 0)} legislatures` : "múltiples legislatures"}.
-            La puntuació combina ambdues dimensions (60% trajectòria, 40% variació patrimonial).
-          </>
-        ) : (
-          <>
-            Aquesta persona acumula {yearsText ?? "temps"} en càrrecs públics.
-            La puntuació reflecteix la seva posició relativa respecte
-            de la resta de càrrecs públics documentats a Catalunya.
-          </>
-        )}
+        Aquesta persona acumula {yearsText ?? "temps"}{" "}
+        <span className="text-foreground-subtle" title="Suma dels anys en cada càrrec, no anys naturals consecutius. Un any en dos càrrecs simultanis compta com a dos anys-càrrec.">
+          anys-càrrec
+        </span>{" "}
+        en càrrecs públics.
+        La puntuació reflecteix la seva posició relativa respecte
+        de la resta de càrrecs públics documentats a Catalunya.
       </p>
 
-      {/* Component bars — only if 2+ components bring real value */}
-      {hasTwoComponents && (
-        <div className="space-y-3 mb-4">
-          {COMPONENTS.map(({ key, label, weight, info }) => {
+      {/* Component bar */}
+      <div className="space-y-3 mb-4">
+        {COMPONENTS.map(({ key, label, weight, info }) => {
             const score = scores[key];
             const hasValue = score != null;
 
@@ -221,9 +198,8 @@ export default function ScoreBreakdownPolitician({
             );
           })}
         </div>
-      )}
 
-      {/* Expandable: technical detail + sources */}
+      {/* Expandable: technical detail */}
       <details className="mt-3">
         <summary className="text-xs text-foreground-subtle cursor-pointer hover:text-foreground-muted select-none">
           Com es calcula? ▸
@@ -231,15 +207,8 @@ export default function ScoreBreakdownPolitician({
         <div className="mt-2 text-xs text-foreground-muted bg-foreground/[0.02] rounded-lg p-3 leading-relaxed space-y-2">
           <p>
             La puntuació es basa en la posició relativa dins el conjunt de tots els càrrecs públics documentats.
-            Un valor de {scoreTotal.toFixed(1)} significa que acumula més anys en càrrecs que el {Math.min(Math.round(scoreTotal), 99)}% de la resta.
+            Un valor de {scoreTotal.toFixed(1)} significa que acumula més <strong>anys-càrrec</strong> (suma dels anys en cada càrrec, no anys naturals; un any en dos càrrecs simultanis compta com a dos) que el {Math.min(Math.round(scoreTotal), 99)}% de la resta.
           </p>
-          {hasTwoComponents && efecteData && (
-            <p>
-              Combina trajectòria (60%) i variació patrimonial (40%).
-              Patrimoni: {efecteData.earliestNet != null ? formatEur(efecteData.earliestNet) : "?"} (leg.&nbsp;{efecteData.earliestLegislature ?? "?"}) →{" "}
-              {efecteData.latestNet != null ? formatEur(efecteData.latestNet) : "?"} (leg.&nbsp;{efecteData.latestLegislature ?? "?"}).
-            </p>
-          )}
         </div>
       </details>
 

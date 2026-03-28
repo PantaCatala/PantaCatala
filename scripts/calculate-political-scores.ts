@@ -80,9 +80,12 @@ interface Politician {
 }
 
 function loadPoliticians(): Politician[] {
+  // Exclude electes_locals from scoring — elected officials (alcaldes, regidors)
+  // are chosen by voters. Long tenure is a GOOD sign, not a red flag.
+  // Scoring only applies to appointed positions (directius, consellers, diputats).
   const where = POLITICIAN_FILTER
     ? ` WHERE name_normalized = '${POLITICIAN_FILTER.replace(/'/g, "''")}'`
-    : "";
+    : " WHERE source != 'electes_locals'";
   return rows(
     `SELECT id, name, name_normalized, source, salary_eur, appointment_date::text, cessation_date::text, COALESCE(peer_group, 'Altres alts càrrecs'), COALESCE(party, 'NA') FROM politicians${where} ORDER BY name_normalized`
   ).map((r) => ({
@@ -853,7 +856,7 @@ function main() {
     const sqlContinuity = continuityRatio != null ? continuityRatio.toString() : "NULL";
 
     updates.push(
-      `UPDATE politicians SET score_opacitat = ${sqlS1}, score_xarxa_control = ${sqlS2}, score_efecte_carrec = ${sqlS3}, score_acumulacio = ${sqlS4}, score_retribucio = ${sqlS5}, score_total = ${roundedTotal}, score_components = ${componentCount}, is_highlighted = __HIGHLIGHTED__, years_in_office = ${sqlYears}, political_seniority = ${sqlSeniority}, continuity_ratio = ${sqlContinuity}, updated_at = NOW() WHERE id = '${p.id}';`
+      `UPDATE politicians SET score_opacitat = ${sqlS1}, score_xarxa_control = ${sqlS2}, score_acumulacio = ${sqlS4}, score_retribucio = ${sqlS5}, score_total = ${roundedTotal}, score_components = ${componentCount}, is_highlighted = __HIGHLIGHTED__, years_in_office = ${sqlYears}, political_seniority = ${sqlSeniority}, continuity_ratio = ${sqlContinuity}, updated_at = NOW() WHERE id = '${p.id}';`
     );
   }
 

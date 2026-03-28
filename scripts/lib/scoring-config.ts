@@ -9,13 +9,12 @@
  *   v2 (2026-03): Weighted (40/30/20/10), accountability with 6 signals incl. grant dependency
  *   v3 (2026-03-26): Accountability redesigned — hybrid model, 5 transparency signals,
  *                     scope narrowed to G-prefix obligated + voluntary filers
- *   v4 (2026-03-26): Concurrència added as 5th component
- *   v5 (2026-03-26): Equal weights (1/N) per IMF/Fazekas CRI international standard.
- *                     Previous differential weights (40/30/20/10) replaced.
- *                     Each active component receives weight 1/N (N = 3..5).
- *                     Academic consensus (Fazekas CRI, EU Arachne, opentender.eu,
- *                     OECD 2025) argues against differential weights for interpretability
- *                     and robustness against manipulation.
+ *   v4 (2026-03-27): Concurrència scoring component added
+ *   v5 (2026-03-28): Equal weights across all active components (volume + frequency + dominance
+ *                     + concurrència + accountability) / number_of_active_components
+ *                     Formula: (V + F + D + COALESCE(C,0) + COALESCE(A,0)) / (3 + has_C + has_A)
+ *                     Implemented in calculate-scores-sql.ts step 5. MAIN_WEIGHTS below are
+ *                     @deprecated and not used by the SQL script.
  */
 
 // ============================================================
@@ -23,38 +22,37 @@
 // ============================================================
 
 export const SCORING_VERSION = "v5";
-export const SCORING_DATE = "2026-03-26";
+export const SCORING_DATE = "2026-03-28";
 
 // ============================================================
 // Final Score Composition (menjometre_score)
 // ============================================================
 
 /**
- * Equal-weight formula: menjometre_score = SUM(active_components) / N
- *
- * Mandatory (always active, baseline N = 3):
- *   - score_volume
- *   - score_frequency
- *   - score_dominance
- *
- * Optional (each adds 1 to N when data available):
- *   - score_concurrencia  (requires >= 25K EUR in classifiable contracts)
- *   - score_accountability (requires REJC obligation or voluntary filing)
- *
- * Result: N=3 → 33.3% each | N=4 → 25% each | N=5 → 20% each
+ * @deprecated v5 uses equal-weight SQL formula in calculate-scores-sql.ts (step 5).
+ * No script currently imports these weights. Kept for historical reference only.
  */
-export const SCORING_MODE = "equal_weight_1_over_N" as const;
+export const MAIN_WEIGHTS = {
+  volume: 0.40,
+  frequency: 0.30,
+  dominance: 0.20,
+  accountability: 0.10,
+  // concurrencia added in v4, folded into equal-weight formula in v5
+} as const;
 
-/** Mandatory components — always contribute */
-export const MANDATORY_COMPONENTS = ["volume", "frequency", "dominance"] as const;
-
-/** Optional components — included only when data is available */
-export const OPTIONAL_COMPONENTS = ["concurrencia", "accountability"] as const;
+/**
+ * @deprecated v5 uses equal-weight SQL formula in calculate-scores-sql.ts (step 5).
+ * No script currently imports these weights. Kept for historical reference only.
+ */
+export const MAIN_WEIGHTS_NO_ACCOUNTABILITY = {
+  volume: 0.40 / 0.90,      // ≈ 0.4444
+  frequency: 0.30 / 0.90,   // ≈ 0.3333
+  dominance: 0.20 / 0.90,   // ≈ 0.2222
+} as const;
 
 // ============================================================
 // Scoring Thresholds
 // ============================================================
-
 
 /** Minimum to be scored at all */
 export const SCORING_THRESHOLD = {

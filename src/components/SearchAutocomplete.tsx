@@ -5,13 +5,16 @@ import { useRouter } from "next/navigation";
 import { formatEuros } from "@/lib/utils";
 
 interface SearchResult {
-  type: "entity" | "person";
+  type: "entity" | "person" | "politician";
   identifier: string;
   name: string;
   cif: string | null;
   total_amount: number | null;
   municipality: string | null;
   entity_count: number | null;
+  party: string | null;
+  role: string | null;
+  is_active: boolean | null;
 }
 
 interface SearchAutocompleteProps {
@@ -71,7 +74,9 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
     setOpen(false);
     setQuery("");
     onNavigate?.();
-    if (result.type === "person") {
+    if (result.type === "politician") {
+      router.push(`/politica/representant/${result.identifier}`);
+    } else if (result.type === "person") {
       router.push(`/xarxa/persona/${encodeURIComponent(result.identifier)}`);
     } else {
       router.push(`/entitat/${encodeURIComponent(result.identifier)}`);
@@ -134,7 +139,7 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => results.length > 0 && setOpen(true)}
             onKeyDown={handleKeyDown}
-            placeholder={isHeader ? "Cerca entitats, empreses, persones..." : "Cerca entitats, empreses, persones relacionades..."}
+            placeholder={isHeader ? "Cerca entitats, càrrecs, persones..." : "Cerca entitats, càrrecs públics, persones relacionades..."}
             className={`flex-1 w-full glass-input text-foreground placeholder:text-foreground-subtle ${
               isHeader
                 ? "pl-9 pr-3 py-1.5 text-xs rounded-lg"
@@ -183,7 +188,27 @@ export function SearchAutocomplete({ variant = "default", onNavigate }: SearchAu
                 navigate(result);
               }}
             >
-              {result.type === "person" ? (
+              {result.type === "politician" ? (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1 flex items-center gap-2">
+                    <svg className="w-3.5 h-3.5 text-foreground-subtle shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+                      <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+                    </svg>
+                    <div className="min-w-0">
+                      <p className="text-sm truncate">{result.name}</p>
+                      <p className="text-xs text-foreground-subtle mt-0.5">
+                        {result.role && <span>{result.role}</span>}
+                        {result.role && result.party && " · "}
+                        {result.party && <span>{result.party}</span>}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-[10px] uppercase tracking-wider text-foreground-subtle whitespace-nowrap px-1.5 py-0.5 rounded bg-gray-100">
+                    Política
+                  </span>
+                </div>
+              ) : result.type === "person" ? (
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0 flex-1 flex items-center gap-2">
                     <svg className="w-3.5 h-3.5 text-foreground-subtle shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

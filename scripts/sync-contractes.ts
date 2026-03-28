@@ -79,10 +79,23 @@ function slugify(name: string): string {
 function parseCif(raw: string | undefined): string | null {
   if (!raw || !raw.trim()) return null;
   const trimmed = raw.trim().toUpperCase();
+  // Reject masked/placeholder CIFs (GDPR practice by some organs)
+  if (isMaskedCif(trimmed)) return null;
   if (/^[A-Z]\d{7}[A-Z0-9]$/.test(trimmed)) return trimmed;
   if (/^\d{8}[A-Z]$/.test(trimmed)) return trimmed;
   if (/^[A-Z]{2}\d{5,}$/.test(trimmed)) return trimmed;
   return null;
+}
+
+/** Detect GDPR-masked or placeholder CIFs from SODA contract data */
+function isMaskedCif(cif: string): boolean {
+  // Patterns seen in contractes.cat: *, **, ***, ----, /, etc.
+  if (/^[*\-/.\s]+$/.test(cif)) return true;
+  // "*** XXXX **" pattern (partially masked)
+  if (cif.includes('*')) return true;
+  // Common placeholders
+  if (['DESCONEGUT', 'ESTRANGER', 'VARIOS', 'DIVERSE', 'NO CONSTA'].includes(cif)) return true;
+  return false;
 }
 
 function parseAmount(val: string | undefined): number | null {
@@ -205,28 +218,91 @@ async function fetchSodaPage(offset: number): Promise<SodaContract[]> {
 // Bulk SQL insert logic
 // ============================================================
 
-function upsertEntitiesSQL(records: SodaContract[]): number {
-  const entityMap = new Map<string, { slug: string; name: string }>();
+function upsertEntitiesSQL(records: SodaContract[]): { count: number; cifToSlug: Map<string, string> } {
+  const cifEntities = new Map<string, { slug: string; name: string; cif: string }>();
+  const slugEntities = new Map<string, { slug: string; name: string }>();
 
   for (const record of records) {
     const name = record.denominacio_adjudicatari?.trim();
     if (!name) continue;
 
+    const cif = parseCif(record.identificacio_adjudicatari);
     const slug = slugify(name);
 
-    // Contracts: identity = slug ONLY, never CIF
-    // Contract CIFs are unreliable (GDPR placeholder practice by some organs)
-    if (!entityMap.has(slug)) {
-      entityMap.set(slug, { slug, name });
+    if (cif) {
+      // CIF-first: CIF is the authoritative identity
+      if (!cifEntities.has(cif)) {
+        cifEntities.set(cif, { slug, name, cif });
+      }
+    } else {
+      // No CIF (masked or absent): slug fallback, only if not claimed by CIF
+      if (!slugEntities.has(slug)) {
+        slugEntities.set(slug, { slug, name });
+      }
     }
   }
 
-  const entities = Array.from(entityMap.values());
-  if (entities.length === 0) return 0;
+  // Remove slug entities that share a slug with a CIF entity (CIF wins)
+  for (const cifEntity of cifEntities.values()) {
+    slugEntities.delete(cifEntity.slug);
+  }
 
-  // All entities upserted by slug — no CIF used for entity identity from contracts
-  for (let i = 0; i < entities.length; i += SQL_BATCH) {
-    const chunk = entities.slice(i, i + SQL_BATCH);
+  // Build CIF→slug map for contract slug resolution
+  // First check DB for existing entities with these CIFs (RAISC canonical slugs)
+  const allCifs = Array.from(cifEntities.keys());
+  const cifToSlug = new Map<string, string>();
+
+  for (let i = 0; i < allCifs.length; i += 300) {
+    const chunk = allCifs.slice(i, i + 300);
+    const cifList = chunk.map(c => esc(c)).join(",");
+    const result = runSQL(`SELECT cif, slug FROM entities WHERE cif IN (${cifList});`);
+    for (const line of result.split("\n").filter(l => l.includes("|"))) {
+      const [cif, slug] = line.split("|").map(s => s.trim());
+      if (cif && slug) cifToSlug.set(cif, slug);
+    }
+  }
+
+  // For CIFs not in DB yet, use the slug from this batch
+  for (const [cif, entity] of cifEntities) {
+    if (!cifToSlug.has(cif)) {
+      cifToSlug.set(cif, entity.slug);
+    }
+  }
+
+  let total = 0;
+
+  // Pass 1: CIF entities FIRST (authoritative)
+  const withCif = Array.from(cifEntities.values());
+  for (let i = 0; i < withCif.length; i += SQL_BATCH) {
+    const chunk = withCif.slice(i, i + SQL_BATCH);
+    // Upsert by CIF — preserves existing slug (RAISC canonical)
+    const stmts = chunk.map(e =>
+      `INSERT INTO entities (slug, name, cif) VALUES (${esc(e.slug)}, ${esc(e.name)}, ${esc(e.cif)})
+       ON CONFLICT (cif) WHERE cif IS NOT NULL DO UPDATE SET name = COALESCE(entities.name, EXCLUDED.name)`
+    ).join(";\n");
+    try {
+      runSQLFile(stmts + ";");
+    } catch {
+      // Slug conflict — entity exists with this slug but different CIF
+      // Fall back to individual updates by CIF (keep existing slug)
+      for (const e of chunk) {
+        try {
+          runSQLFile(
+            `UPDATE entities SET name = COALESCE(entities.name, ${esc(e.name)}) WHERE cif = ${esc(e.cif)};
+             INSERT INTO entities (slug, name, cif) VALUES (${esc(e.slug)}, ${esc(e.name)}, ${esc(e.cif)})
+             ON CONFLICT (slug) DO NOTHING
+             ON CONFLICT (cif) WHERE cif IS NOT NULL DO NOTHING;`
+          );
+        } catch { /* entity exists under different slug+cif combo, skip */ }
+      }
+    }
+    total += chunk.length;
+  }
+
+  // Pass 2: No-CIF entities — only create if slug doesn't exist
+  const withoutCif = Array.from(slugEntities.values());
+  for (let i = 0; i < withoutCif.length; i += SQL_BATCH) {
+    const chunk = withoutCif.slice(i, i + SQL_BATCH);
     const values = chunk.map(e =>
       `(${esc(e.slug)}, ${esc(e.name)})`
     ).join(",\n");
@@ -234,12 +310,13 @@ function upsertEntitiesSQL(records: SodaContract[]): number {
     const sql = `
       INSERT INTO entities (slug, name)
       VALUES ${values}
-      ON CONFLICT (slug) DO UPDATE SET name = COALESCE(entities.name, EXCLUDED.name);
+      ON CONFLICT (slug) DO NOTHING;
     `;
     runSQLFile(sql);
+    total += chunk.length;
   }
 
-  return entities.length;
+  return { count: total, cifToSlug };
 }
 
 interface ContractRow {
@@ -247,7 +324,7 @@ interface ContractRow {
   cif: string | null;
   codi_expedient: string | null;
   lot_number: string;
-  amount: number;
+  amount: number | null;
   amount_with_vat: number | null;
   contract_year: number | null;
   contract_date: string | null;
@@ -260,18 +337,25 @@ interface ContractRow {
   publication_url: string | null;
 }
 
-function insertContractsSQL(records: SodaContract[]): { processed: number; skipped: number } {
+function insertContractsSQL(records: SodaContract[], cifToSlug: Map<string, string>): { processed: number; skipped: number } {
   const contracts: ContractRow[] = [];
 
   for (const record of records) {
     const name = record.denominacio_adjudicatari?.trim();
     if (!name) continue;
 
-    const amount = parseAmount(record.import_adjudicacio_sense) || parseAmount(record.import_adjudicacio_amb_iva);
-    if (!amount) continue;
+    // Only use import_adjudicacio_sense (excl. VAT) for the amount column.
+    // Never fall back to import_adjudicacio_amb_iva — mixing VAT-inclusive and
+    // VAT-exclusive amounts in the same column corrupts aggregations and scoring.
+    const amount = parseAmount(record.import_adjudicacio_sense);
+    const amountWithVat = parseAmount(record.import_adjudicacio_amb_iva);
+    if (!amount && !amountWithVat) continue;
 
     const cif = parseCif(record.identificacio_adjudicatari);
     const slug = slugify(name);
+
+    // CIF-first: if entity exists with this CIF, use its canonical slug
+    const canonicalSlug = (cif && cifToSlug.get(cif)) || slug;
 
     // Use fallback dates: adjudicació > formalització > publicació
     const contractDateStr = record.data_adjudicacio_contracte
@@ -279,12 +363,12 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
       || record.data_publicacio_contracte;
 
     contracts.push({
-      entity_slug: slug,
+      entity_slug: canonicalSlug,
       cif,
       codi_expedient: record.codi_expedient || null,
       lot_number: record.numero_lot?.trim() || '',
       amount,
-      amount_with_vat: parseAmount(record.import_adjudicacio_amb_iva),
+      amount_with_vat: amountWithVat,
       contract_year: parseYear(contractDateStr),
       contract_date: parseDate(contractDateStr),
       organ: record.nom_organ || null,
@@ -343,7 +427,8 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
       VALUES ${formatValues(chunk)}
       ON CONFLICT (codi_expedient, cif, lot_number)
       WHERE codi_expedient IS NOT NULL AND cif IS NOT NULL AND cif != ''
-      DO UPDATE SET num_bidders = EXCLUDED.num_bidders;
+      DO UPDATE SET amount = EXCLUDED.amount, amount_with_vat = EXCLUDED.amount_with_vat,
+        num_bidders = EXCLUDED.num_bidders;
     `;
     runSQLFile(sql);
     processed += chunk.length;
@@ -357,7 +442,8 @@ function insertContractsSQL(records: SodaContract[]): { processed: number; skipp
       VALUES ${formatValues(chunk)}
       ON CONFLICT (codi_expedient, entity_slug, lot_number)
       WHERE codi_expedient IS NOT NULL AND (cif IS NULL OR cif = '')
-      DO UPDATE SET num_bidders = EXCLUDED.num_bidders;
+      DO UPDATE SET amount = EXCLUDED.amount, amount_with_vat = EXCLUDED.amount_with_vat,
+        num_bidders = EXCLUDED.num_bidders;
     `;
     runSQLFile(sql);
     processed += chunk.length;
@@ -401,10 +487,12 @@ function aggregateContractStats() {
     UPDATE contracts c SET entity_id = e.id
     FROM entities e WHERE c.cif = e.cif AND c.entity_id IS NULL AND c.cif IS NOT NULL AND c.cif != '';
   `);
-  console.log("  Backfilling entity_id (slug fallback)...");
+  // Slug fallback only for contracts with no CIF — prevents cross-CIF misattribution
+  console.log("  Backfilling entity_id (slug fallback, no-CIF only)...");
   runSQL(`
     UPDATE contracts c SET entity_id = e.id
-    FROM entities e WHERE c.entity_slug = e.slug AND c.entity_id IS NULL;
+    FROM entities e WHERE c.entity_slug = e.slug AND c.entity_id IS NULL
+      AND (c.cif IS NULL OR c.cif = '');
   `);
 
   // Aggregate contract totals per entity (CIF-first, then slug fallback)
@@ -551,12 +639,12 @@ async function main() {
       totalFetched += batch.length;
       console.log(`  Fetched ${batch.length} records (total: ${totalFetched.toLocaleString()})`);
 
-      // Upsert entities via SQL
-      const entityCount = upsertEntitiesSQL(batch);
-      console.log(`  Upserted ${entityCount} entities`);
+      // Upsert entities via SQL (CIF-first)
+      const { count: entityCount, cifToSlug } = upsertEntitiesSQL(batch);
+      console.log(`  Upserted ${entityCount} entities (${cifToSlug.size} CIF-mapped)`);
 
-      // Insert contracts via SQL
-      const { processed, skipped } = insertContractsSQL(batch);
+      // Insert contracts via SQL (using canonical slugs from CIF lookup)
+      const { processed, skipped } = insertContractsSQL(batch, cifToSlug);
       totalProcessed += processed;
       totalSkipped += skipped;
       console.log(`  Inserted ${processed} contracts (dedup skipped: ${skipped})`);

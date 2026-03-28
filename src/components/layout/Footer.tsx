@@ -8,7 +8,7 @@ export function Footer() {
           <div>
             <h3 className="text-sm font-heading mb-2">Menjòmetre</h3>
             <p className="text-foreground-muted leading-relaxed">
-              Observatori independent de subvencions i contractes públics a Catalunya.
+              Observatori independent de la despesa pública a Catalunya.
               Dades obertes, codi obert, zero cookies. La majoria de subvencions són legítimes
               i necessàries — l&apos;objectiu és millorar la transparència i la fiscalització.
             </p>
@@ -22,31 +22,14 @@ export function Footer() {
           <div>
             <h4 className="uppercase tracking-[0.15em] text-foreground-subtle mb-3">Navegació</h4>
             <ul className="space-y-1.5 text-foreground-muted">
-              <li>
-                <Link href="/subvencions" className="hover:text-primary transition-colors">
-                  Subvencions
-                </Link>
-              </li>
-              <li>
-                <Link href="/contractes" className="hover:text-primary transition-colors">
-                  Contractes
-                </Link>
-              </li>
-              <li>
-                <Link href="/metodologia" className="hover:text-primary transition-colors">
-                  Metodologia
-                </Link>
-              </li>
-              <li>
-                <Link href="/suggeriments" className="hover:text-primary transition-colors">
-                  Suggeriments
-                </Link>
-              </li>
-              <li>
-                <Link href="/avis-legal" className="hover:text-primary transition-colors">
-                  Avís legal
-                </Link>
-              </li>
+              <li><Link href="/subvencions" className="hover:text-primary transition-colors">Subvencions</Link></li>
+              <li><Link href="/contractes" className="hover:text-primary transition-colors">Contractes</Link></li>
+              <li><Link href="/pressupostos" className="hover:text-primary transition-colors">Pressupostos</Link></li>
+              <li><Link href="/politica" className="hover:text-primary transition-colors">Política</Link></li>
+              <li><Link href="/xarxa" className="hover:text-primary transition-colors">Xarxa</Link></li>
+              <li><Link href="/metodologia" className="hover:text-primary transition-colors">Metodologia</Link></li>
+              <li><Link href="/suggeriments" className="hover:text-primary transition-colors">Suggeriments</Link></li>
+              <li><Link href="/avis-legal" className="hover:text-primary transition-colors">Avís legal</Link></li>
             </ul>
           </div>
           <div>
@@ -82,56 +65,15 @@ export function Footer() {
             </div>
             <h4 className="uppercase tracking-[0.15em] text-foreground-subtle mb-3 mt-4">Dades obertes</h4>
             <ul className="space-y-1.5 text-foreground-muted">
-              <li>
-                <a
-                  href="https://raisc.cat"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-primary transition-colors"
-                >
-                  Font: RAISC (Registre d&apos;Ajuts i Subvencions de Catalunya)
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Contractaci-p-blica-de-la-Generalitat-de-Cataluny/ybgg-dgi6"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-primary transition-colors"
-                >
-                  Font: Dades Obertes de Catalunya (Contractació Pública)
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://www.infosubvenciones.es/bdnstrans/GE/es/index"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-primary transition-colors"
-                >
-                  Font: BDNS (Base de Datos Nacional de Subvenciones)
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://gitlab.com/menjometre/menjometre"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-primary transition-colors"
-                >
-                  Codi font (GitLab)
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://gitlab.com/menjometre/menjometre-cli"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-primary transition-colors"
-                >
-                  CLI per desenvolupadors
-                </a>
-              </li>
+              <li><a href="https://raisc.cat" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">RAISC — Registre d&apos;Ajuts i Subvencions de Catalunya</a></li>
+              <li><a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Contractaci-p-blica-de-la-Generalitat-de-Cataluny/ybgg-dgi6" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">Dades Obertes de Catalunya — Contractació Pública</a></li>
+              <li><a href="https://analisi.transparenciacatalunya.cat/Sector-P-blic/Execuci-mensual-del-pressupost-de-la-Generalitat-d/ajns-4mi7" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">Dades Obertes de Catalunya — Execució del Pressupost</a></li>
+              <li><a href="https://transparencia.gencat.cat" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">Portal de Transparència de la Generalitat</a></li>
+              <li><a href="https://www.parlament.cat" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">Parlament de Catalunya — Diputats i retribucions</a></li>
+              <li><a href="https://govern.cat/salapremsa/notes-de-premsa/gobierto" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">Gobierto — Alts càrrecs de la Generalitat</a></li>
+              <li><a href="https://economia.gencat.cat/ca/ambits-actuacio/analisi-finances-publiques/balanca-fiscal-catalunya-administracio-central/" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">Dep. d&apos;Economia — Balança Fiscal Catalunya</a></li>
+              <li><a href="https://gitlab.com/menjometre/menjometre" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">Codi font (GitLab)</a></li>
+              <li><a href="https://gitlab.com/menjometre/menjometre-cli" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">CLI per desenvolupadors</a></li>
             </ul>
           </div>
         </div>
@@ -142,18 +84,8 @@ export function Footer() {
             Un score alt reflecteix patrons estadístics de concentració o recurrència — no és un judici de valor sobre cap entitat.
             La inclusió al rànquing és el resultat d&apos;un càlcul automàtic sobre dades obertes.
             L&apos;objectiu del portal és millorar la transparència i la fiscalització de la despesa pública finançada pels contribuents.
-            Les dades provenen del RAISC, BDNS i Dades Obertes de Catalunya, i poden contenir errors, duplicats o omissions.
+            Les dades provenen del RAISC, Portal de Transparència, Parlament de Catalunya, Gobierto i Dades Obertes de Catalunya, i poden contenir errors, duplicats o omissions.
             Consulta l&apos;<Link href="/avis-legal" className="text-foreground-muted hover:text-primary underline underline-offset-2">avís legal complet</Link>.
-          </p>
-        </div>
-        <div className="mt-4 text-xs text-foreground-subtle leading-relaxed">
-          <p>
-            Inspirats en la feina de Gerard Giménez Adsuar amb{" "}
-            <a href="https://contractes.cat" target="_blank" rel="noopener noreferrer" className="text-foreground-muted hover:text-primary underline underline-offset-2">contractes.cat</a>
-            {" "}i{" "}
-            <a href="https://subvencions.cat" target="_blank" rel="noopener noreferrer" className="text-foreground-muted hover:text-primary underline underline-offset-2">subvencions.cat</a>
-            , que han fet accessible la informació pública a tothom.
-            Menjòmetre construeix sobre aquesta base afegint una capa d&apos;anàlisi de patrons.
           </p>
         </div>
       </div>

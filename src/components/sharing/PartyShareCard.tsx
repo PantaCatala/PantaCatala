@@ -108,7 +108,7 @@ export function PartyShareCard({
               className="text-xs sm:text-sm uppercase tracking-[0.1em] mt-1.5"
               style={{ color: "#7A7A85" }}
             >
-              Mediana salari anual
+              Mitjana salari anual
             </p>
           </div>
 

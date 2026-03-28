@@ -87,7 +87,6 @@ async function buildResponse(
     score_total: politician.score_total,
     score_opacitat: politician.score_opacitat,
     score_conflicte: politician.score_conflicte,
-    score_efecte_carrec: politician.score_efecte_carrec,
     score_acumulacio: politician.score_acumulacio,
     score_retribucio: politician.score_retribucio,
     vincles_count: vinclesRes.count ?? 0,

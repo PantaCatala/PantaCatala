@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
+import { checkTelegramGate } from "./lib/telegram-gate";
 
 /**
- * Edge middleware: rate limiting (Upstash Redis).
+ * Edge middleware: Telegram preview gate + rate limiting (Upstash Redis).
  *
  * CSP is handled via static headers in next.config.ts.
  *
@@ -26,6 +27,7 @@ const ROUTE_TIERS: Record<string, string> = {
   "/api/xarxa": "standard",
   "/api/export": "export",
   "/api/feedback": "sensitive",
+  "/api/auth/telegram/callback": "sensitive",
 };
 
 function getTier(pathname: string): string | null {
@@ -83,6 +85,21 @@ function getClientIp(request: NextRequest): string {
 // ---------------------------------------------------------------------------
 
 export async function middleware(request: NextRequest) {
+  const host = request.headers.get("host") ?? "";
+
+  // Block Vercel auto-generated preview URLs — only canonical hostname is gated
+  if (host.endsWith(".vercel.app")) {
+    return new NextResponse("Access via preview.menjometre.cat only", {
+      status: 403,
+    });
+  }
+
+  // Telegram gate — preview host only
+  if (host === "preview.menjometre.cat") {
+    const gateResponse = await checkTelegramGate(request);
+    if (gateResponse) return gateResponse;
+  }
+
   // --- Rate limiting (API routes only) ---
   const tier = getTier(request.nextUrl.pathname);
   if (tier) {
