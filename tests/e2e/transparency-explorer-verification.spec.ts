@@ -167,9 +167,9 @@ test.describe("/subvencions/departament/departament-de-cultura", () => {
     const hasNumbers = /[0-9]{4,}/.test(bodyText);
     console.log(`Dept Cultura — body has numbers: ${hasNumbers}`);
 
-    // The page loads (even if dept doesn't exist in local DB, it shows the H1)
-    // Accept both "departament de cultura" content OR a dept-not-found graceful page
-    // Key check: page must have rendered (has main content, not blank)
+    // The page must show department content (not 404)
+    expect(h1).not.toBe("404");
+    expect(h1?.toLowerCase()).toContain("departament");
     expect(bodyText.length).toBeGreaterThan(200);
 
     const realErrors = consoleErrors.filter(
@@ -195,9 +195,11 @@ test.describe("/subvencions/departament/departament-de-cultura", () => {
 });
 
 // ─────────────────────────────────────────────
-// 3. /entitat/ajuntament-de-barcelona
+// 3. /entitat page (uses ajuntament-de-barcelona — may be slow locally)
 // ─────────────────────────────────────────────
 test.describe("/entitat/ajuntament-de-barcelona", () => {
+  test.setTimeout(120000); // entity page with many grants can be slow locally
+
   test("Explorador link above grants table — href contains /explorer?q=", async ({ page }) => {
     const consoleErrors: string[] = [];
     page.on("console", (msg) => {
@@ -205,7 +207,7 @@ test.describe("/entitat/ajuntament-de-barcelona", () => {
     });
 
     await page.goto("/entitat/ajuntament-de-barcelona", HEAVY_GOTO_OPTS);
-    await page.waitForSelector("h1", { timeout: 30000 });
+    await page.waitForSelector("h1", { timeout: 90000 });
     await shot(page, "08-entitat-barcelona-initial");
 
     // Find all links containing /explorer
@@ -233,7 +235,7 @@ test.describe("/entitat/ajuntament-de-barcelona", () => {
 
   test("has at least 2 Explorador links (grants + contracts)", async ({ page }) => {
     await page.goto("/entitat/ajuntament-de-barcelona", HEAVY_GOTO_OPTS);
-    await page.waitForSelector("h1", { timeout: 30000 });
+    await page.waitForSelector("h1", { timeout: 90000 });
 
     const explorerLinks = page.locator('a[href*="/explorer"]');
     const count = await explorerLinks.count().catch(() => 0);
@@ -244,7 +246,7 @@ test.describe("/entitat/ajuntament-de-barcelona", () => {
 
   test("ScoreBreakdown section exists", async ({ page }) => {
     await page.goto("/entitat/ajuntament-de-barcelona", HEAVY_GOTO_OPTS);
-    await page.waitForSelector("h1", { timeout: 30000 });
+    await page.waitForSelector("h1", { timeout: 90000 });
     await page.waitForTimeout(500);
     await shot(page, "10-entitat-barcelona-score");
 
