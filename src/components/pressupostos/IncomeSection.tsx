@@ -2,7 +2,7 @@
 
 import { formatEuros } from "@/lib/utils";
 import { FISCAL_DEFICIT, CATALAN_GDP } from "./income-constants";
-import type { IncomeRow } from "@/lib/budget-income-data";
+import type { IncomeRow } from "@/lib/pressupostos-data";
 
 interface Props {
   allData: IncomeRow[];

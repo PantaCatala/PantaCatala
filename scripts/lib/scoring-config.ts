@@ -11,10 +11,10 @@
  *                     scope narrowed to G-prefix obligated + voluntary filers
  *   v4 (2026-03-27): Concurrència scoring component added
  *   v5 (2026-03-28): Equal weights across all active components (volume + frequency + dominance
- *                     + concurrència? + accountability?) / number_of_active_components
+ *                     + concurrència + accountability) / number_of_active_components
  *                     Formula: (V + F + D + COALESCE(C,0) + COALESCE(A,0)) / (3 + has_C + has_A)
  *                     Implemented in calculate-scores-sql.ts step 5. MAIN_WEIGHTS below are
- *                     kept for documentation/reference only — the SQL script does not use them.
+ *                     @deprecated and not used by the SQL script.
  */
 
 // ============================================================
@@ -28,16 +28,22 @@ export const SCORING_DATE = "2026-03-28";
 // Final Score Composition (menjometre_score)
 // ============================================================
 
-/** Main component weights — must sum to 1.0 */
+/**
+ * @deprecated v5 uses equal-weight SQL formula in calculate-scores-sql.ts (step 5).
+ * No script currently imports these weights. Kept for historical reference only.
+ */
 export const MAIN_WEIGHTS = {
   volume: 0.40,
   frequency: 0.30,
   dominance: 0.20,
   accountability: 0.10,
-  // concurrencia: TBD — will need redistribution when added
+  // concurrencia added in v4, folded into equal-weight formula in v5
 } as const;
 
-/** When accountability is NULL, redistribute proportionally */
+/**
+ * @deprecated v5 uses equal-weight SQL formula in calculate-scores-sql.ts (step 5).
+ * No script currently imports these weights. Kept for historical reference only.
+ */
 export const MAIN_WEIGHTS_NO_ACCOUNTABILITY = {
   volume: 0.40 / 0.90,      // ≈ 0.4444
   frequency: 0.30 / 0.90,   // ≈ 0.3333

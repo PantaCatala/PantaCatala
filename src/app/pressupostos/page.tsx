@@ -10,7 +10,7 @@ import { YearStepper } from "@/components/pressupostos/YearStepper";
 import { HorizontalBars } from "@/components/pressupostos/HorizontalBars";
 import { IncomeSection } from "@/components/pressupostos/IncomeSection";
 import { EfficiencyScores } from "@/components/pressupostos/EfficiencyScores";
-import { INCOME_DATA } from "@/lib/budget-income-data";
+import { INCOME_DATA } from "@/lib/pressupostos-data";
 import { SANKEY_FLOWS, INTEREST_DATA, DEBT_DATA } from "@/lib/budget-sankey-data";
 import { DEPT_SCORES } from "@/lib/efficiency-scores";
 import { EFFICIENCY_METRICS } from "@/lib/efficiency-data";
