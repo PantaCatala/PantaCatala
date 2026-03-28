@@ -19,6 +19,7 @@ import { ShareButtons } from "@/components/sharing/ShareButtons";
 import { ShareCard } from "@/components/sharing/ShareCard";
 import { FloatingShareButton } from "@/components/sharing/FloatingShareButton";
 import { GrantsSection } from "@/components/entity/GrantsSection";
+import { ScoreBreakdown } from "@/components/entity/ScoreBreakdown";
 import { ContractsSection } from "@/components/entity/ContractsSection";
 import { CreditsSection } from "@/components/entity/CreditsSection";
 import { ConvenisSection } from "@/components/entity/ConvenisSection";
@@ -662,7 +663,17 @@ export default async function EntityPage({ params, searchParams }: Props) {
           </div>
         )}
 
-        {/* 4. ShareButtons — after emotional peak */}
+        {/* 4. Score breakdown — only for scored entities */}
+        {entity.menjometre_score > 0 && (
+          <div className="glass-subtle p-5 glass-in">
+            <h3 className="text-xs uppercase tracking-[0.12em] text-foreground-subtle mb-4">
+              Desglossat del Score
+            </h3>
+            <ScoreBreakdown entity={entity} />
+          </div>
+        )}
+
+        {/* 5. ShareButtons — after emotional peak */}
         <div className="flex items-center gap-3">
           <span className="text-xs text-foreground-subtle uppercase tracking-[0.1em]">Comparteix:</span>
           <ShareButtons url={shareUrl} text={shareText} ogImageUrl={`/api/og?id=${entityIdentifier}`} />
