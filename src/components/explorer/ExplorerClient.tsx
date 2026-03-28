@@ -481,18 +481,32 @@ export function ExplorerClient({
           )}
         </p>
         <div className="flex items-center gap-2">
-          <a
-            href={`/api/export/${tab === "subvencions" ? "grants" : "contracts"}?format=csv${filters.q ? `&q=${encodeURIComponent(filters.q)}` : ""}${filters.department ? `&department=${encodeURIComponent(filters.department)}` : ""}${filters.finalitat ? `&finalitat=${encodeURIComponent(filters.finalitat)}` : ""}${filters.year ? `&year=${filters.year}` : ""}${filters.organ ? `&organ=${encodeURIComponent(filters.organ)}` : ""}${filters.cpv ? `&cpv=${encodeURIComponent(filters.cpv)}` : ""}`}
-            className="glass-pill px-2.5 py-1 text-[10px] uppercase tracking-[0.1em] text-foreground-muted hover:text-foreground transition-colors"
-          >
-            CSV
-          </a>
-          <a
-            href={`/api/export/${tab === "subvencions" ? "grants" : "contracts"}?format=json${filters.q ? `&q=${encodeURIComponent(filters.q)}` : ""}${filters.department ? `&department=${encodeURIComponent(filters.department)}` : ""}${filters.finalitat ? `&finalitat=${encodeURIComponent(filters.finalitat)}` : ""}${filters.year ? `&year=${filters.year}` : ""}${filters.organ ? `&organ=${encodeURIComponent(filters.organ)}` : ""}${filters.cpv ? `&cpv=${encodeURIComponent(filters.cpv)}` : ""}`}
-            className="glass-pill px-2.5 py-1 text-[10px] uppercase tracking-[0.1em] text-foreground-muted hover:text-foreground transition-colors"
-          >
-            JSON
-          </a>
+          {(["csv", "json"] as const).map((fmt) => {
+            const base = tab === "subvencions" ? "grants" : "contracts";
+            const p = new URLSearchParams({ format: fmt });
+            if (filters.q) p.set("q", filters.q);
+            if (tab === "subvencions") {
+              if (filters.department) p.set("department", filters.department);
+              if (filters.finalitat) p.set("finalitat", filters.finalitat);
+            } else {
+              if (filters.organ) p.set("organ", filters.organ);
+              if (filters.cpv) p.set("cpv", filters.cpv);
+              if (filters.procedure) p.set("procedure", filters.procedure);
+              if (filters.type) p.set("type", filters.type);
+            }
+            if (filters.year) p.set("year", filters.year);
+            if (filters.min_amount) p.set("min_amount", filters.min_amount);
+            if (filters.max_amount) p.set("max_amount", filters.max_amount);
+            return (
+              <a
+                key={fmt}
+                href={`/api/export/${base}?${p.toString()}`}
+                className="glass-pill px-2.5 py-1 text-[10px] uppercase tracking-[0.1em] text-foreground-muted hover:text-foreground transition-colors"
+              >
+                {fmt.toUpperCase()}
+              </a>
+            );
+          })}
         </div>
       </div>
 

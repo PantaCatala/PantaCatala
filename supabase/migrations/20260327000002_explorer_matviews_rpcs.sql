@@ -164,7 +164,11 @@ BEGIN
     p_search := NULL;
   END IF;
 
-  v_search_escaped := replace(replace(replace(p_search, '\', '\\'), '%', '\%'), '_', '\_');
+  -- Guard against NULL explicitly (p_search may have been nulled by the length check above)
+  v_search_escaped := CASE
+    WHEN p_search IS NULL THEN NULL
+    ELSE replace(replace(replace(p_search, '\', '\\'), '%', '\%'), '_', '\_')
+  END;
 
   RETURN QUERY
   SELECT

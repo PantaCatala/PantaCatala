@@ -25,6 +25,18 @@ export async function GET(request: NextRequest) {
   const department = sp.get("department") || null;
   const finalitat = sp.get("finalitat") || null;
   const year = sp.get("year") ? parseInt(sp.get("year")!) : null;
+  const minAmount = sp.get("min_amount") ? parseFloat(sp.get("min_amount")!) : null;
+  const maxAmount = sp.get("max_amount") ? parseFloat(sp.get("max_amount")!) : null;
+
+  if (year !== null && (isNaN(year) || year < 1900 || year > 2100)) {
+    return Response.json({ error: "Invalid year parameter" }, { status: 400 });
+  }
+  if (minAmount !== null && (isNaN(minAmount) || minAmount < 0)) {
+    return Response.json({ error: "Invalid min_amount parameter" }, { status: 400 });
+  }
+  if (maxAmount !== null && (isNaN(maxAmount) || maxAmount < 0)) {
+    return Response.json({ error: "Invalid max_amount parameter" }, { status: 400 });
+  }
 
   const supabase = createServerClient();
   const rows: Record<string, unknown>[] = [];
@@ -37,8 +49,8 @@ export async function GET(request: NextRequest) {
       p_department: department,
       p_finalitat: finalitat,
       p_year: year,
-      p_min_amount: null,
-      p_max_amount: null,
+      p_min_amount: minAmount,
+      p_max_amount: maxAmount,
       p_cursor_year: cursorYear,
       p_cursor_id: cursorId,
       p_limit: BATCH_SIZE,

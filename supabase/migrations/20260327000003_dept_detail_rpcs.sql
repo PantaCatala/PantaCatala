@@ -8,7 +8,9 @@
 -- ─────────────────────────────────────────────────────────────────────────────
 CREATE OR REPLACE FUNCTION public.slugify_department(input TEXT)
 RETURNS TEXT
-LANGUAGE sql IMMUTABLE STRICT SECURITY DEFINER
+-- ⚠️  STABLE (not IMMUTABLE): unaccent() is STABLE in Postgres.
+-- Using IMMUTABLE would cause incorrect query plan caching (see slugify_organ for same pattern).
+LANGUAGE sql STABLE STRICT SECURITY DEFINER
 SET search_path = ''
 AS $$
   SELECT lower(
