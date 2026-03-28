@@ -202,7 +202,7 @@ export default function PeerComparison({
         <div className="bg-foreground/[0.03] rounded-lg p-3 mt-4 text-xs text-foreground-subtle leading-relaxed">
           El grup de referencia ({pluralGroup}) s&apos;utilitza per comparar entre iguals.
           El percentil indica el % de parells amb puntuacio inferior. Un percentil alt no
-          implica cap irregularitat — indica que el patro estadistic destaca respecte els parells.
+          implica cap valoració — indica que el patro estadistic destaca respecte els parells.
         </div>
       </div>
     </div>

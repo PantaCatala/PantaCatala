@@ -54,6 +54,8 @@ export const metadata: Metadata = {
   },
 };
 
+const IS_PREVIEW = process.env.NEXT_PUBLIC_APP_URL?.includes("preview");
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -64,6 +66,12 @@ export default function RootLayout({
       <body
         className={`${fraunces.variable} ${outfit.variable} ${jetbrainsMono.variable} antialiased min-h-screen`}
       >
+        {IS_PREVIEW && (
+          <div className="sticky top-0 z-50 w-full bg-amber-400 text-amber-950 text-xs text-center py-1.5 px-4 leading-snug">
+            <span className="font-semibold">BETA · Accés restringit.</span>{" "}
+            Versió en proves per detectar errades i implementar millores. El contingut pot ser incomplet o inexacte.
+          </div>
+        )}
         {children}
         <Analytics />
       </body>

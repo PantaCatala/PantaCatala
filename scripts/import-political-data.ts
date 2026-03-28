@@ -106,6 +106,18 @@ function loadJSON(filename: string): any {
 }
 
 /**
+ * Strip Catalan parliamentary honorific prefixes from deputy names.
+ * e.g. "I. Sr. Eugeni Villalbí i Godes" → "Eugeni Villalbí i Godes"
+ */
+function stripHonorifics(name: string): string {
+  return name
+    .replace(/^(M\.\s*H\.|H\.|Il·lm[a]?\.|Excm\.)\s*/i, "")
+    .replace(/^Sr[a]?\.\s*/i, "")
+    .replace(/^I\.\s*Sr[a]?\.\s*/i, "")
+    .trim();
+}
+
+/**
  * Parse "COGNOMS,NOM" format from retribucions into "NOM COGNOMS".
  */
 function parseRetribucionsName(cognomsNom: string): string {
@@ -129,7 +141,7 @@ function buildActivitatsName(row: any): string {
 }
 
 // Import party resolution helpers
-import { getPartyFromDepartment } from "../src/lib/political/govern-party-mapping";
+import { getAppointingParty } from "../src/lib/political/govern-department-party-history";
 import { isPublicCompany } from "../src/lib/political/public-companies";
 import { getPeerGroup } from "../src/lib/political/party-entity-mapping";
 
@@ -327,7 +339,7 @@ function buildPartyLookup(): Map<string, string> {
     let added = 0;
     for (const row of activitats) {
       const dept = row.departament;
-      const party = getPartyFromDepartment(dept);
+      const party = getAppointingParty(dept, new Date().toISOString().slice(0, 10));
       if (!party) continue;
       const nameNorm = normalizeName(buildActivitatsName(row));
       // Only set if we don't have a more authoritative source
@@ -395,12 +407,12 @@ function step1_importPoliticians(): void {
       const appointmentDate = sqlDate(row.inici_periode);
       // Resolve party: first from lookup (name-based), then from department mapping
       let party = partyLookup.get(nameNorm) || null;
-      if (!party) party = getPartyFromDepartment(row.departament);
+      if (!party) party = getAppointingParty(row.departament, row.inici_periode || new Date().toISOString().slice(0, 10));
       if (!party) party = 'NA';
       const peerGroup = getPeerGroup(row.denominacio_lloc, source);
 
       sqlStatements.push(
-        `INSERT INTO politicians (name, name_normalized, source, department, position, salary_eur, sex, appointment_date, party, peer_group) VALUES (${sqlStr(rawName)}, ${sqlStr(nameNorm)}, ${sqlStr(source)}, ${sqlStr(row.departament)}, ${sqlStr(row.denominacio_lloc)}, ${sqlNum(salary)}, ${sqlStr(sex)}, ${appointmentDate}, ${sqlStr(party)}, ${sqlStr(peerGroup)}) ON CONFLICT (name_normalized, source) DO UPDATE SET department = EXCLUDED.department, position = EXCLUDED.position, salary_eur = EXCLUDED.salary_eur, sex = EXCLUDED.sex, appointment_date = EXCLUDED.appointment_date, party = EXCLUDED.party, peer_group = EXCLUDED.peer_group, updated_at = NOW();`
+        `INSERT INTO politicians (name, name_normalized, source, department, position, salary_eur, sex, appointment_date, party, peer_group) VALUES (${sqlStr(rawName)}, ${sqlStr(nameNorm)}, ${sqlStr(source)}, ${sqlStr(row.departament)}, ${sqlStr(row.denominacio_lloc)}, ${sqlNum(salary)}, ${sqlStr(sex)}, ${appointmentDate}, ${sqlStr(party)}, ${sqlStr(peerGroup)}) ON CONFLICT ON CONSTRAINT idx_politicians_name_unique DO UPDATE SET department = EXCLUDED.department, position = EXCLUDED.position, salary_eur = EXCLUDED.salary_eur, sex = EXCLUDED.sex, appointment_date = EXCLUDED.appointment_date, party = EXCLUDED.party, peer_group = EXCLUDED.peer_group, updated_at = NOW();`
       );
     }
   }
@@ -429,7 +441,7 @@ function step1_importPoliticians(): void {
       const peerGroup = getPeerGroup(row.carrec, source);
 
       sqlStatements.push(
-        `INSERT INTO politicians (name, name_normalized, source, department, position, appointment_date, cessation_date, party, peer_group) VALUES (${sqlStr(rawName)}, ${sqlStr(nameNorm)}, ${sqlStr(source)}, ${sqlStr(row.departament)}, ${sqlStr(row.carrec)}, ${appointmentDate}, ${cessationDate}, ${sqlStr(party)}, ${sqlStr(peerGroup)}) ON CONFLICT (name_normalized, source) DO UPDATE SET department = EXCLUDED.department, position = EXCLUDED.position, appointment_date = EXCLUDED.appointment_date, cessation_date = EXCLUDED.cessation_date, party = EXCLUDED.party, peer_group = EXCLUDED.peer_group, updated_at = NOW();`
+        `INSERT INTO politicians (name, name_normalized, source, department, position, appointment_date, cessation_date, party, peer_group) VALUES (${sqlStr(rawName)}, ${sqlStr(nameNorm)}, ${sqlStr(source)}, ${sqlStr(row.departament)}, ${sqlStr(row.carrec)}, ${appointmentDate}, ${cessationDate}, ${sqlStr(party)}, ${sqlStr(peerGroup)}) ON CONFLICT ON CONSTRAINT idx_politicians_name_unique DO UPDATE SET department = EXCLUDED.department, position = EXCLUDED.position, appointment_date = EXCLUDED.appointment_date, cessation_date = EXCLUDED.cessation_date, party = EXCLUDED.party, peer_group = EXCLUDED.peer_group, updated_at = NOW();`
       );
     }
   }
@@ -447,9 +459,32 @@ function step1_importPoliticians(): void {
       const peerGroup = 'Diputat';
 
       sqlStatements.push(
-        `INSERT INTO politicians (name, name_normalized, source, deputy_code, party, peer_group) VALUES (${sqlStr(rawName)}, ${sqlStr(nameNorm)}, ${sqlStr(source)}, ${sqlNum(deputy.code)}, ${sqlStr(party)}, ${sqlStr(peerGroup)}) ON CONFLICT (name_normalized, source) DO UPDATE SET deputy_code = EXCLUDED.deputy_code, party = EXCLUDED.party, peer_group = EXCLUDED.peer_group, updated_at = NOW();`
+        `INSERT INTO politicians (name, name_normalized, source, deputy_code, party, peer_group, slug) VALUES (${sqlStr(rawName)}, ${sqlStr(nameNorm)}, ${sqlStr(source)}, ${sqlNum(deputy.code)}, ${sqlStr(party)}, ${sqlStr(peerGroup)}, lower(replace(${sqlStr(nameNorm)}, ' ', '-'))) ON CONFLICT ON CONSTRAINT idx_politicians_name_unique DO UPDATE SET deputy_code = EXCLUDED.deputy_code, party = EXCLUDED.party, peer_group = EXCLUDED.peer_group, slug = COALESCE(politicians.slug, EXCLUDED.slug), updated_at = NOW();`
       );
     }
+  }
+
+  // --- 1c-hist. Historical Parlament deputies (previous legislatures) ---
+  const historicalGroups = loadJSON("parlament_historical_groups.json");
+  if (historicalGroups && Array.isArray(historicalGroups)) {
+    let histAdded = 0;
+    for (const group of historicalGroups) {
+      for (const dep of group.deputies || []) {
+        if (!dep.name) continue;
+        const rawName = stripHonorifics(dep.name);
+        const nameNorm = normalizeName(rawName);
+        const source = "parlament";
+        // Only add deputies not already covered by current legislature
+        if (seen.has(nameNorm)) continue;
+        const party = dep.party && dep.party !== 'NA' ? dep.party : partyLookup.get(nameNorm) || 'NA';
+        seen.set(nameNorm + "|parlament-hist", { source, hasSalary: false });
+        sqlStatements.push(
+          `INSERT INTO politicians (name, name_normalized, source, deputy_code, party, peer_group, slug) VALUES (${sqlStr(rawName)}, ${sqlStr(nameNorm)}, 'parlament', ${sqlNum(dep.code)}, ${sqlStr(party)}, 'Diputat', lower(replace(${sqlStr(nameNorm)}, ' ', '-'))) ON CONFLICT ON CONSTRAINT idx_politicians_name_unique DO UPDATE SET deputy_code = COALESCE(politicians.deputy_code, EXCLUDED.deputy_code), party = COALESCE(NULLIF(politicians.party, 'NA'), EXCLUDED.party), slug = COALESCE(politicians.slug, EXCLUDED.slug), updated_at = NOW();`
+        );
+        histAdded++;
+      }
+    }
+    console.log(`  Historical Parlament: ${histAdded} deputies from previous legislatures.`);
   }
 
   // --- 1d. Gobierto Direcció Pública (authoritative dates 2018-2028) ---
@@ -497,7 +532,7 @@ function step1_importPoliticians(): void {
       seen.set(nameNorm + "|gobierto", { source, hasSalary: false });
 
       sqlStatements.push(
-        `INSERT INTO politicians (name, name_normalized, source, department, position, appointment_date, cessation_date, party, peer_group) VALUES (${sqlStr(rawName)}, ${sqlStr(nameNorm)}, ${sqlStr(source)}, ${sqlStr(department)}, ${sqlStr(positionName)}, ${appointmentDate}, ${cessationDate}, ${sqlStr(party)}, ${sqlStr(peerGroup)}) ON CONFLICT (name_normalized, source) DO UPDATE SET department = EXCLUDED.department, position = EXCLUDED.position, appointment_date = EXCLUDED.appointment_date, cessation_date = EXCLUDED.cessation_date, party = EXCLUDED.party, peer_group = EXCLUDED.peer_group, updated_at = NOW();`
+        `INSERT INTO politicians (name, name_normalized, source, department, position, appointment_date, cessation_date, party, peer_group) VALUES (${sqlStr(rawName)}, ${sqlStr(nameNorm)}, ${sqlStr(source)}, ${sqlStr(department)}, ${sqlStr(positionName)}, ${appointmentDate}, ${cessationDate}, ${sqlStr(party)}, ${sqlStr(peerGroup)}) ON CONFLICT ON CONSTRAINT idx_politicians_name_unique DO UPDATE SET department = EXCLUDED.department, position = EXCLUDED.position, appointment_date = EXCLUDED.appointment_date, cessation_date = EXCLUDED.cessation_date, party = EXCLUDED.party, peer_group = EXCLUDED.peer_group, updated_at = NOW();`
       );
       gobAdded++;
     }
@@ -543,7 +578,7 @@ function step1_importPoliticians(): void {
       seen.set(nameNorm + "|wikipedia", { source, hasSalary: false });
 
       sqlStatements.push(
-        `INSERT INTO politicians (name, name_normalized, source, department, position, appointment_date, cessation_date, party, peer_group) VALUES (${sqlStr(rawName)}, ${sqlStr(nameNorm)}, ${sqlStr(source)}, ${sqlStr(department)}, ${sqlStr(position)}, ${appointmentDate}, ${cessationDate}, ${sqlStr(party)}, ${sqlStr(peerGroup)}) ON CONFLICT (name_normalized, source) DO UPDATE SET department = EXCLUDED.department, position = EXCLUDED.position, appointment_date = EXCLUDED.appointment_date, cessation_date = EXCLUDED.cessation_date, party = EXCLUDED.party, peer_group = EXCLUDED.peer_group, updated_at = NOW();`
+        `INSERT INTO politicians (name, name_normalized, source, department, position, appointment_date, cessation_date, party, peer_group) VALUES (${sqlStr(rawName)}, ${sqlStr(nameNorm)}, ${sqlStr(source)}, ${sqlStr(department)}, ${sqlStr(position)}, ${appointmentDate}, ${cessationDate}, ${sqlStr(party)}, ${sqlStr(peerGroup)}) ON CONFLICT ON CONSTRAINT idx_politicians_name_unique DO UPDATE SET department = EXCLUDED.department, position = EXCLUDED.position, appointment_date = EXCLUDED.appointment_date, cessation_date = EXCLUDED.cessation_date, party = EXCLUDED.party, peer_group = EXCLUDED.peer_group, updated_at = NOW();`
       );
       wikiAdded++;
     }
@@ -1075,9 +1110,61 @@ function main(): void {
   if (!ONLY_STEP || ONLY_STEP === 2) step2_importDeclarations();
   if (!ONLY_STEP || ONLY_STEP === 3) step3_importConflicts();
   if (!ONLY_STEP || ONLY_STEP === 4) step4_computeEfecteCarrec();
+  if (!ONLY_STEP || ONLY_STEP === 5) step5_linkPersons();
 
   const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
   console.log(`\n=== Done in ${elapsed}s ===`);
+}
+
+// ---------------------------------------------------------------------------
+// Step 5: Link politicians to persons identity hub
+// ---------------------------------------------------------------------------
+function step5_linkPersons(): void {
+  console.log("\n=== Step 5: Link Politicians → Persons ===\n");
+
+  // Step 5a: Link politicians to existing persons
+  const linked = runSQL(`
+    UPDATE politicians pol
+    SET person_id = p.id, updated_at = NOW()
+    FROM persons p
+    WHERE pol.name_normalized = p.name_normalized
+      AND pol.person_id IS NULL;
+  `);
+  const linkedCount = linked.match(/UPDATE (\d+)/)?.[1] ?? "?";
+  console.log(`  Linked to existing persons: ${linkedCount}`);
+
+  // Step 5b: Create persons rows for unmatched politicians
+  const created = runSQL(`
+    INSERT INTO persons (name_normalized, name_display)
+    SELECT DISTINCT ON (pol.name_normalized) pol.name_normalized, pol.name
+    FROM politicians pol
+    WHERE pol.person_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM persons p WHERE p.name_normalized = pol.name_normalized)
+    ON CONFLICT (name_normalized) DO NOTHING;
+  `);
+  const createdCount = created.match(/INSERT 0 (\d+)/)?.[1] ?? "0";
+  console.log(`  Created new persons: ${createdCount}`);
+
+  // Step 5c: Link newly created persons
+  const relinked = runSQL(`
+    UPDATE politicians pol
+    SET person_id = p.id, updated_at = NOW()
+    FROM persons p
+    WHERE pol.name_normalized = p.name_normalized
+      AND pol.person_id IS NULL;
+  `);
+  const relinkedCount = relinked.match(/UPDATE (\d+)/)?.[1] ?? "0";
+  console.log(`  Linked newly created: ${relinkedCount}`);
+
+  // Verify
+  const total = runSQL(
+    "SELECT COUNT(*) FROM politicians WHERE person_id IS NULL;"
+  ).trim();
+  if (total !== "0") {
+    console.warn(`  WARNING: ${total} politicians still unlinked!`);
+  } else {
+    console.log("  All politicians linked to persons.");
+  }
 }
 
 main();

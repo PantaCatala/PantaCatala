@@ -24,6 +24,7 @@ const SOURCE_PRIORITY: Record<string, number> = {
   activitats: 2,
   gobierto: 2,
   diputacio_bcn: 1,
+  electes_locals: 1,
   wikidata: 1,
   wikipedia: 0,
 };

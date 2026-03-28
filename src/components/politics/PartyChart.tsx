@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatEurosChart } from "@/lib/utils";
+import { PARTY_COLORS } from "@/lib/political/party-colors";
 
 interface PartyData {
   party: string;
@@ -15,191 +16,243 @@ interface Props {
   parties: PartyData[];
 }
 
-/** Canonical party brand colors (from logo dominant hues) */
-const PARTY_COLORS: Record<string, string> = {
-  PSC: "#E30613",
-  ERC: "#FFB81C",
-  Junts: "#00B4AA",
-  PP: "#1D4F91",
-  VOX: "#63BE21",
-  Comuns: "#8B2F8B",
-  CUP: "#FFD700",
-  Cs: "#EB6109",
-  CM: "#6B7280",
-  CiU: "#002E6D",
-  CDC: "#002E6D",
-  JxCat: "#00A6B6",
-  JxSí: "#FFB81C",
-  PDeCAT: "#00496E",
-};
-
-type Metric = "massa" | "carrecs";
 
 function formatCompact(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(0)}K`;
-  return String(n);
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M €`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(0)}K €`;
+  return `${n} €`;
 }
 
-export function PartyChart({ parties }: Props) {
-  const [metric, setMetric] = useState<Metric>("massa");
+interface DonutProps {
+  title: string;
+  data: { party: string; value: number }[];
+  formatValue: (n: number) => string;
+  total: string;
+  totalLabel: string;
+}
 
-  // Only active parties
-  const active = parties.filter((p) => p.active_count > 0);
-  if (active.length === 0) return null;
+function DonutChart({ title, data, formatValue, total, totalLabel }: DonutProps) {
+  const [hovered, setHovered] = useState<string | null>(null);
+  const size = 240;
+  const cx = size / 2;
+  const cy = size / 2;
+  const outerR = 100;
+  const innerR = 62;
+  const totalValue = data.reduce((s, d) => s + d.value, 0);
 
-  // Sort by selected metric
-  const sorted = [...active].sort((a, b) =>
-    metric === "massa"
-      ? b.total_salary_mass - a.total_salary_mass
-      : b.active_count - a.active_count
-  );
+  // Build arc segments
+  const segments: { party: string; color: string; startAngle: number; endAngle: number; pct: number; value: number }[] = [];
+  let currentAngle = -Math.PI / 2; // start at top
 
-  const getValue = (p: PartyData) =>
-    metric === "massa" ? p.total_salary_mass : p.active_count;
+  for (const d of data) {
+    const pct = totalValue > 0 ? d.value / totalValue : 0;
+    const sweep = pct * Math.PI * 2;
+    segments.push({
+      party: d.party,
+      color: PARTY_COLORS[d.party] || "#6B7280",
+      startAngle: currentAngle,
+      endAngle: currentAngle + sweep,
+      pct,
+      value: d.value,
+    });
+    currentAngle += sweep;
+  }
 
-  const maxValue = Math.max(...sorted.map(getValue));
-  const barCount = sorted.length;
+  function arcPath(startAngle: number, endAngle: number, r1: number, r2: number): string {
+    // Clamp sweep to avoid full-circle rendering issues
+    const sweep = endAngle - startAngle;
+    const large = sweep > Math.PI ? 1 : 0;
 
-  // SVG dimensions
-  const svgWidth = 700;
-  const svgHeight = 300;
-  const paddingLeft = 10;
-  const paddingRight = 10;
-  const paddingTop = 30;
-  const paddingBottom = 55;
-  const chartWidth = svgWidth - paddingLeft - paddingRight;
-  const chartHeight = svgHeight - paddingTop - paddingBottom;
-  const barGap = Math.max(8, chartWidth / barCount * 0.25);
-  const barWidth = (chartWidth - barGap * (barCount + 1)) / barCount;
+    const x1 = cx + r2 * Math.cos(startAngle);
+    const y1 = cy + r2 * Math.sin(startAngle);
+    const x2 = cx + r2 * Math.cos(endAngle);
+    const y2 = cy + r2 * Math.sin(endAngle);
+    const x3 = cx + r1 * Math.cos(endAngle);
+    const y3 = cy + r1 * Math.sin(endAngle);
+    const x4 = cx + r1 * Math.cos(startAngle);
+    const y4 = cy + r1 * Math.sin(startAngle);
+
+    return [
+      `M ${x1} ${y1}`,
+      `A ${r2} ${r2} 0 ${large} 1 ${x2} ${y2}`,
+      `L ${x3} ${y3}`,
+      `A ${r1} ${r1} 0 ${large} 0 ${x4} ${y4}`,
+      "Z",
+    ].join(" ");
+  }
+
+  // Only show legend for top 6 + "Altres"
+  // Show all parties individually (current legislature has only 8)
+  const legendItems = data;
+  const othersValue = 0;
 
   return (
-    <div>
-      <div className="flex items-center justify-end mb-3">
-        <div className="flex gap-1">
-          <button
-            onClick={() => setMetric("massa")}
-            className={`px-2.5 py-1 text-[11px] rounded transition-colors cursor-pointer ${
-              metric === "massa"
-                ? "bg-foreground/10 text-foreground font-medium"
-                : "text-foreground-muted hover:bg-foreground/5"
-            }`}
-          >
-            Massa salarial
-          </button>
-          <button
-            onClick={() => setMetric("carrecs")}
-            className={`px-2.5 py-1 text-[11px] rounded transition-colors cursor-pointer ${
-              metric === "carrecs"
-                ? "bg-foreground/10 text-foreground font-medium"
-                : "text-foreground-muted hover:bg-foreground/5"
-            }`}
-          >
-            Càrrecs actius
-          </button>
-        </div>
-      </div>
-      <svg
-        viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-        className="w-full h-auto"
-        role="img"
-        aria-label="Distribució per partit"
-      >
-        {/* Gradient definitions per party */}
-        <defs>
-          {sorted.map((p) => {
-            const color = PARTY_COLORS[p.party] || "#6B7280";
+    <div className="flex-1 min-w-0">
+      <p className="text-xs uppercase tracking-[0.08em] text-foreground-muted mb-4 text-center">
+        {title}
+      </p>
+      <div className="flex flex-col items-center">
+        <svg
+          viewBox={`0 0 ${size} ${size}`}
+          className="w-full max-w-[300px] h-auto"
+          role="img"
+          aria-label={title}
+        >
+          {segments.map((seg) => {
+            if (seg.pct < 0.003) return null; // skip tiny slices
+            const isHovered = hovered === seg.party;
+            const gap = 0.008;
+            const start = seg.startAngle + gap;
+            const end = seg.endAngle - gap;
+            if (end <= start) return null;
             return (
-              <linearGradient
-                key={`grad-${p.party}`}
-                id={`partyGrad-${p.party}`}
-                x1="0"
-                y1="1"
-                x2="0"
-                y2="0"
-              >
-                <stop offset="0%" stopColor={color} stopOpacity="0.3" />
-                <stop offset="100%" stopColor={color} stopOpacity="0.85" />
-              </linearGradient>
+              <path
+                key={seg.party}
+                d={arcPath(start, end, innerR, isHovered ? outerR + 6 : outerR)}
+                fill={seg.color}
+                opacity={hovered && !isHovered ? 0.3 : 0.85}
+                className="transition-all duration-150 cursor-pointer"
+                onMouseEnter={() => setHovered(seg.party)}
+                onMouseLeave={() => setHovered(null)}
+              />
             );
           })}
-        </defs>
+          {/* Center text — shows hovered party or totals */}
+          {hovered ? (() => {
+            const seg = segments.find(s => s.party === hovered);
+            return seg ? (
+              <>
+                <text x={cx} y={cy - 8} textAnchor="middle" className="fill-foreground"
+                  style={{ fontSize: "13px", fontWeight: 700, fontFamily: "var(--font-heading, serif)" }}>
+                  {seg.party}
+                </text>
+                <text x={cx} y={cy + 10} textAnchor="middle" className="fill-foreground"
+                  style={{ fontSize: "14px", fontWeight: 700, fontFamily: "var(--font-heading, serif)" }}>
+                  {formatValue(seg.value)}
+                </text>
+                <text x={cx} y={cy + 24} textAnchor="middle" className="fill-foreground-muted"
+                  style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                  {(seg.pct * 100).toFixed(0)}%
+                </text>
+              </>
+            ) : null;
+          })() : (
+            <>
+              <text x={cx} y={cy - 6} textAnchor="middle" className="fill-foreground"
+                style={{ fontSize: "20px", fontWeight: 700, fontFamily: "var(--font-heading, serif)" }}>
+                {total}
+              </text>
+              <text x={cx} y={cy + 12} textAnchor="middle" className="fill-foreground-muted"
+                style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                {totalLabel}
+              </text>
+            </>
+          )}
+        </svg>
 
-        {/* Bars */}
-        {sorted.map((p, i) => {
-          const value = getValue(p);
-          const barHeight =
-            maxValue > 0 ? (value / maxValue) * chartHeight : 0;
-          const x = paddingLeft + barGap + i * (barWidth + barGap);
-          const yBase = paddingTop + chartHeight;
-
-          return (
-            <g key={p.party}>
-              <rect
-                x={x}
-                y={yBase - barHeight}
-                width={barWidth}
-                height={Math.max(barHeight, 2)}
-                fill={`url(#partyGrad-${p.party})`}
-                rx={3}
+        {/* Legend */}
+        <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 mt-4 w-full max-w-[260px]">
+          {legendItems.map((d) => (
+            <div
+              key={d.party}
+              className={`flex items-center gap-1.5 min-w-0 px-1.5 py-1 rounded cursor-pointer transition-colors ${hovered === d.party ? "bg-foreground/[0.06]" : ""}`}
+              onMouseEnter={() => setHovered(d.party)}
+              onMouseLeave={() => setHovered(null)}
+            >
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: PARTY_COLORS[d.party] || "#6B7280" }}
               />
-              {/* Value label above bar */}
-              <text
-                x={x + barWidth / 2}
-                y={yBase - barHeight - 6}
-                textAnchor="middle"
-                className="fill-foreground-muted"
-                style={{
-                  fontSize: "11px",
-                  fontFamily: "var(--font-mono, monospace)",
-                }}
-              >
-                {formatCompact(value)}
-              </text>
-              {/* Party label */}
-              <text
-                x={x + barWidth / 2}
-                y={paddingTop + chartHeight + 16}
-                textAnchor="middle"
-                className="fill-foreground-subtle"
-                style={{
-                  fontSize: barCount > 10 ? "10px" : "12px",
-                  fontWeight: 600,
-                }}
-              >
-                {p.party}
-              </text>
-              {/* Secondary stat below */}
-              <text
-                x={x + barWidth / 2}
-                y={paddingTop + chartHeight + 30}
-                textAnchor="middle"
-                className="fill-foreground-subtle"
-                style={{
-                  fontSize: "8px",
-                  fontFamily: "var(--font-mono, monospace)",
-                }}
-              >
-                {metric === "massa"
-                  ? `${p.active_count} càrrecs`
-                  : formatCompact(p.total_salary_mass)}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* Baseline */}
-        <line
-          x1={paddingLeft}
-          y1={paddingTop + chartHeight}
-          x2={svgWidth - paddingRight}
-          y2={paddingTop + chartHeight}
-          stroke="rgba(0,0,0,0.08)"
-          strokeWidth={1}
-        />
-      </svg>
+              <span className={`text-[11px] truncate transition-colors ${hovered === d.party ? "text-foreground font-medium" : "text-foreground-subtle"}`}>
+                {d.party}
+              </span>
+              <span className="text-[10px] text-foreground-muted ml-auto tabular-nums shrink-0">
+                {(totalValue > 0 ? (d.value / totalValue) * 100 : 0).toFixed(0)}%
+              </span>
+            </div>
+          ))}
+          {othersValue > 0 && (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="w-2.5 h-2.5 rounded-full shrink-0 bg-foreground/20" />
+              <span className="text-[11px] text-foreground-subtle">Altres</span>
+              <span className="text-[10px] text-foreground-muted ml-auto tabular-nums shrink-0">
+                {(totalValue > 0 ? (othersValue / totalValue) * 100 : 0).toFixed(0)}%
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
 
-export { PARTY_COLORS };
+export function PartyChart({ parties }: Props) {
+  // Only current-legislature parties (active_count >= 2 filters out historical 1-member remnants)
+  const active = parties.filter((p) => p.active_count >= 2);
+  if (active.length === 0) return null;
+
+  const bySalary = [...active].sort((a, b) => b.total_salary_mass - a.total_salary_mass);
+  const byCount = [...active].sort((a, b) => b.active_count - a.active_count);
+
+  const totalSalary = active.reduce((s, p) => s + p.total_salary_mass, 0);
+  const totalCarrecs = active.reduce((s, p) => s + p.active_count, 0);
+
+  // Compute overall median salary from all parties with salary data
+  const salaries = active.filter((p) => p.median_salary > 0).map((p) => p.median_salary);
+  const sortedSalaries = [...salaries].sort((a, b) => a - b);
+  const overallMedian = sortedSalaries.length > 0
+    ? sortedSalaries[Math.floor(sortedSalaries.length / 2)]
+    : 0;
+
+  // Average years across active parties (weighted by active_count)
+  const totalPoliticians = active.reduce((s, p) => s + p.politician_count, 0);
+
+  return (
+    <div>
+      <div className="flex flex-col sm:flex-row gap-6 sm:gap-10">
+        <DonutChart
+          title="Nòmina per partit"
+          data={bySalary.map((p) => ({ party: p.party, value: p.total_salary_mass }))}
+          formatValue={formatCompact}
+          total={formatCompact(totalSalary)}
+          totalLabel="total documentat"
+        />
+        <DonutChart
+          title="Càrrecs retribuïts per partit"
+          data={byCount.map((p) => ({ party: p.party, value: p.active_count }))}
+          formatValue={(n) => `${n}`}
+          total={String(totalCarrecs)}
+          totalLabel="càrrecs retribuïts"
+        />
+      </div>
+
+      {/* Summary stat boxes */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
+        <div className="bg-foreground/[0.03] rounded-lg p-3 text-center">
+          <p className="text-lg font-heading font-bold tabular-nums">{formatCompact(totalSalary)}</p>
+          <p className="text-[10px] uppercase tracking-[0.06em] text-foreground-muted mt-0.5">Nòmina pública agregada</p>
+        </div>
+        <div className="bg-foreground/[0.03] rounded-lg p-3 text-center">
+          <p className="text-lg font-heading font-bold tabular-nums">{totalCarrecs}</p>
+          <p className="text-[10px] uppercase tracking-[0.06em] text-foreground-muted mt-0.5">Càrrecs amb retribució documentada</p>
+        </div>
+        <div className="bg-foreground/[0.03] rounded-lg p-3 text-center">
+          <p className="text-lg font-heading font-bold tabular-nums">{overallMedian > 0 ? formatCompact(overallMedian) : "—"}</p>
+          <p className="text-[10px] uppercase tracking-[0.06em] text-foreground-muted mt-0.5">Promig retribució anual</p>
+        </div>
+        <div className="bg-foreground/[0.03] rounded-lg p-3 text-center">
+          <p className="text-lg font-heading font-bold tabular-nums">{active.length}</p>
+          <p className="text-[10px] uppercase tracking-[0.06em] text-foreground-muted mt-0.5">Partits al Parlament</p>
+        </div>
+      </div>
+
+      {/* Info box */}
+      <div className="bg-foreground/[0.03] rounded-lg p-3 mt-3 text-[10px] text-foreground-subtle leading-relaxed">
+        Sou anual documentat dels {totalCarrecs} càrrecs públics actius repartits entre {active.length} partits
+        ({totalPoliticians} càrrecs totals documentats, incloent històrics).
+        Inclou diputats, alts càrrecs, directors generals i eventuals.
+        Fonts: Parlament de Catalunya, Portal de Transparència, Gobierto.
+      </div>
+    </div>
+  );
+}

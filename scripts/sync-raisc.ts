@@ -144,30 +144,63 @@ async function main() {
       const entityMap = new Map<string, ReturnType<typeof mapToEntity>>();
       const grants: NonNullable<ReturnType<typeof mapToGrant>>[] = [];
 
-      for (const record of subBatch) {
-        // Cast SODA record to RaiscRow (field names are identical)
-        const row = record as unknown as RaiscRow;
+      // Two maps: CIF→entity (authoritative) and slug→CIF (cross-ref)
+      const cifToEntity = new Map<string, ReturnType<typeof mapToEntity>>();
+      const slugToCif = new Map<string, string>();
 
+      for (const record of subBatch) {
+        const row = record as unknown as RaiscRow;
         const entity = mapToEntity(row);
 
-        // CIF-first: use CIF as primary key when available, slug as fallback
-        const entityKey = entity.cif || entity.slug;
-        const existing = entityMap.get(entityKey);
-
-        if (!existing) {
-          entityMap.set(entityKey, entity);
+        if (entity.cif) {
+          // CIF-first: CIF is the authoritative identity
+          const existing = cifToEntity.get(entity.cif);
+          if (!existing) {
+            cifToEntity.set(entity.cif, entity);
+            slugToCif.set(entity.slug, entity.cif);
+          } else {
+            // Enrich existing CIF entity with missing data
+            if (entity.comarca && !existing.comarca) {
+              existing.comarca = entity.comarca;
+              existing.comarca_code = entity.comarca_code;
+              existing.province_code = entity.province_code;
+            }
+          }
         } else {
-          // Merge: enrich existing entity with missing data
-          if (entity.cif && !existing.cif) existing.cif = entity.cif;
-          if (entity.comarca && !existing.comarca) {
-            existing.comarca = entity.comarca;
-            existing.comarca_code = entity.comarca_code;
-            existing.province_code = entity.province_code;
+          // No CIF: only add if slug isn't already claimed by a CIF entity
+          const claimedCif = slugToCif.get(entity.slug);
+          if (claimedCif) {
+            // Slug already belongs to a CIF entity — enrich it instead
+            const cifEntity = cifToEntity.get(claimedCif)!;
+            if (entity.comarca && !cifEntity.comarca) {
+              cifEntity.comarca = entity.comarca;
+              cifEntity.comarca_code = entity.comarca_code;
+              cifEntity.province_code = entity.province_code;
+            }
+          } else if (!entityMap.has(entity.slug)) {
+            entityMap.set(entity.slug, entity);
           }
         }
+      }
 
-        // Grant uses the canonical entity's slug (may differ from this row's slug)
-        const canonicalSlug = entityMap.get(entityKey)!.slug;
+      // Merge CIF entities into entityMap (CIF key, not slug key)
+      cifToEntity.forEach((entity, cif) => {
+        entityMap.set(cif, entity);
+        // Remove any no-CIF entity with same slug (CIF wins)
+        if (entityMap.has(entity.slug) && entityMap.get(entity.slug) !== entity) {
+          entityMap.delete(entity.slug);
+        }
+      });
+
+      for (const record of subBatch) {
+        const row = record as unknown as RaiscRow;
+        const entity = mapToEntity(row);
+
+        // Resolve canonical slug: CIF-first, then slug
+        const entityKey = entity.cif
+          ? entity.cif
+          : (slugToCif.get(entity.slug) || entity.slug);
+        const canonicalSlug = entityMap.get(entityKey)?.slug || entity.slug;
         const grant = mapToGrant(row, canonicalSlug);
         if (grant) {
           grants.push(grant);

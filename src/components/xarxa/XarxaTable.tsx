@@ -12,10 +12,14 @@ interface ContactRow {
   total_amount: number;
   entity_slugs: string[];
   entity_names: string[];
+  party?: string | null;
+  is_politician?: boolean;
 }
 
 type SortField = "entity_count" | "total_amount";
 type SortOrder = "asc" | "desc";
+
+const PARTIES = ["ERC", "PSC", "Junts", "CUP", "PP", "VOX", "Comuns", "Independent"];
 
 function StrengthDots({ count, max }: { count: number; max: number }) {
   return (
@@ -56,9 +60,10 @@ interface XarxaTableProps {
   initialContacts: ContactRow[];
   totalCount: number;
   maxEntities: number;
+  comarques: string[];
 }
 
-export function XarxaTable({ initialContacts, totalCount: initialTotal, maxEntities }: XarxaTableProps) {
+export function XarxaTable({ initialContacts, totalCount: initialTotal, maxEntities, comarques }: XarxaTableProps) {
   const [contacts, setContacts] = useState<ContactRow[]>(initialContacts);
   const [totalCount, setTotalCount] = useState(initialTotal);
   const [search, setSearch] = useState("");
@@ -67,20 +72,35 @@ export function XarxaTable({ initialContacts, totalCount: initialTotal, maxEntit
   const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const fetchContacts = useCallback(async (query: string, offset: number, append: boolean) => {
+  // Filter state
+  const [showFilters, setShowFilters] = useState(false);
+  const [filterPolitician, setFilterPolitician] = useState("");
+  const [filterParty, setFilterParty] = useState("");
+  const [filterSource, setFilterSource] = useState("");
+  const [filterMinEntities, setFilterMinEntities] = useState("2");
+  const [filterComarca, setFilterComarca] = useState("");
+
+  const activeFilterCount = [filterPolitician, filterParty, filterSource, filterMinEntities !== "2" ? filterMinEntities : "", filterComarca].filter(Boolean).length;
+
+  // Use refs so fetch always reads latest filter values (avoids stale closure)
+  const filterRef = useRef({ politician: "", party: "", source: "", minEntities: "2", comarca: "" });
+  const searchRef = useRef("");
+
+  const doFetch = useCallback(async (offset: number, append: boolean) => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({
-        offset: String(offset),
-        limit: String(PAGE_SIZE),
-      });
-      if (query) params.set("search", query);
-
+      const f = filterRef.current;
+      const params = new URLSearchParams({ offset: String(offset), limit: String(PAGE_SIZE) });
+      if (searchRef.current) params.set("search", searchRef.current);
+      if (f.politician) params.set("is_politician", f.politician);
+      if (f.party) params.set("party", f.party);
+      if (f.source) params.set("source", f.source);
+      if (f.minEntities !== "2") params.set("min_entities", f.minEntities);
+      if (f.comarca) params.set("comarca", f.comarca);
       const res = await fetch(`/api/xarxa/contacts?${params}`);
       if (!res.ok) return;
-
       const json = await res.json();
-      setContacts((prev) => append ? [...prev, ...json.contacts] : json.contacts);
+      setContacts(prev => append ? [...prev, ...json.contacts] : json.contacts);
       setTotalCount(json.total_count);
     } finally {
       setLoading(false);
@@ -89,14 +109,23 @@ export function XarxaTable({ initialContacts, totalCount: initialTotal, maxEntit
 
   function handleSearch(value: string) {
     setSearch(value);
+    searchRef.current = value;
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      fetchContacts(value, 0, false);
-    }, 300);
+    debounceRef.current = setTimeout(() => doFetch(0, false), 300);
+  }
+
+  function handleFilterChange(key: keyof typeof filterRef.current, value: string) {
+    filterRef.current[key] = value;
+    if (key === "politician") setFilterPolitician(value);
+    if (key === "party") setFilterParty(value);
+    if (key === "source") setFilterSource(value);
+    if (key === "minEntities") setFilterMinEntities(value);
+    if (key === "comarca") setFilterComarca(value);
+    doFetch(0, false);
   }
 
   function handleLoadMore() {
-    fetchContacts(search, contacts.length, true);
+    doFetch(contacts.length, true);
   }
 
   const sorted = useMemo(() => {
@@ -117,17 +146,90 @@ export function XarxaTable({ initialContacts, totalCount: initialTotal, maxEntit
 
   const hasMore = contacts.length < totalCount;
 
+  const selectClass = "px-3 py-2 text-xs bg-white/10 border border-white/20 rounded-lg text-foreground focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/30 transition-colors min-h-[44px] w-full appearance-none";
+
   return (
     <div>
-      {/* Search input */}
-      <div className="mb-4">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => handleSearch(e.target.value)}
-          placeholder="Cerca per nom de persona..."
-          className="w-full sm:w-80 px-4 py-2.5 text-sm bg-white/10 border border-white/20 rounded-lg text-foreground placeholder:text-foreground-subtle/60 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/30 transition-colors"
-        />
+      {/* Search + Filter toggle */}
+      <div className="mb-4 space-y-2">
+        <div className="flex items-center gap-3">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => handleSearch(e.target.value)}
+            placeholder="Cerca per nom de persona..."
+            className="flex-1 sm:w-80 sm:flex-none px-4 py-2.5 text-sm bg-white/10 border border-white/20 rounded-lg text-foreground placeholder:text-foreground-subtle/60 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/30 transition-colors"
+          />
+          <button
+            onClick={() => setShowFilters(!showFilters)}
+            className={`shrink-0 px-3 py-2.5 text-xs border rounded-lg transition-colors min-h-[44px] ${
+              activeFilterCount > 0
+                ? "border-primary/40 text-primary bg-primary/5"
+                : "border-white/20 text-foreground-subtle hover:text-foreground"
+            }`}
+          >
+            Filtres{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""} {showFilters ? "▲" : "▼"}
+          </button>
+        </div>
+
+        {/* Filter panel */}
+        {showFilters && (
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 p-3 bg-white/5 border border-white/10 rounded-lg">
+            <select
+              value={filterPolitician}
+              onChange={(e) => handleFilterChange("politician", e.target.value)}
+              className={selectClass}
+            >
+              <option value="">Tots</option>
+              <option value="true">Càrrecs electes</option>
+              <option value="false">No electes</option>
+            </select>
+
+            <select
+              value={filterParty}
+              onChange={(e) => handleFilterChange("party", e.target.value)}
+              className={selectClass}
+            >
+              <option value="">Tots els partits</option>
+              {PARTIES.map((p) => (
+                <option key={p} value={p}>{p}</option>
+              ))}
+            </select>
+
+            <select
+              value={filterSource}
+              onChange={(e) => handleFilterChange("source", e.target.value)}
+              className={selectClass}
+            >
+              <option value="">Totes les fonts</option>
+              <option value="decision_makers">RAISC</option>
+              <option value="borme">BORME</option>
+              <option value="electes_locals">Electes</option>
+            </select>
+
+            <select
+              value={filterMinEntities}
+              onChange={(e) => handleFilterChange("minEntities", e.target.value)}
+              className={selectClass}
+            >
+              <option value="2">2+ entitats</option>
+              <option value="5">5+ entitats</option>
+              <option value="10">10+ entitats</option>
+              <option value="20">20+ entitats</option>
+            </select>
+
+            <select
+              value={filterComarca}
+              onChange={(e) => handleFilterChange("comarca", e.target.value)}
+              className={selectClass}
+            >
+              <option value="">Totes les comarques</option>
+              {comarques.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       <div className="glass overflow-hidden">
@@ -171,6 +273,11 @@ export function XarxaTable({ initialContacts, totalCount: initialTotal, maxEntit
                     >
                       {contact.person_name}
                     </Link>
+                    {contact.is_politician && contact.party && (
+                      <span className="text-[9px] text-foreground-subtle/60 ml-1.5 border border-foreground-subtle/20 px-1 py-0.5 rounded-sm">
+                        {contact.party}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-center">
                     <StrengthDots count={contact.entity_count} max={maxEntities} />
@@ -212,6 +319,11 @@ export function XarxaTable({ initialContacts, totalCount: initialTotal, maxEntit
                 >
                   {contact.person_name}
                 </Link>
+                {contact.is_politician && contact.party && (
+                  <span className="text-[9px] text-foreground-subtle/60 border border-foreground-subtle/20 px-1 py-0.5 rounded-sm shrink-0">
+                    {contact.party}
+                  </span>
+                )}
               </div>
               <div className="flex items-center justify-between text-xs text-foreground-muted">
                 <span>{contact.entity_count} entitats vinculades</span>
@@ -220,6 +332,12 @@ export function XarxaTable({ initialContacts, totalCount: initialTotal, maxEntit
             </div>
           ))}
         </div>
+
+        {sorted.length === 0 && (
+          <div className="py-12 text-center text-foreground-subtle text-sm">
+            Cap resultat amb els filtres seleccionats.
+          </div>
+        )}
       </div>
 
       {/* Footer: count + load more */}

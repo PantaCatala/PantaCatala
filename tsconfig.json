@@ -41,6 +41,7 @@
     "scripts",
     "internal",
     "menjometre-cli",
-    "promo-video"
+    "promo-video",
+    "internal"
   ]
 }

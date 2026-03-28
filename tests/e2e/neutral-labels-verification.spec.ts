@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 // Politician with high score + years >= 8 (Polític de carrera)
 const CAREER_POLITICIAN_ID = "75de2f0d-cb1e-4a38-9b6f-9cb80c531139"; // Albert Batet, 10.36 yrs
 // Politician with years < 5 (no Polític de carrera tag)
-const SHORT_CAREER_POLITICIAN_ID = "cffa8890-6447-4159-8f74-84311c8435d1"; // Abel Garcia Marin, 1.56 yrs
+const SHORT_CAREER_POLITICIAN_ID = "e02fac91-7e79-45e5-bb55-bc363eaf3d19"; // Mireia Borrell Porta, 1.67 yrs
 // Politician with high opacity score
 const HIGH_OPACITY_POLITICIAN_ID = "55e87e48-40b1-49dd-8ff7-27be599ce6d3"; // Ana Balsera, opacity 100
 
@@ -12,7 +12,7 @@ const HIGH_OPACITY_POLITICIAN_ID = "55e87e48-40b1-49dd-8ff7-27be599ce6d3"; // An
 // ============================================================
 test.describe("A — Neutral label renames on politician page", () => {
   test("A1: Hero metrics use new labels", async ({ page }) => {
-    await page.goto(`/politics/representant/${CAREER_POLITICIAN_ID}`);
+    await page.goto(`/politica/representant/${CAREER_POLITICIAN_ID}`);
     const body = await page.textContent("body");
 
     // New labels present
@@ -26,7 +26,7 @@ test.describe("A — Neutral label renames on politician page", () => {
   });
 
   test("A2: Score breakdown uses new labels", async ({ page }) => {
-    await page.goto(`/politics/representant/${CAREER_POLITICIAN_ID}`);
+    await page.goto(`/politica/representant/${CAREER_POLITICIAN_ID}`);
     const body = await page.textContent("body");
 
     expect(body).toContain("Variació Patrimonial");
@@ -37,7 +37,7 @@ test.describe("A — Neutral label renames on politician page", () => {
   });
 
   test("A3: Share card has data sources footer", async ({ page }) => {
-    await page.goto(`/politics/representant/${CAREER_POLITICIAN_ID}`);
+    await page.goto(`/politica/representant/${CAREER_POLITICIAN_ID}`);
     const body = await page.textContent("body");
 
     expect(body).toContain("Dades públiques oficials");
@@ -50,12 +50,12 @@ test.describe("A — Neutral label renames on politician page", () => {
   });
 
   test("A4: Polític de carrera tag appears for >= 8 years", async ({ page }) => {
-    await page.goto(`/politics/representant/${CAREER_POLITICIAN_ID}`);
+    await page.goto(`/politica/representant/${CAREER_POLITICIAN_ID}`);
     await expect(page.locator("text=Polític de carrera")).toBeVisible();
   });
 
   test("A5: Polític de carrera tag absent for < 8 years", async ({ page }) => {
-    await page.goto(`/politics/representant/${SHORT_CAREER_POLITICIAN_ID}`);
+    await page.goto(`/politica/representant/${SHORT_CAREER_POLITICIAN_ID}`);
     await expect(page.locator("text=Polític de carrera")).not.toBeVisible();
   });
 });
@@ -65,7 +65,7 @@ test.describe("A — Neutral label renames on politician page", () => {
 // ============================================================
 test.describe("B — Neutral labels on party page", () => {
   test("B1: Party detail uses new dimension labels", async ({ page }) => {
-    await page.goto("/politics/partit/PSC");
+    await page.goto("/politica/partit/PSC");
     const body = await page.textContent("body");
 
     expect(body).toContain("Permanència");
@@ -77,7 +77,7 @@ test.describe("B — Neutral labels on party page", () => {
   });
 
   test("B2: Party detail short labels are new", async ({ page }) => {
-    await page.goto("/politics/partit/PSC");
+    await page.goto("/politica/partit/PSC");
     const body = await page.textContent("body");
 
     expect(body).toContain("Perm.");
@@ -93,7 +93,7 @@ test.describe("B — Neutral labels on party page", () => {
 // ============================================================
 test.describe("C — Neutral labels on party ranking", () => {
   test("C1: Expanded party card has new short labels", async ({ page }) => {
-    await page.goto("/politics");
+    await page.goto("/politica");
     // Wait for client hydration
     await page.waitForTimeout(1000);
     // Click the first party card (which has cursor-pointer)
@@ -116,7 +116,7 @@ test.describe("C — Neutral labels on party ranking", () => {
 // ============================================================
 test.describe("D — Trace text context", () => {
   test("D1: No-vincles trace text mentions BORME + Registre Mercantil", async ({ page }) => {
-    await page.goto(`/politics/representant/${SHORT_CAREER_POLITICIAN_ID}`);
+    await page.goto(`/politica/representant/${SHORT_CAREER_POLITICIAN_ID}`);
     // Open all trace details
     const veureLinks = page.locator("text=Veure dades ▸");
     const count = await veureLinks.count();
@@ -136,7 +136,7 @@ test.describe("D — Trace text context", () => {
 // ============================================================
 test.describe("E — Narrative neutrality", () => {
   test("E1: High opacity narrative says 'poques categories' not 'incompleta'", async ({ page }) => {
-    await page.goto(`/politics/representant/${HIGH_OPACITY_POLITICIAN_ID}`);
+    await page.goto(`/politica/representant/${HIGH_OPACITY_POLITICIAN_ID}`);
     const body = await page.textContent("body");
     if (body?.includes("categories informades") || body?.includes("incompleta")) {
       expect(body).toContain("poques categories informades");
@@ -150,7 +150,7 @@ test.describe("E — Narrative neutrality", () => {
 // ============================================================
 test.describe("F — No old labels anywhere", () => {
   test("F1: Politician page has no banned old labels", async ({ page }) => {
-    await page.goto(`/politics/representant/${CAREER_POLITICIAN_ID}`);
+    await page.goto(`/politica/representant/${CAREER_POLITICIAN_ID}`);
     const body = await page.textContent("body");
     // These specific scoring component names should NOT appear
     expect(body).not.toContain("Efecte Càrrec");
@@ -161,7 +161,7 @@ test.describe("F — No old labels anywhere", () => {
   });
 
   test("F2: Party page has no banned old labels", async ({ page }) => {
-    await page.goto("/politics/partit/PSC");
+    await page.goto("/politica/partit/PSC");
     const body = await page.textContent("body");
     expect(body).not.toContain("Professionalització");
     expect(body).not.toContain("Efecte Càrrec");

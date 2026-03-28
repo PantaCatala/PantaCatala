@@ -33,7 +33,7 @@ export function TransparencySection({ grantCount, entityCount }: TransparencySec
             </h3>
             <p className="text-xs text-foreground-muted mb-4 leading-relaxed">
               Cada entitat rep un score 0–100 basat en 5 components amb pes igual.
-              Un score alt indica concentracio i recurrencia, no irregularitat.
+              Un score alt indica concentracio i recurrencia, no una valoració jurídica.
             </p>
             <div className="font-mono text-[11px] bg-foreground/[0.03] rounded-lg p-4 overflow-x-auto">
               <pre className="text-foreground-muted whitespace-pre leading-relaxed">{`score = avg(

@@ -2,12 +2,15 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { resolveParty } from "@/lib/political/sources";
 
 interface Politician {
   id: string;
+  slug?: string | null;
   name: string;
   name_normalized?: string;
   party: string;
+  effective_party?: string | null;
   peer_group: string;
   position: string | null;
   department: string | null;
@@ -103,8 +106,12 @@ export default function PoliticianTable({
   const deduplicated = dedup(politicians);
 
   const sorted = [...deduplicated].sort((a, b) => {
-    const av = a[sortBy] ?? 0;
-    const bv = b[sortBy] ?? 0;
+    const av = sortBy === "years_in_office"
+      ? (a.accumulated_years ?? a.years_in_office ?? 0)
+      : (a[sortBy] ?? 0);
+    const bv = sortBy === "years_in_office"
+      ? (b.accumulated_years ?? b.years_in_office ?? 0)
+      : (b[sortBy] ?? 0);
     return (bv as number) - (av as number);
   });
 
@@ -115,9 +122,9 @@ export default function PoliticianTable({
   const salaryCount = sorted.filter(p => p.salary_eur != null).length;
   const showSalaryColumn = salaryCount >= sorted.length * 0.3;
 
-  const sortHeaders: { field: SortField; label: string; shortLabel: string; show: boolean; hint: string }[] = [
-    { field: "years_in_office", label: "Anys-Càrrec", shortLabel: "Anys", show: true, hint: "Total agregat d'anys en càrrecs públics (càrrecs simultanis sumen)" },
-    { field: "salary_eur", label: "Retribució", shortLabel: "Sou", show: showSalaryColumn, hint: "Retribució bruta anual de l'últim càrrec documentat" },
+  const sortHeaders: { field: SortField; label: string; sub: string; show: boolean; hint: string }[] = [
+    { field: "years_in_office", label: "Anys-Càrrec", sub: "total acumulat", show: true, hint: "Suma d'anys en tots els càrrecs públics. Si dos càrrecs coincideixen en el temps, compten per separat." },
+    { field: "salary_eur", label: "Retribució", sub: "bruta anual", show: showSalaryColumn, hint: "Retribució bruta anual de l'últim càrrec documentat" },
   ];
 
   return (
@@ -167,19 +174,20 @@ export default function PoliticianTable({
               <th className="text-left px-4 py-3 text-xs uppercase tracking-[0.1em] text-foreground-muted font-medium hidden md:table-cell">
                 Càrrec
               </th>
-              {sortHeaders.filter(h => h.show).map(({ field, shortLabel, hint }) => (
+              {sortHeaders.filter(h => h.show).map(({ field, label, sub, hint }) => (
                 <th
                   key={field}
                   onClick={() => setSortBy(field)}
-                  className={`text-right px-3 py-3 text-xs uppercase tracking-[0.1em] font-medium cursor-pointer transition-colors whitespace-nowrap group relative ${
+                  className={`text-right px-3 py-3 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap group relative ${
                     sortBy === field
                       ? "text-primary"
                       : "text-foreground-muted hover:text-foreground"
                   }`}
                 >
-                  {shortLabel}
+                  <span className="uppercase tracking-[0.1em]">{label}</span>
                   {sortBy === field && " \u2193"}
-                  <span className="absolute right-0 top-full mt-1 z-10 hidden group-hover:block bg-foreground text-background text-[10px] font-normal normal-case tracking-normal px-2.5 py-1.5 rounded shadow-lg whitespace-normal w-48 text-left leading-relaxed">
+                  <span className="block text-[9px] font-normal normal-case tracking-normal text-foreground-subtle mt-0.5">{sub}</span>
+                  <span className="absolute right-0 top-full mt-1 z-10 hidden group-hover:block bg-foreground text-background text-[10px] font-normal normal-case tracking-normal px-2.5 py-1.5 rounded shadow-lg whitespace-normal w-52 text-left leading-relaxed">
                     {hint}
                   </span>
                 </th>
@@ -198,7 +206,7 @@ export default function PoliticianTable({
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-2">
                     <Link
-                      href={`/politics/representant/${p.id}`}
+                      href={`/politica/representant/${p.slug ?? p.id}`}
                       className="font-medium truncate max-w-[200px] hover:text-primary transition-colors"
                     >
                       {displayName(p.name)}
@@ -206,15 +214,18 @@ export default function PoliticianTable({
                   </div>
                 </td>
                 <td className="px-4 py-2.5 text-foreground-muted hidden sm:table-cell">
-                  {p.party && p.party !== "NA" ? p.party : "—"}
+                  {resolveParty(p.effective_party, p.party) ?? "—"}
                 </td>
                 <td className="px-4 py-2.5 text-foreground-muted text-sm hidden md:table-cell max-w-[300px]" title={formatPosition(p)}>
                   <span className="block truncate">{formatPosition(p)}</span>
                 </td>
-                <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground-muted">
-                  {(p.accumulated_years ?? p.years_in_office) != null
-                    ? (p.accumulated_years ?? p.years_in_office)!.toFixed(1)
-                    : "\u2014"}
+                <td className="px-3 py-2.5 text-right tabular-nums text-foreground-muted">
+                  {(p.accumulated_years ?? p.years_in_office) != null ? (
+                    <>
+                      <span className="font-mono">{(p.accumulated_years ?? p.years_in_office)!.toFixed(1)}</span>
+                      <span className="text-[10px] text-foreground-subtle ml-0.5">a.</span>
+                    </>
+                  ) : "\u2014"}
                 </td>
                 {showSalaryColumn && (
                   <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground-muted">
