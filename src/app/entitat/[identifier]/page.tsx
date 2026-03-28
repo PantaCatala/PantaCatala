@@ -114,9 +114,13 @@ interface ContractFilterParams {
   cs?: string; // sort
 }
 
-/** Sanitize search input for PostgREST .or() filters — strip commas and dots that could break filter syntax */
+/** Sanitize search input for PostgREST ILIKE filters — strip syntax-breaking chars, escape wildcards */
 function sanitizeSearch(input: string): string {
-  return input.replace(/[,.)(\n\r.]/g, "").slice(0, 100);
+  return input
+    .replace(/[,.)(\n\r]/g, "")
+    .replace(/%/g, "\\%")
+    .replace(/_/g, "\\_")
+    .slice(0, 100);
 }
 
 async function getEntityData(
