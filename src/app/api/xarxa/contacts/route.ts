@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase/server";
+import { rateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 
 export async function GET(request: NextRequest) {
+  const limited = rateLimit(request, "xarxa", RATE_LIMITS.standard);
+  if (limited) return limited;
+
   const params = request.nextUrl.searchParams;
   const search = params.get("search")?.trim().slice(0, 200) || null;
   const offset = Math.max(0, parseInt(params.get("offset") ?? "0", 10) || 0);

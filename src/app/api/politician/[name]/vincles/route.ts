@@ -24,6 +24,7 @@ export async function GET(
   const normalized = decoded.toUpperCase();
 
   const supabase = createServerClient();
+  const escapedNormalized = normalized.replace(/[%_\\]/g, "\\$&");
 
   let politicianId: string | null = null;
 
@@ -40,7 +41,7 @@ export async function GET(
     const { data: partial } = await supabase
       .from("politicians")
       .select("id")
-      .ilike("name_normalized", `%${normalized}%`)
+      .ilike("name_normalized", `%${escapedNormalized}%`)
       .limit(1)
       .single();
 
@@ -67,5 +68,13 @@ export async function GET(
     );
   }
 
-  return NextResponse.json(data ?? [], { headers: CORS_HEADERS });
+  const companyCifPattern = /^[A-W]/;
+  const filtered = (data ?? []).map((row) => ({
+    ...row,
+    company_nif: typeof row.company_nif === "string" && companyCifPattern.test(row.company_nif)
+      ? row.company_nif
+      : null,
+  }));
+
+  return NextResponse.json(filtered, { headers: CORS_HEADERS });
 }

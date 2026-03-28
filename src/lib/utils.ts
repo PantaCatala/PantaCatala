@@ -79,19 +79,20 @@ export function formatEurosExact(amount: number): string {
   }).format(amount);
 }
 
-/** Chart-friendly format with 1 decimal: "6,2 M €", "12,3K €" */
+/** Chart-friendly format: "1,00 M €", "12,34K €" — always 2 decimals */
 export function formatEurosChart(amount: number): string {
   if (amount >= 1_000_000) {
     const m = amount / 1_000_000;
+    const decimals = m >= 100 ? 0 : 2;
     const formatted = new Intl.NumberFormat("ca-ES", {
-      minimumFractionDigits: m >= 100 ? 0 : 1,
-      maximumFractionDigits: m >= 100 ? 0 : 1,
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
     }).format(m);
     return `${formatted}\u00A0M\u00A0\u20AC`;
   }
   if (amount >= 1_000) {
     const k = amount / 1_000;
-    return `${new Intl.NumberFormat("ca-ES", { maximumFractionDigits: 1 }).format(k)}K\u00A0\u20AC`;
+    return `${new Intl.NumberFormat("ca-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(k)}K\u00A0\u20AC`;
   }
   if (amount === 0) return "0 \u20AC";
   return `${Math.round(amount)}\u00A0\u20AC`;

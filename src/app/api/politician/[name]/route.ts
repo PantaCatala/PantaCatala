@@ -31,6 +31,7 @@ export async function GET(
 
   const supabase = createServerClient();
   const normalized = decoded.toUpperCase();
+  const escapedNormalized = normalized.replace(/[%_\\]/g, "\\$&");
 
   const { data: politician, error } = await supabase
     .from("politicians")
@@ -43,7 +44,7 @@ export async function GET(
     const { data: partial } = await supabase
       .from("politicians")
       .select("*")
-      .ilike("name_normalized", `%${normalized}%`)
+      .ilike("name_normalized", `%${escapedNormalized}%`)
       .limit(1)
       .single();
 
