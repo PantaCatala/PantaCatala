@@ -792,6 +792,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
             grantCount={grantCount}
             totalGrantPages={totalGrantPages}
             entityIdentifier={entityIdentifier}
+            entityCif={entity.cif}
             firstYear={entity.first_grant_year ?? 2016}
             lastYear={entity.last_grant_year ?? 2026}
             departments={departments.map(([dept]: [string, number]) => dept)}
@@ -804,6 +805,7 @@ export default async function EntityPage({ params, searchParams }: Props) {
           contractCount={contractCount}
           totalContractPages={totalContractPages}
           entityIdentifier={entityIdentifier}
+          entityCif={entity.cif}
           firstYear={contractFirstYear}
           lastYear={contractLastYear}
           organs={organBreakdown.map((o) => o.organ)}
