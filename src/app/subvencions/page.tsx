@@ -22,9 +22,6 @@ const TYPE_LABELS: Record<string, string> = {
   premsa: "Premsa",
   "partits-sindicats": "Partits & Sindicats",
   administracions: "Administracions",
-  persones: "Persones Fisiques",
-  "next-generation": "Next Generation EU",
-  lobby: "Grups d'Interès",
 };
 
 const TYPE_DESCRIPTIONS: Record<string, string> = {
@@ -34,9 +31,6 @@ const TYPE_DESCRIPTIONS: Record<string, string> = {
   "tercer-sector": "Subvencions públiques al tercer sector a Catalunya.",
   observatoris: "Subvencions públiques a observatoris a Catalunya.",
   fundacions: "Subvencions públiques a fundacions a Catalunya.",
-  persones: "Subvencions públiques a persones físiques a Catalunya.",
-  "next-generation": "Entitats beneficiàries de fons Next Generation EU (PRTR) a Catalunya. Imports, evolució i detall per entitat.",
-  lobby: "Entitats registrades al Registre de Grups d'Interès de Catalunya (Llei 19/2014). Subvencions i contractes rebuts en relació als fons declarats al registre.",
 };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
@@ -97,7 +91,7 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
   const type = params.type ?? "";
   const accountability = params.accountability === "1";
 
-  const RANKING_COLUMNS = "id, slug, name, cif, beneficiary_type, total_amount, total_grants, total_contracts, total_contract_amount, total_public_funds, menjometre_score, municipality, accountability_ratio, in_official_registry, files_accounts, grant_dependency_pct, first_grant_year, last_grant_year, is_tercer_sector, is_observatory, is_person, is_partit_sindicat, is_public_admin, is_lobby, lobby_declared_funds, lobby_declared_year";
+  const RANKING_COLUMNS = "id, slug, name, cif, beneficiary_type, total_amount, total_grants, total_contracts, total_contract_amount, total_public_funds, menjometre_score, municipality, accountability_ratio, in_official_registry, files_accounts, grant_dependency_pct, first_grant_year, last_grant_year, is_tercer_sector, is_observatory, is_person, is_partit_sindicat, is_public_admin";
 
   let dbQuery = supabase
     .from("entities")
@@ -106,12 +100,8 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
     .gte("total_amount", 1000)
     .eq("is_anonymized", false);
 
-  // Person filter: "persones" tab shows only persons, all other tabs exclude persons
-  if (type === "persones") {
-    dbQuery = dbQuery.eq("is_person", true);
-  } else {
-    dbQuery = dbQuery.eq("is_person", false);
-  }
+  // Exclude person entities from the ranking
+  dbQuery = dbQuery.eq("is_person", false);
 
   // Accountability filter
   if (accountability) {
@@ -131,10 +121,6 @@ async function getRankingData(params: Awaited<Props["searchParams"]>) {
     dbQuery = dbQuery.eq("is_partit_sindicat", true);
   } else if (type === "administracions") {
     dbQuery = dbQuery.eq("is_public_admin", true);
-  } else if (type === "next-generation") {
-    dbQuery = dbQuery.eq("is_next_generation", true);
-  } else if (type === "lobby") {
-    dbQuery = dbQuery.eq("is_lobby", true);
   }
 
   // Search filter
@@ -259,7 +245,6 @@ const TYPE_CATEGORY_KEY: Record<string, string> = {
   premsa: "premsa",
   "partits-sindicats": "partits_sindicats",
   administracions: "administracions",
-  persones: "persones",
 };
 
 async function getCategoryYearlyData(type: string) {
@@ -291,8 +276,6 @@ const TYPE_TABS = [
   { key: "premsa", label: "Premsa" },
   { key: "partits-sindicats", label: "Partits & Sindicats" },
   { key: "administracions", label: "Administracions" },
-  { key: "next-generation", label: "Next Generation EU" },
-  { key: "lobby", label: "Grups d'Interès" },
 ];
 
 export default async function RankingPage({ searchParams }: Props) {
@@ -363,7 +346,7 @@ export default async function RankingPage({ searchParams }: Props) {
             Top 100 per Score Menjometre
           </h1>
           <p className="text-foreground-muted text-sm mt-1">
-            {ranking.totalCount.toLocaleString("ca-ES")} {activeType === "persones" ? "persones fisiques" : "entitats"}
+            {ranking.totalCount.toLocaleString("ca-ES")} entitats
             {hasKeywordFilter ? " coincidents" : ""} · Dades acumulades
           </p>
         </div>
@@ -402,8 +385,8 @@ export default async function RankingPage({ searchParams }: Props) {
           </div>
         )}
 
-        {/* Cross-link to contracts */}
-        <div className="glass-subtle p-4 mb-6 flex items-center justify-between glass-in">
+        {/* Cross-link: contracts section */}
+        <div className="glass-subtle p-4 mb-4 flex flex-wrap items-center justify-between gap-3 glass-in">
           <p className="text-xs text-foreground-muted">
             Vols veure els contractes públics?
           </p>

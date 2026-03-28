@@ -2,7 +2,7 @@
  * Budget income execution data from Generalitat de Catalunya.
  * Source: SODA API dataset 42am-vra2 (Execució mensual del pressupost - Ingressos)
  * Filter: December close (tancament desembre)
- * Generated: 2026-03-24
+ * Generated: 2026-03-27
  * Years: 2014-2025 (12 years)
  * Rows: 110
  * Total collected: 749.4B EUR

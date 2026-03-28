@@ -123,13 +123,13 @@ export function RankingTable({
         <table className="w-full text-xs">
           <thead className="glass-subtle">
             <tr>
-              <th className="px-2 py-2 text-left text-foreground-subtle uppercase tracking-[0.1em] w-8">
+              <th className="px-3 py-2.5 text-left text-foreground-subtle uppercase tracking-[0.1em] w-8">
                 #
               </th>
               {SORTABLE_COLUMNS.map((col) => (
                 <th
                   key={col.key}
-                  className={`px-2 py-2 text-foreground-subtle uppercase tracking-[0.1em] cursor-pointer hover:text-foreground transition-colors ${col.key === "menjometre_score" ? "text-center w-16" : "text-left"}`}
+                  className={`px-3 py-2.5 text-foreground-subtle uppercase tracking-[0.1em] cursor-pointer hover:text-foreground transition-colors ${col.key === "menjometre_score" ? "text-center w-16" : "text-left"}`}
                   onClick={() => handleSort(col.key)}
                 >
                   <span className="inline-flex items-center gap-1">
@@ -142,7 +142,7 @@ export function RankingTable({
                   </span>
                 </th>
               ))}
-              <th className="px-2 py-2 text-left text-foreground-subtle uppercase tracking-[0.1em]">
+              <th className="px-3 py-2.5 text-left text-foreground-subtle uppercase tracking-[0.1em]">
                 Tipus
               </th>
               {showCompensation ? (
@@ -199,10 +199,10 @@ export function RankingTable({
                 key={entity.id}
                 className="border-t border-white/20 hover:bg-white/30 transition-colors group"
               >
-                <td className="px-2 py-2 text-foreground-subtle tabular-nums text-[11px]">
+                <td className="px-3 py-2.5 text-foreground-subtle tabular-nums text-[11px]">
                   {startRank + index + 1}
                 </td>
-                <td className="px-2 py-2 text-center">
+                <td className="px-3 py-2.5 text-center">
                   {entity.menjometre_score > 0 ? (() => {
                     const cat = getScoreCategory(entity.menjometre_score);
                     const colorMap: Record<string, string> = {
@@ -212,21 +212,22 @@ export function RankingTable({
                       "molt-alt": "bg-red-500/15 text-red-700",
                     };
                     return (
-                      <span className={`inline-block text-[10px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full ${colorMap[cat.key] ?? ""}`}>
-                        {entity.menjometre_score.toFixed(0)}
+                      <span className={`inline-flex flex-col items-center text-[10px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full ${colorMap[cat.key] ?? ""}`}>
+                        <span>{entity.menjometre_score.toFixed(0)}</span>
+                        <span className="text-[9px] font-normal opacity-70 uppercase tracking-wide leading-none">{cat.labelCa}</span>
                       </span>
                     );
                   })() : (
                     <span className="text-foreground-subtle text-[10px]">—</span>
                   )}
                 </td>
-                <td className="px-2 py-2 tabular-nums">
+                <td className="px-3 py-2.5 tabular-nums">
                   {formatEuros(entity.total_amount)}
                 </td>
-                <td className="px-2 py-2 text-foreground-muted tabular-nums">
+                <td className="px-3 py-2.5 text-foreground-muted tabular-nums">
                   {entity.total_grants}
                 </td>
-                <td className="px-2 py-2">
+                <td className="px-3 py-2.5">
                   <Link
                     href={`/entitat/${entity.slug.toLowerCase()}`}
                     className="text-primary hover:text-primary-light"
@@ -239,7 +240,7 @@ export function RankingTable({
                     </span>
                   )}
                 </td>
-                <td className="px-2 py-2 text-foreground-subtle text-[11px]">
+                <td className="px-3 py-2.5 text-foreground-subtle text-[11px]">
                   {entity.beneficiary_type
                     ? BENEFICIARY_LABELS[entity.beneficiary_type] ?? entity.beneficiary_type
                     : "-"}

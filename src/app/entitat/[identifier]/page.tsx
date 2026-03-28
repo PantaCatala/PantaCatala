@@ -19,6 +19,7 @@ import { ShareButtons } from "@/components/sharing/ShareButtons";
 import { ShareCard } from "@/components/sharing/ShareCard";
 import { FloatingShareButton } from "@/components/sharing/FloatingShareButton";
 import { GrantsSection } from "@/components/entity/GrantsSection";
+import { ScoreBreakdown } from "@/components/entity/ScoreBreakdown";
 import { ContractsSection } from "@/components/entity/ContractsSection";
 import { CreditsSection } from "@/components/entity/CreditsSection";
 import { ConvenisSection } from "@/components/entity/ConvenisSection";
@@ -662,7 +663,17 @@ export default async function EntityPage({ params, searchParams }: Props) {
           </div>
         )}
 
-        {/* 4. ShareButtons — after emotional peak */}
+        {/* 4. Score breakdown — only for scored entities */}
+        {entity.menjometre_score > 0 && (
+          <div className="glass-subtle p-5 glass-in">
+            <h3 className="text-xs uppercase tracking-[0.12em] text-foreground-subtle mb-4">
+              Desglossat del Score
+            </h3>
+            <ScoreBreakdown entity={entity} />
+          </div>
+        )}
+
+        {/* 5. ShareButtons — after emotional peak */}
         <div className="flex items-center gap-3">
           <span className="text-xs text-foreground-subtle uppercase tracking-[0.1em]">Comparteix:</span>
           <ShareButtons url={shareUrl} text={shareText} ogImageUrl={`/api/og?id=${entityIdentifier}`} />
@@ -790,11 +801,13 @@ export default async function EntityPage({ params, searchParams }: Props) {
           <GrantsSection
             grants={grants}
             grantCount={grantCount}
+            grantPage={grantPage}
             totalGrantPages={totalGrantPages}
             entityIdentifier={entityIdentifier}
+            entityCif={entity.cif}
             firstYear={entity.first_grant_year ?? 2016}
             lastYear={entity.last_grant_year ?? 2026}
-            departments={departments.map(([dept]: [string, number]) => dept)}
+            searchParams={Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, String(v ?? "")]))}
           />
         )}
 
@@ -802,11 +815,13 @@ export default async function EntityPage({ params, searchParams }: Props) {
         <ContractsSection
           contracts={contracts}
           contractCount={contractCount}
+          contractPage={contractPage}
           totalContractPages={totalContractPages}
           entityIdentifier={entityIdentifier}
+          entityCif={entity.cif}
           firstYear={contractFirstYear}
           lastYear={contractLastYear}
-          organs={organBreakdown.map((o) => o.organ)}
+          searchParams={Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, String(v ?? "")]))}
         />
 
 
