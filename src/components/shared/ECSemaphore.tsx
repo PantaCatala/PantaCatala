@@ -1,5 +1,5 @@
 /**
- * EC Single Market Scoreboard semaphore — emoji only, no background.
+ * EC Single Market Scoreboard semaphore — colored circle with tooltip.
  * RED: >20% direct awards OR >20% sole bidder
  * AMBER: 10-20%
  * GREEN: <10%
@@ -10,11 +10,16 @@ const LABELS: Record<string, string> = {
   GREEN: "Dins l'estàndard europeu (<10%)",
 };
 
+const COLORS: Record<string, string> = {
+  RED: "bg-red-500",
+  AMBER: "bg-amber-400",
+  GREEN: "bg-green-500",
+};
+
 export function ECSemaphore({ value }: { value: string }) {
-  const dot = value === "RED" ? "\uD83D\uDD34" : value === "AMBER" ? "\uD83D\uDFE1" : "\uD83D\uDFE2";
   return (
-    <span title={LABELS[value] ?? LABELS.RED} className="text-sm cursor-help">
-      {dot}
+    <span title={LABELS[value] ?? LABELS.RED} className="cursor-help inline-flex items-center justify-center">
+      <span className={`inline-block w-3.5 h-3.5 rounded-full ${COLORS[value] ?? COLORS.RED}`} />
     </span>
   );
 }

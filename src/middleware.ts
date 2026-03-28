@@ -100,6 +100,23 @@ export async function middleware(request: NextRequest) {
     if (gateResponse) return gateResponse;
   }
 
+  // Block pressupostos and politica on production (page + API routes)
+  // Use positive host check — every other host (preview, localhost, staging) passes through.
+  if (host === "menjometre.cat") {
+    const BLOCKED_PATHS = [
+      "/pressupostos",
+      "/politica",
+      "/api/politica",
+      "/api/politics",
+      "/api/politician",
+      "/api/og/politician",
+    ];
+    const { pathname } = request.nextUrl;
+    if (BLOCKED_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+      return NextResponse.rewrite(new URL("/not-found", request.url));
+    }
+  }
+
   // --- Rate limiting (API routes only) ---
   const tier = getTier(request.nextUrl.pathname);
   if (tier) {
