@@ -50,18 +50,20 @@ GRANT SELECT ON public.dept_grants_mv TO anon, authenticated;
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 3. dept_entity_grants_mv — pre-aggregated (department × entity) totals
 --    CRITICAL: get_dept_top_beneficiaris reads from this — NOT from 19.5M grants rows
+--    IMPORTANT: JOIN with dept_grants_mv (398 rows) instead of calling slugify_department()
+--    per row — calling unaccent() on 19.5M rows causes OOM/timeout on Supabase
 -- ─────────────────────────────────────────────────────────────────────────────
 CREATE MATERIALIZED VIEW IF NOT EXISTS public.dept_entity_grants_mv AS
 SELECT
-  public.slugify_department(g.department) AS dept_slug,
+  d.dept_slug,
   g.entity_id,
-  SUM(g.amount)                            AS total_amount,
-  COUNT(*)                                 AS total_grants
+  SUM(g.amount)  AS total_amount,
+  COUNT(*)       AS total_grants
 FROM public.grants g
+JOIN public.dept_grants_mv d ON d.department = g.department
 WHERE g.superseded IS NOT TRUE
-  AND g.department IS NOT NULL
   AND g.is_credit IS NOT TRUE
-GROUP BY public.slugify_department(g.department), g.entity_id;
+GROUP BY d.dept_slug, g.entity_id;
 
 CREATE UNIQUE INDEX ON public.dept_entity_grants_mv (dept_slug, entity_id);
 CREATE INDEX ON public.dept_entity_grants_mv (dept_slug, total_amount DESC);
