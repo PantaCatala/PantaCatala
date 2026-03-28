@@ -402,25 +402,17 @@ export default async function RankingPage({ searchParams }: Props) {
           </div>
         )}
 
-        {/* Cross-links: contracts + individual records explorer */}
-        <div className="glass-subtle p-4 mb-6 flex flex-wrap items-center justify-between gap-3 glass-in">
+        {/* Cross-link: contracts section */}
+        <div className="glass-subtle p-4 mb-4 flex flex-wrap items-center justify-between gap-3 glass-in">
           <p className="text-xs text-foreground-muted">
             Vols veure els contractes públics?
           </p>
-          <div className="flex items-center gap-4">
-            <Link
-              href="/contractes"
-              className="text-xs uppercase tracking-[0.12em] text-primary hover:text-primary-light font-semibold transition-colors"
-            >
-              Contractes →
-            </Link>
-            <Link
-              href="/explorer?tab=subvencions"
-              className="glass-pill px-3 py-1.5 text-xs text-primary hover:bg-white/60 transition-colors"
-            >
-              Cerca subvencions individuals →
-            </Link>
-          </div>
+          <Link
+            href="/contractes"
+            className="text-xs uppercase tracking-[0.12em] text-primary hover:text-primary-light font-semibold transition-colors"
+          >
+            Contractes →
+          </Link>
         </div>
 
         {/* Unified filter bar */}
